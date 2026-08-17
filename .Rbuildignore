@@ -1,0 +1,6 @@
+^\.git$
+^\.gitignore$
+^\.cursor$
+^data-raw$
+^README\.md$
+^paper-summary\.md$
