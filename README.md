@@ -97,3 +97,9 @@ visit_scores(mon, site_id = flagged[1])
 | `inspect()` | site or patient alert -> patients or visits, attributes |
 | `monitor()` | end-to-end pipeline |
 | `simulate_trial()` / `benchmark()` | simulation-based evaluation (Section 3) |
+
+## Contributing
+
+See [ADR-0001: Quality control and way of working](adr/0001-quality-control-and-way-of-working.md)
+for branching, required checks, qcthat test linking, code style and test
+coverage.
