@@ -8,10 +8,9 @@ deviation_scores_visit(
   obs,
   pred,
   directions = "two-sided",
-  weight = c("identity", "variance", "mahalanobis"),
+  weight = c("identity", "mahalanobis"),
   top_k = NULL,
-  Sigma = NULL,
-  variances = NULL
+  Sigma = NULL
 )
 }
 \arguments{
@@ -25,19 +24,19 @@ element is \code{"two-sided"}, \code{"under"} (keep negative residuals only) or
 \code{"over"} (keep positive residuals only). Recycled to \code{ncol(obs)}.}
 
 \item{weight}{Weighting scheme for the quadratic form \verb{r' W r}:
-\code{"identity"} (unweighted), \code{"variance"} (variance stabilization,
-\code{W = diag(1 / sigma_j^2)}) or \code{"mahalanobis"} (\code{W = Sigma^-1}).}
+\code{"identity"} (unweighted, \code{W = I}) or \code{"mahalanobis"}
+(\code{W = Sigma^-1}). Mahalanobis weighting up-weights deviations that break
+correlations left in the residuals; its per-attribute contributions
+include cross terms and can be negative. The paper's marginal-variance
+weighting is not offered: on standardized data it equals \code{"identity"}.}
 
 \item{top_k}{Optional integer. If given, the score is the arithmetic mean of
 the \code{top_k} largest per-attribute weighted squared residuals within each
-visit, focusing on the most prominent deviations. Only available for the
-diagonal weightings \code{"identity"} and \code{"variance"}.}
+visit, focusing on the most prominent deviations. Only available for
+\code{weight = "identity"}.}
 
 \item{Sigma}{Residual covariance matrix used when \code{weight = "mahalanobis"};
 estimated from the masked residuals if \code{NULL}.}
-
-\item{variances}{Attribute marginal variances used when
-\code{weight = "variance"}; estimated from \code{obs} if \code{NULL}.}
 }
 \value{
 An object of class \code{hsps_visitscores}: a list with elements

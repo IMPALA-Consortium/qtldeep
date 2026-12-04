@@ -198,8 +198,7 @@ benchmark <- function(sim,
     if (m == "zscore") {
       obs <- do.call(rbind, seqs$x)
       pred <- matrix(0, nrow = nrow(obs), ncol = ncol(obs))
-      vs <- deviation_scores_visit(obs, pred, directions = directions,
-                                   weight = "variance")
+      vs <- deviation_scores_visit(obs, pred, directions = directions)
       site_scores[[m]] <- simulate_site_scores(vs, seqs)
     } else if (m == "ae") {
       x <- do.call(rbind, seqs$x)
@@ -210,8 +209,7 @@ benchmark <- function(sim,
       )
       fit <- do.call(ae_fit, args)
       pred <- reconstruct(fit, x)
-      vs <- deviation_scores_visit(x, pred, directions = directions,
-                                   weight = "variance")
+      vs <- deviation_scores_visit(x, pred, directions = directions)
       site_scores[[m]] <- simulate_site_scores(vs, seqs)
     } else if (m == "lstm_ae") {
       args <- utils::modifyList(
@@ -223,8 +221,7 @@ benchmark <- function(sim,
       recon <- reconstruct(fit, seqs)
       obs <- do.call(rbind, seqs$x)
       pred <- do.call(rbind, recon)
-      vs <- deviation_scores_visit(obs, pred, directions = directions,
-                                   weight = "variance")
+      vs <- deviation_scores_visit(obs, pred, directions = directions)
       site_scores[[m]] <- simulate_site_scores(vs, seqs)
     } else {
       stop("Unknown method '", m, "'.")

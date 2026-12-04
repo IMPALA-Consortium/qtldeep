@@ -23,14 +23,6 @@ test_that("identity weighting is the sum of squared masked residuals", {
   expect_equal(vs$score, 1 + 9 + 4)
 })
 
-test_that("variance weighting scales by inverse marginal variance", {
-  obs <- matrix(c(2, 2, 4, 4), nrow = 2)  # each row is (2, 4)
-  pred <- matrix(0, nrow = 2, ncol = 2)
-  v <- c(2, 4)
-  vs <- deviation_scores_visit(obs, pred, weight = "variance", variances = v)
-  expect_equal(vs$score, rep(2^2 / 2 + 4^2 / 4, 2))
-})
-
 test_that("mahalanobis weighting matches the quadratic form", {
   set.seed(1)
   obs <- matrix(rnorm(200), nrow = 100)
@@ -54,7 +46,7 @@ test_that("top_k scoring averages the k largest contributions", {
 
 test_that("scores are zero when reconstruction is perfect", {
   obs <- matrix(rnorm(50), nrow = 10)
-  vs <- deviation_scores_visit(obs, obs, weight = "variance")
+  vs <- deviation_scores_visit(obs, obs)
   expect_equal(vs$score, rep(0, 10))
 })
 

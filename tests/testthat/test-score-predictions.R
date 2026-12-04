@@ -59,14 +59,50 @@ test_that("signed attribute z-scores detect under-reporting (#1)", {
   expect_true("site01" %in% res$flags$site_id[res$flags$flagged])
 })
 
-test_that("score selects which flags drive the result (#1)", {
+test_that("ecdfcal scores the stored residuals with the paper's ECDF", {
   sd <- make_scoring_data()
-  f <- hsps(sd$data, sd$pred, c("lab", "ae"), score = "funnel")
-  e <- hsps(sd$data, sd$pred, c("lab", "ae"), score = "ecdf", q = 0.9)
+  f <- hsps(sd$data, sd$pred, c("lab", "ae"))
+  e <- ecdfcal(f, q = 0.9)
+  expect_s3_class(e, "hsps_ecdf")
   expect_true("flag" %in% names(f$flags))
   expect_equal(e$flags$threshold[1], e$threshold$alpha)
-  expect_equal(f$site_funnel, e$site_funnel)
-  expect_output(print(f), "scoring: funnel")
+  expect_equal(nrow(e$site_scores), nrow(f$site_funnel))
+  expect_null(f$site_scores)
+  expect_output(print(f), "funnel \\(exposure")
+  expect_output(print(e), "empirical quantile")
+  expect_s3_class(plot(e), "ggplot")
+})
+
+test_that("ecdfcal supports top-k visit scoring for identity weighting", {
+  sd <- make_scoring_data()
+  f <- hsps(sd$data, sd$pred, c("lab", "ae"))
+  e <- ecdfcal(f, top_k = 1, q = 0.9)
+  vs <- visit_scores(f)
+  top1 <- pmax(vs$contrib_lab, vs$contrib_ae)
+  pat <- tapply(top1, vs$patient_id, mean)
+  expect_equal(e$patient_scores$E_patient,
+               as.numeric(pat[e$patient_scores$patient_id]))
+  expect_output(print(e), "top_k: 1")
+  expect_s3_class(inspect(e, site_id = "site01"), "hsps_ecdf_inspection")
+  m <- hsps(sd$data, sd$pred, c("lab", "ae"), weight = "mahalanobis")
+  expect_error(ecdfcal(m, top_k = 1, q = 0.9), "identity")
+})
+
+test_that("inspect works on ecdfcal results at site and patient level", {
+  sd <- make_scoring_data()
+  e <- ecdfcal(hsps(sd$data, sd$pred, c("lab", "ae")), q = 0.9)
+  s <- inspect(e, site_id = "site01")
+  expect_s3_class(s, "hsps_ecdf_inspection")
+  expect_equal(s$summary$score, e$flags$score[e$flags$site_id == "site01"])
+  expect_true(all(s$patients$site_id == "site01"))
+  expect_equal(sum(s$attributes$share), 100)
+  expect_output(print(s), "Inspection of site 'site01' \\(hsps_ecdf\\)")
+  expect_s3_class(plot(s), "ggplot")
+  p <- inspect(e, patient_id = s$patients$patient_id[1])
+  expect_equal(nrow(p$visits), p$summary$n_visits)
+  expect_output(print(p), "Top visits")
+  expect_error(inspect(e, site_id = "site01", patient_id = "x"),
+               "exactly one")
 })
 
 test_that("exposure and transform options are honoured (#1)", {
@@ -181,8 +217,7 @@ test_that("inspect and funnel plots work on scored objects (#1)", {
   )
   expect_error(plot(res, "site_attribute_funnel", attributes = "nope"),
                "Unknown")
-  expect_s3_class(plot(res, "ecdf"), "ggplot")
-  expect_error(plot(res, "nope"), "should be one of")
+  expect_error(plot(res, "ecdf"), "should be one of")
 })
 
 test_that("hsps stores residuals and recomputes visit level without data", {
@@ -204,7 +239,7 @@ test_that("hsps stores residuals and recomputes visit level without data", {
                "p001")
   expect_error(visit_scores(res, patient_id = "nope"), "Unknown patients")
 
-  for (w in c("variance", "mahalanobis")) {
+  for (w in c("identity", "mahalanobis")) {
     rw <- hsps(sd$data, sd$pred, c("lab", "ae"), weight = w)
     vw <- visit_scores(rw)
     metric <- tapply(log1p(vw$score), vw$site_id, mean)

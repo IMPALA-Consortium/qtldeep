@@ -26,7 +26,7 @@ levels.
 
 By default, site scores are funnel z-scores that account for site exposure
 and are flagged at fixed cut-offs (-3, -2, 2, 3); the paper's empirical
-quantile scoring remains available with `score = "ecdf"`. The scoring layer,
+quantile scoring remains available with `ecdfcal()`. The scoring layer,
 `hsps()` (hierarchical study prediction scores), accepts predictions from any
 model; see `vignette("funnel-scoring")`.
 
@@ -54,8 +54,6 @@ trial <- sim$data
 mon <- monitor(trial,
                attributes = sim$attributes$name,
                directions = c(rep("two-sided", 4), "under", "under"),
-               weight = "variance",
-               labels = sim$site_labels,
                n_runs = 3, seed = 123,
                model_args = list(epochs = 15))
 mon
@@ -90,7 +88,8 @@ visit_scores(mon, site_id = flagged[1])
 | `hsps()` | hierarchical study prediction scores for predictions from any model |
 | `visit_scores()` / `predict()` | visit-level scores from stored residuals; monitor predictions |
 | `funnel_score()` / `flag_z()` | site z-scores corrected for site exposure; fixed cut-offs |
-| `plot()` | `what =` site/patient (attribute) funnels, spaghetti, cumulative counts, ECDF |
+| `plot()` | `what =` site/patient (attribute) funnels, spaghetti, cumulative counts |
+| `ecdfcal()` | paper's empirical quantile scoring (Eq. 4-8) from stored residuals |
 | `aggregate_patient()` / `aggregate_site()` | Eq. 4-5: hierarchical aggregation |
 | `calibrate_threshold()` / `flag_sites()` | Eq. 6-8: ECDF thresholding and flagging |
 | `recalibrate_rolling()` | rolling-window threshold updates |

@@ -8,7 +8,7 @@
 \method{plot}{hsps}(
   x,
   what = c("site_funnel", "patient_funnel", "site_attribute_funnel",
-    "patient_attribute_funnel", "spaghetti", "cumcounts", "ecdf"),
+    "patient_attribute_funnel", "spaghetti", "cumcounts"),
   data = NULL,
   predictions = NULL,
   env = parent.frame(),
@@ -18,7 +18,7 @@
 \method{plot}{qtldeep_monitor}(
   x,
   what = c("site_funnel", "patient_funnel", "site_attribute_funnel",
-    "patient_attribute_funnel", "spaghetti", "cumcounts", "ecdf"),
+    "patient_attribute_funnel", "spaghetti", "cumcounts"),
   data = NULL,
   predictions = NULL,
   env = parent.frame(),
@@ -64,8 +64,6 @@ given by the attribute's risk direction.
 \code{values_from}, \code{flags_from} and \code{show_predicted} options.
 \item \code{"cumcounts"}: cumulative counts per site and patient, as in
 \code{{simaerep}}, with the expected count from \code{predictions}.
-\item \code{"ecdf"}: site scores of the empirical quantile scoring against its
-threshold.
 }
 
 Plots of raw values (\code{"spaghetti"}, \code{"cumcounts"}) read the data used for

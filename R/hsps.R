@@ -6,20 +6,14 @@
 #' per-attribute site z-scores for [inspect()]. [monitor()] calls this after
 #' fitting the LSTM autoencoder.
 #'
-#' Two site-level scoring methods are always computed; `score` selects which
-#' one drives `flags`:
-#'
-#' * `"funnel"`: visit deviation scores are transformed (default `log1p`) and
-#'   averaged per site; the site mean is standardized against its exposure
-#'   with [funnel_score()], so small sites are not over-flagged. Both sides
-#'   are flagged: high means the model fits the site worse than expected,
-#'   low means unusually well, e.g. too little variability, copied or imputed
-#'   values. Low flags need mid-size or large sites, because transformed
-#'   deviation scores are bounded at 0.
-#' * `"ecdf"`: visit scores are aggregated with `g1`/`g2` and flagged above
-#'   the empirical quantile threshold from [calibrate_threshold()]. The
-#'   threshold `alpha` is kept in deviation-score units, so it can be applied
-#'   to new data scored with the same model.
+#' Visit deviation scores are transformed (default `log1p`) and averaged per
+#' site; the site mean is standardized against its exposure with
+#' [funnel_score()], so small sites are not over-flagged. Both sides are
+#' flagged: high means the model fits the site worse than expected, low means
+#' unusually well, e.g. too little variability, copied or imputed values. Low
+#' flags need mid-size or large sites, because transformed deviation scores
+#' are bounded at 0. The paper's empirical quantile scoring is available from
+#' the result with [ecdfcal()].
 #'
 #' `attribute_scores` always holds signed funnel z-scores per site and
 #' attribute; the attribute's `directions` entry decides which side is
@@ -29,7 +23,8 @@
 #' holds signed funnel z-scores per patient and attribute.
 #'
 #' The result keeps summaries, the parameters learned while scoring
-#' (attribute standard deviations, weighting variances or covariance) and the
+#' (attribute standard deviations, residual covariance for Mahalanobis
+#' weighting) and the
 #' signed standardized residuals per visit, so [visit_scores()] and
 #' [inspect()] need neither data nor predictions. The observed data is
 #' referenced by name, see [hsps_dataref], for plots of raw values; pass the
@@ -45,10 +40,14 @@
 #' @param site_id,subject_id,visit Names of the identifier columns.
 #' @param directions Per-attribute risk directions (`"two-sided"`, `"under"`
 #'   or `"over"`); recycled.
-#' @param weight Deviation-score weighting, see [deviation_scores_visit()].
-#' @param top_k Optional mean-of-top-k scoring, see [deviation_scores_visit()].
-#' @param score Site-level scoring method that drives `flags`: `"funnel"` or
-#'   `"ecdf"`.
+#' @param weight Deviation-score weighting: `"identity"` (default) sums the
+#'   squared standardized residuals; `"mahalanobis"` weights them by the
+#'   inverse residual covariance, so deviations that break correlations left
+#'   in the residuals count more. Mahalanobis helps most for per-attribute
+#'   models such as regressions; reconstruction models leave residuals nearly
+#'   uncorrelated. Its per-attribute contributions include cross terms and
+#'   can be negative, so [inspect()] ratios and shares are approximate. See
+#'   [deviation_scores_visit()] and ADR-0003.
 #' @param thresholds Funnel z-score cut-offs, see [flag_z()].
 #' @param exposure Funnel unit: `"visits"` (each visit is a unit) or
 #'   `"patients"` (patient means are the units).
@@ -58,14 +57,12 @@
 #' @param standardize Divide observations and predictions by the pooled
 #'   standard deviation of each observed attribute so attributes measured in
 #'   different units are comparable.
-#' @param g1,g2,trim,q,labels,metric,folds ECDF scoring options, see
-#'   [monitor()].
 #'
-#' @return An object of class `hsps` with `patient_scores`,
-#'   `site_scores` (ECDF aggregation), `threshold`, `site_funnel`,
+#' @return An object of class `hsps` with `site_funnel`,
 #'   `patient_funnel`, `attribute_scores`, `patient_attribute_scores`,
-#'   `flags`, the learned `params`, `residuals` (one row per visit), the data
-#'   reference `data_ref`, `counts` and the scoring settings.
+#'   `flags` (site funnel flags), the learned `params`, `residuals` (one row
+#'   per visit), the data reference `data_ref`, `counts` and the scoring
+#'   settings.
 #' @export
 hsps <- function(data,
                  predictions,
@@ -74,26 +71,14 @@ hsps <- function(data,
                  subject_id = "subject_id",
                  visit = "visit",
                  directions = "two-sided",
-                 weight = c("identity", "variance", "mahalanobis"),
-                 top_k = NULL,
-                 score = c("funnel", "ecdf"),
+                 weight = c("identity", "mahalanobis"),
                  thresholds = c(-3, -2, 2, 3),
                  exposure = c("visits", "patients"),
                  transform = c("log1p", "log", "none"),
-                 standardize = TRUE,
-                 g1 = c("mean", "median", "sum", "max"),
-                 g2 = NULL,
-                 trim = 0.10,
-                 q = NULL,
-                 labels = NULL,
-                 metric = c("f1", "precision", "recall"),
-                 folds = 5L) {
+                 standardize = TRUE) {
   weight <- match.arg(weight)
-  score <- match.arg(score)
   exposure <- match.arg(exposure)
   transform <- match.arg(transform)
-  g1 <- match.arg(g1)
-  metric <- match.arg(metric)
   check_thresholds(thresholds)
   directions <- check_directions(directions, length(attributes))
   names(directions) <- attributes
@@ -105,7 +90,6 @@ hsps <- function(data,
                                  standardize)
   params$keys <- keys
   params$weight <- weight
-  params$top_k <- top_k
   resid <- sweep(m$obs - m$pred, 2L, params$scale, `/`)
   colnames(resid) <- paste0("resid_", attributes)
   residuals <- cbind(m$ids, as.data.frame(resid))
@@ -115,25 +99,6 @@ hsps <- function(data,
     colMeans(visit_df[paste0("contrib_", attributes)]), attributes
   )
 
-  # ECDF path (paper's hierarchical aggregation).
-  pat <- aggregate_patient(visit_df, g1 = g1)
-  pat$site_id <- visit_df$site_id[match(pat$patient_id, visit_df$patient_id)]
-  if (is.null(g2)) {
-    # A single g2 keeps E_site comparable across sites for the shared ECDF.
-    g2_site <- recommend_g2(as.integer(table(pat$site_id)))
-    g2 <- names(which.max(table(g2_site)))
-  } else {
-    g2 <- match.arg(g2, c("mean", "trimmed", "median"))
-  }
-  site <- aggregate_site(pat, g2 = g2, trim = trim)
-  score_vec <- stats::setNames(site$E_site, site$site_id)
-  calibrate <- function() {
-    calibrate_threshold(score_vec, q = q, labels = labels, metric = metric,
-                        folds = folds)
-  }
-  thr <- if (score == "ecdf") calibrate() else suppressMessages(calibrate())
-
-  # Funnel paths.
   unit_value <- transform_scores(visit_df$score, transform)
   site_funnel <- funnel_by_unit(unit_value, visit_df, exposure)
   site_funnel$flag <- flag_z(site_funnel$z, thresholds)
@@ -186,24 +151,17 @@ hsps <- function(data,
     lapply(pat_attr_list, attr, "params"), attributes
   )
 
-  if (score == "funnel") {
-    flags <- validate_hsps_flags(new_hsps_flags(data.frame(
-      site_id = site_funnel$site_id,
-      score = site_funnel$z,
-      threshold = ifelse(site_funnel$z < 0, thresholds[2L], thresholds[3L]),
-      flag = site_funnel$flag,
-      flagged = site_funnel$flag != 0L,
-      row.names = NULL,
-      stringsAsFactors = FALSE
-    )))
-  } else {
-    flags <- flag_sites(site, thr)
-  }
+  flags <- validate_hsps_flags(new_hsps_flags(data.frame(
+    site_id = site_funnel$site_id,
+    score = site_funnel$z,
+    threshold = ifelse(site_funnel$z < 0, thresholds[2L], thresholds[3L]),
+    flag = site_funnel$flag,
+    flagged = site_funnel$flag != 0L,
+    row.names = NULL,
+    stringsAsFactors = FALSE
+  )))
 
   validate_hsps(new_hsps(list(
-    patient_scores = pat,
-    site_scores = site,
-    threshold = thr,
     site_funnel = site_funnel,
     patient_funnel = patient_funnel,
     attribute_scores = attribute_scores,
@@ -211,12 +169,9 @@ hsps <- function(data,
     flags = flags,
     directions = directions,
     attributes = attributes,
-    score = score,
     thresholds = thresholds,
     exposure = exposure,
     transform = transform,
-    g1 = g1,
-    g2 = g2,
     params = params,
     residuals = residuals,
     data_ref = ref_data,
@@ -282,8 +237,8 @@ merge_predictions <- function(data, predictions, keys, attributes) {
 #' @param directions Risk direction per attribute.
 #' @param weight Deviation-score weighting.
 #' @param standardize Divide by the pooled standard deviation of `obs`.
-#' @return A list with `scale` (per-attribute divisor), `variances` (for
-#'   `weight = "variance"`) and `Sigma` (for `weight = "mahalanobis"`).
+#' @return A list with `scale` (per-attribute divisor) and `Sigma` (for
+#'   `weight = "mahalanobis"`).
 #' @keywords internal
 learn_scoring_params <- function(obs, pred, directions, weight,
                                  standardize) {
@@ -296,9 +251,6 @@ learn_scoring_params <- function(obs, pred, directions, weight,
   pred <- sweep(pred, 2L, scale, `/`)
   list(
     scale = scale,
-    variances = if (weight == "variance") {
-      apply(obs, 2L, stats::var)
-    },
     Sigma = if (weight == "mahalanobis") {
       stats::cov(direction_mask(obs - pred, directions),
                  use = "pairwise.complete.obs")
@@ -311,7 +263,7 @@ learn_scoring_params <- function(obs, pred, directions, weight,
 #' @param residuals Data frame with `site_id`, `patient_id`, `visit` and the
 #'   standardized signed residuals `resid_*`.
 #' @param params Learned parameters, see [learn_scoring_params()], plus
-#'   `weight` and `top_k`.
+#'   `weight` and optionally `top_k`.
 #' @param directions Risk direction per attribute.
 #' @return `residuals` with `score` and per attribute `contrib_*` added.
 #' @keywords internal
@@ -323,7 +275,7 @@ score_residuals <- function(residuals, params, directions) {
   vs <- deviation_scores_visit(
     r, matrix(0, nrow(r), ncol(r), dimnames = dimnames(r)),
     directions = directions, weight = params$weight, top_k = params$top_k,
-    Sigma = params$Sigma, variances = params$variances
+    Sigma = params$Sigma
   )
   contrib <- as.data.frame(vs$contributions)
   names(contrib) <- paste0("contrib_", attributes)
@@ -378,13 +330,9 @@ funnel_by_unit <- function(value, visit_df, exposure) {
 #' @export
 print.hsps <- function(x, ...) {
   cat("hsps: hierarchical study prediction scores\n")
-  cat("  scoring:", x$score, if (x$score == "funnel") {
-    paste0("(exposure: ", x$exposure, ", transform: ", x$transform,
-           ", thresholds: ", paste(x$thresholds, collapse = "/"), ")")
-  } else {
-    paste0("(alpha: ", signif(x$threshold$alpha, 4), ", q = ",
-           x$threshold$q, ")")
-  }, "\n")
+  cat("  funnel (exposure: ", x$exposure, ", transform: ", x$transform,
+      ", thresholds: ", paste(x$thresholds, collapse = "/"), ")\n",
+      sep = "")
   cat("  sites:", x$counts[["sites"]], "| patients:",
       x$counts[["patients"]], "| visits:", x$counts[["visits"]], "\n")
   n_flag <- sum(x$flags$flagged)
@@ -392,12 +340,8 @@ print.hsps <- function(x, ...) {
   if (n_flag > 0) {
     flagged <- x$flags[x$flags$flagged, , drop = FALSE]
     flagged <- flagged[order(-abs(flagged$score)), , drop = FALSE]
-    groups <- if (x$score == "funnel") {
-      split(flagged, ifelse(flagged$score < 0, "lower than expected",
-                            "higher than expected"))
-    } else {
-      list(`above threshold` = flagged)
-    }
+    groups <- split(flagged, ifelse(flagged$score < 0, "lower than expected",
+                                    "higher than expected"))
     for (g in rev(names(groups))) {
       cat("   ", g, ":\n", sep = "")
       gr <- groups[[g]]

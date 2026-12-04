@@ -4,8 +4,8 @@
 #' and `validate_*()` functions check the structure. User-facing helpers call
 #' both: [prep_sequences()], [ae_fit()], [lstm_ae_fit()],
 #' [calibrate_threshold()], [recalibrate_rolling()], [flag_sites()],
-#' [simulate_trial()], [deviation_scores_visit()], [inspect()], [hsps()] and
-#' [monitor()].
+#' [simulate_trial()], [deviation_scores_visit()], [inspect()], [hsps()],
+#' [ecdfcal()] and [monitor()].
 #'
 #' @param x A list with the class fields (a data frame for flags).
 #' @param class Subclasses to prepend.
@@ -163,7 +163,7 @@ new_hsps <- function(x, class = character()) {
 validate_hsps <- function(x) {
   check_fields(x, c("site_funnel", "patient_funnel", "attribute_scores",
                     "patient_attribute_scores", "flags", "directions",
-                    "attributes", "score", "params", "residuals",
+                    "attributes", "params", "residuals",
                     "data_ref", "counts"), "hsps")
   if (!inherits(x$data_ref, "hsps_dataref")) {
     stop("Invalid `hsps`: `data_ref` must be an hsps_dataref.",

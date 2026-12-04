@@ -4,19 +4,20 @@
 \alias{attribute_table}
 \title{Attribute table with study-normalized contributions}
 \usage{
-attribute_table(object, sub, scores)
+attribute_table(object, sub, scores = NULL)
 }
 \arguments{
-\item{object}{An \code{hsps} object.}
+\item{object}{An \code{hsps} or \code{hsps_ecdf} object.}
 
 \item{sub}{Visit-level scores of the site or patient.}
 
-\item{scores}{Attribute funnel scores of the site or patient.}
+\item{scores}{Attribute funnel scores of the site or patient, or \code{NULL}.}
 }
 \value{
 A data frame with \code{attribute}, \code{direction}, \code{ratio} (mean
-contribution relative to the study mean), \code{share} (\% of summed ratios),
-\code{metric}, \code{z} and \code{flag}, ordered by absolute z-score.
+contribution relative to the study mean), \code{share} (\% of summed ratios)
+and, with \code{scores}, \code{metric}, \code{z} and \code{flag}; ordered by absolute
+z-score, or by share without \code{scores}.
 }
 \description{
 Attribute table with study-normalized contributions

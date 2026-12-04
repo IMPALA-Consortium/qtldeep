@@ -11,16 +11,17 @@
 #'   element is `"two-sided"`, `"under"` (keep negative residuals only) or
 #'   `"over"` (keep positive residuals only). Recycled to `ncol(obs)`.
 #' @param weight Weighting scheme for the quadratic form `r' W r`:
-#'   `"identity"` (unweighted), `"variance"` (variance stabilization,
-#'   `W = diag(1 / sigma_j^2)`) or `"mahalanobis"` (`W = Sigma^-1`).
+#'   `"identity"` (unweighted, `W = I`) or `"mahalanobis"`
+#'   (`W = Sigma^-1`). Mahalanobis weighting up-weights deviations that break
+#'   correlations left in the residuals; its per-attribute contributions
+#'   include cross terms and can be negative. The paper's marginal-variance
+#'   weighting is not offered: on standardized data it equals `"identity"`.
 #' @param top_k Optional integer. If given, the score is the arithmetic mean of
 #'   the `top_k` largest per-attribute weighted squared residuals within each
-#'   visit, focusing on the most prominent deviations. Only available for the
-#'   diagonal weightings `"identity"` and `"variance"`.
+#'   visit, focusing on the most prominent deviations. Only available for
+#'   `weight = "identity"`.
 #' @param Sigma Residual covariance matrix used when `weight = "mahalanobis"`;
 #'   estimated from the masked residuals if `NULL`.
-#' @param variances Attribute marginal variances used when
-#'   `weight = "variance"`; estimated from `obs` if `NULL`.
 #'
 #' @return An object of class `hsps_visitscores`: a list with elements
 #'   `score` (numeric vector of visit-level deviation scores),
@@ -32,10 +33,9 @@
 deviation_scores_visit <- function(obs,
                                    pred,
                                    directions = "two-sided",
-                                   weight = c("identity", "variance", "mahalanobis"),
+                                   weight = c("identity", "mahalanobis"),
                                    top_k = NULL,
-                                   Sigma = NULL,
-                                   variances = NULL) {
+                                   Sigma = NULL) {
   weight <- match.arg(weight)
   obs <- as.matrix(obs)
   pred <- as.matrix(pred)
@@ -49,17 +49,10 @@ deviation_scores_visit <- function(obs,
   r <- obs - pred                            # Eq. (1)
   r_masked <- direction_mask(r, directions)  # Eq. (2), r_hat
 
-  # W is stored either as a diagonal vector w_diag (identity / variance) or as
-  # a full matrix (Mahalanobis); the diagonal path also drives top-k scoring.
+  # W is stored either as a diagonal vector w_diag (identity) or as a full
+  # matrix (Mahalanobis); the diagonal path also drives top-k scoring.
   if (weight == "identity") {
     w_diag <- rep(1, p)
-    W <- NULL
-  } else if (weight == "variance") {
-    # sigma_j^2 are the marginal attribute variances, per the paper; constant
-    # or single-visit columns would otherwise produce infinite weights.
-    v <- variances %||% apply(obs, 2, stats::var, na.rm = TRUE)
-    v[!is.finite(v) | v <= 0] <- 1
-    w_diag <- 1 / v
     W <- NULL
   } else {
     # Small ridge keeps W symmetric positive-definite even when the masked
@@ -75,8 +68,7 @@ deviation_scores_visit <- function(obs,
     # "Mean-of-top-k" requires per-attribute contributions to be separable,
     # which fails for a non-diagonal W (cross-terms have no unique owner).
     if (weight == "mahalanobis") {
-      stop("`top_k` scoring is only available for diagonal weightings ",
-           "('identity' or 'variance').")
+      stop("`top_k` scoring is only available for `weight = \"identity\"`.")
     }
     top_k <- min(max(1L, as.integer(top_k)), p)
   }

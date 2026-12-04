@@ -30,9 +30,46 @@ overdispersion.
   attribute are set to zero.
 - Deviation scores are right-skewed and are transformed with
   $\log(1 + x)$ before aggregation.
+
+**Weighting of attributes**
+
+- By default, all attributes weigh equally: the deviation score is the sum
+  of squared standardized residuals.
+- Mahalanobis weighting with the inverse residual covariance is available
+  as an option. It counts deviations that break correlations left in the
+  residuals more, and is most useful for models that predict each attribute
+  separately; reconstruction models leave residuals nearly uncorrelated.
+- The reference method's weighting by marginal variances is not offered:
+  after standardization it equals equal weighting.
+- The deviation score always sums over all attributes. The reference
+  method's option to average only the largest attribute contributions per
+  visit is not used for funnel scores: dilution of a single deviating
+  attribute among many is handled by the per-attribute funnels, and summing
+  all attributes keeps low flags meaningful.
 - The transformed scores are averaged per site and per participant. The
   exposure of a unit is its number of visits; the number of participants
   can be used instead.
+- Aggregation is always the mean. The reference method's choice of
+  aggregation functions (mean, median, sum or maximum per participant;
+  mean, trimmed mean or median per site) is not used for funnel scores.
+
+**Why the mean**
+
+The funnel does not need normally distributed data; it needs an
+approximately normal unit mean with a known standard error.
+
+- The standard error of a mean, $\sigma/\sqrt{n}$, holds for any
+  distribution, and by the central limit theorem the mean becomes
+  approximately normal as $n$ grows. Medians, maxima and trimmed means have
+  distribution-dependent standard errors; maxima also grow with $n$ and do
+  not become normal.
+- Deviation scores are sums of squares and strongly right-skewed. The
+  $\log(1 + x)$ transform reduces the skew, so the normal approximation
+  holds at smaller $n$.
+- $\sigma/\sqrt{n}$ assumes independent units. Visits of the same
+  participant are correlated, so with visits as exposure the effective $n$
+  is smaller than the visit count. Participants as exposure come closer to
+  independent units.
 
 **Funnel z-score**
 
@@ -69,8 +106,26 @@ between units.
 - Flags are per site and per attribute, without multiplicity adjustment.
 - $\phi$ is estimated from all units, including anomalous ones.
   Strong anomalies inflate $\phi$ slightly and shrink all z-scores.
-- The normal approximation is weakest for very small units. Low flags on
+- The normal approximation is weakest for very small units. Transformed
+  scores are bounded at zero with a long right tail, so for small units the
+  upper limits are too narrow and the lower limits too wide. Low flags on
   the deviation score need mid-size or large sites.
+- Correlated visits within participants make visit-based limits too
+  narrow. $\phi$ absorbs this only as one factor shared by all units.
+- Fixing the aggregation to the mean gives up flexibility. Robust or
+  extreme-value aggregation, such as a median or a maximum, cannot be
+  chosen, so a single extreme visit can still move a small unit; the
+  $\log(1 + x)$ transform and $\phi$ only partly compensate.
+- With visits as exposure, participants with many visits weigh more in
+  their site's metric; participants as exposure weigh them equally at the
+  cost of a smaller $n$.
+- Equal weighting keeps per-attribute contributions non-negative and
+  separable, so inspection can attribute a deviation to attributes.
+  Mahalanobis contributions contain cross terms and can be negative, so
+  attribute shares become approximate and scoring of only the largest
+  contributions is not possible. The residual covariance is estimated from
+  all visits, including anomalous ones, after direction masking, and can be
+  nearly singular for highly correlated or sparse attributes.
 
 ## References
 

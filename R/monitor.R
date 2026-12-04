@@ -3,8 +3,9 @@
 #' Runs the full framework on long-format trial data: prepares per-subject
 #' sequences, fits a feed-forward or LSTM autoencoder, and scores its
 #' reconstructions with [hsps()]: visit-level deviation scores
-#' (Equations 1-3), funnel z-scores per site and per attribute, and the
-#' paper's ECDF aggregation and threshold (Equations 4-8).
+#' (Equations 1-3) and funnel z-scores per site, patient and attribute. The
+#' paper's ECDF aggregation and threshold (Equations 4-8) are available with
+#' [ecdfcal()].
 #'
 #' @param data Long-format data frame with one row per visit.
 #' @param site_id,subject_id,visit Names of the hierarchy columns.
@@ -14,26 +15,11 @@
 #'   (default, captures within-subject temporal dependencies) or `"ae"`.
 #' @param directions Per-attribute risk directions (`"two-sided"`, `"under"`
 #'   or `"over"`); recycled.
-#' @param weight Deviation-score weighting: `"identity"`, `"variance"` or
-#'   `"mahalanobis"`.
-#' @param top_k Optional mean-of-top-k scoring (see
-#'   [deviation_scores_visit()]).
-#' @param score Site-level scoring method that drives `flags`: `"funnel"`
-#'   (z-scores corrected for site exposure) or `"ecdf"` (empirical quantile
-#'   threshold). Both are always computed; see [hsps()].
+#' @param weight Deviation-score weighting: `"identity"` or `"mahalanobis"`,
+#'   see [hsps()].
 #' @param thresholds Funnel z-score cut-offs, see [flag_z()].
 #' @param exposure Funnel unit: `"visits"` or `"patients"`.
 #' @param transform Transformation of deviation scores before the funnel.
-#' @param g1 Patient-level aggregation operator (Equation 4), ECDF scoring.
-#' @param g2 Site-level aggregation operator (Equation 5), ECDF scoring; if
-#'   `NULL`, chosen from site sizes via [recommend_g2()].
-#' @param trim Trim fraction when `g2 = "trimmed"`.
-#' @param q Target upper-tail probability for the ECDF threshold; tuned by
-#'   cross-validation when `labels` are supplied and `q = NULL`.
-#' @param labels Optional named logical/0-1 vector of true site labels for
-#'   tuning `q*`.
-#' @param metric Criterion used to tune `q*`.
-#' @param folds Cross-validation folds for tuning.
 #' @param model_args Named list of extra arguments passed to [ae_fit()] or
 #'   [lstm_ae_fit()].
 #' @param n_runs Number of model fits (with different seeds) to ensemble.
@@ -57,27 +43,17 @@ monitor <- function(data,
                     attributes = NULL,
                     model = c("lstm_ae", "ae"),
                     directions = "two-sided",
-                    weight = c("identity", "variance", "mahalanobis"),
-                    top_k = NULL,
-                    score = c("funnel", "ecdf"),
+                    weight = c("identity", "mahalanobis"),
                     thresholds = c(-3, -2, 2, 3),
                     exposure = c("visits", "patients"),
                     transform = c("log1p", "log", "none"),
-                    g1 = c("mean", "median", "sum", "max"),
-                    g2 = NULL,
-                    trim = 0.10,
-                    q = NULL,
-                    labels = NULL,
-                    metric = c("f1", "precision", "recall"),
-                    folds = 5L,
                     model_args = list(),
                     n_runs = 1L,
                     seed = NULL,
                     normalize = TRUE,
                     verbose = TRUE) {
   model <- match.arg(model)
-  score <- match.arg(score)
-  if (score == "funnel" && !is.null(model_args$loss) &&
+  if (!is.null(model_args$loss) &&
       any(model_args$loss != "mse")) {
     warning("Non-MSE losses return link-scale reconstructions; signed ",
             "residuals and funnel z-scores are not on the data scale.",
@@ -132,10 +108,8 @@ monitor <- function(data,
     cbind(keys, as.data.frame(unscale(x))),
     cbind(keys, as.data.frame(unscale(pred))),
     attributes = attributes, directions = directions, weight = weight,
-    top_k = top_k, score = score, thresholds = thresholds,
-    exposure = exposure, transform = transform, standardize = normalize,
-    g1 = g1, g2 = g2, trim = trim, q = q, labels = labels, metric = metric,
-    folds = folds
+    thresholds = thresholds,
+    exposure = exposure, transform = transform, standardize = normalize
   )
   key_cols <- c(site_id = site_id, subject_id = subject_id, visit = visit)
   res$params$keys <- key_cols

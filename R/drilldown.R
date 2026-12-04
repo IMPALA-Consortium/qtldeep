@@ -61,7 +61,7 @@ inspect_site <- function(object, site_id, sub) {
                 c("site_id", "exposure", "metric", "z", "flag")]
   summary$flagged <- object$flags$flagged[match(site_id,
                                                 object$flags$site_id)]
-  pat <- aggregate_patient(sub, g1 = object$g1)
+  pat <- aggregate_patient(sub, g1 = "mean")
   pat <- merge(pat, object$patient_funnel[, c("patient_id", "z", "flag")],
                by = "patient_id", all.x = TRUE, sort = FALSE)
   pat <- pat[order(-pat$z), , drop = FALSE]
@@ -69,8 +69,7 @@ inspect_site <- function(object, site_id, sub) {
   az <- object$attribute_scores
   validate_hsps_inspection(new_hsps_inspection(list(
     level = "site", id = site_id, summary = summary, patients = pat,
-    attributes = attribute_table(object, sub, az[az$site_id == site_id, ]),
-    g1 = object$g1
+    attributes = attribute_table(object, sub, az[az$site_id == site_id, ])
   )))
 }
 
@@ -87,6 +86,23 @@ inspect_patient <- function(object, patient_id, sub) {
                 c("patient_id", "site_id", "exposure", "metric", "z",
                   "flag")]
   summary$flagged <- summary$flag != 0L
+  pa <- object$patient_attribute_scores
+  validate_hsps_inspection(new_hsps_inspection(list(
+    level = "patient", id = patient_id, summary = summary,
+    visits = visit_table(object, sub),
+    attributes = attribute_table(object, sub,
+                                 pa[pa$patient_id == patient_id, ])
+  )))
+}
+
+#' Visits ranked by deviation score
+#'
+#' @param object An `hsps` or `hsps_ecdf` object.
+#' @param sub Visit-level scores of one patient.
+#' @return A data frame with `visit`, `score` and `top_attribute`, the
+#'   attribute with the largest study-normalized contribution.
+#' @keywords internal
+visit_table <- function(object, sub) {
   attrs <- object$attributes
   cm <- object$params$contrib_mean[attrs]
   normalized <- sweep(as.matrix(sub[paste0("contrib_", attrs)]), 2L,
@@ -99,24 +115,20 @@ inspect_patient <- function(object, patient_id, sub) {
   )
   visits <- visits[order(-visits$score), , drop = FALSE]
   rownames(visits) <- NULL
-  pa <- object$patient_attribute_scores
-  validate_hsps_inspection(new_hsps_inspection(list(
-    level = "patient", id = patient_id, summary = summary, visits = visits,
-    attributes = attribute_table(object, sub,
-                                 pa[pa$patient_id == patient_id, ])
-  )))
+  visits
 }
 
 #' Attribute table with study-normalized contributions
 #'
-#' @param object An `hsps` object.
+#' @param object An `hsps` or `hsps_ecdf` object.
 #' @param sub Visit-level scores of the site or patient.
-#' @param scores Attribute funnel scores of the site or patient.
+#' @param scores Attribute funnel scores of the site or patient, or `NULL`.
 #' @return A data frame with `attribute`, `direction`, `ratio` (mean
-#'   contribution relative to the study mean), `share` (% of summed ratios),
-#'   `metric`, `z` and `flag`, ordered by absolute z-score.
+#'   contribution relative to the study mean), `share` (% of summed ratios)
+#'   and, with `scores`, `metric`, `z` and `flag`; ordered by absolute
+#'   z-score, or by share without `scores`.
 #' @keywords internal
-attribute_table <- function(object, sub, scores) {
+attribute_table <- function(object, sub, scores = NULL) {
   attrs <- object$attributes
   cm <- object$params$contrib_mean[attrs]
   local <- pmax(colMeans(sub[paste0("contrib_", attrs)]), 0)
@@ -129,6 +141,11 @@ attribute_table <- function(object, sub, scores) {
     share = if (total > 0) unname(100 * ratio / total) else 0,
     stringsAsFactors = FALSE
   )
+  if (is.null(scores)) {
+    out <- out[order(-out$share), , drop = FALSE]
+    rownames(out) <- NULL
+    return(out)
+  }
   out <- merge(out, scores[, c("attribute", "metric", "z", "flag")],
                by = "attribute", all.x = TRUE, sort = FALSE)
   out <- out[order(-abs(out$z)), , drop = FALSE]
@@ -167,7 +184,7 @@ print.hsps_inspection <- function(x, top_patients = 5L, top_visits = 5L,
         "copied or imputed values.\n", sep = "")
   }
   if (x$level == "site") {
-    cat("\nTop patients (g1 = ", x$g1, "):\n", sep = "")
+    cat("\nTop patients:\n")
     print.data.frame(utils::head(x$patients, top_patients),
                      row.names = FALSE, digits = 3)
   } else {

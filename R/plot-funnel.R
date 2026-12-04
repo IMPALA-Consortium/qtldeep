@@ -14,8 +14,6 @@
 #'   `values_from`, `flags_from` and `show_predicted` options.
 #' * `"cumcounts"`: cumulative counts per site and patient, as in
 #'   `{simaerep}`, with the expected count from `predictions`.
-#' * `"ecdf"`: site scores of the empirical quantile scoring against its
-#'   threshold.
 #'
 #' Plots of raw values (`"spaghetti"`, `"cumcounts"`) read the data used for
 #' scoring through its [hsps_dataref]. Predictions are not stored; pass them
@@ -42,7 +40,7 @@ plot.hsps <- function(x,
                       what = c("site_funnel", "patient_funnel",
                                "site_attribute_funnel",
                                "patient_attribute_funnel", "spaghetti",
-                               "cumcounts", "ecdf"),
+                               "cumcounts"),
                       data = NULL, predictions = NULL, env = parent.frame(),
                       ...) {
   what <- match.arg(what)
@@ -54,8 +52,7 @@ plot.hsps <- function(x,
     spaghetti = plot_spaghetti(x, ..., data = data,
                                predictions = predictions, env = env),
     cumcounts = plot_cumcounts(x, ..., data = data,
-                               predictions = predictions, env = env),
-    ecdf = plot_ecdf(x)
+                               predictions = predictions, env = env)
   )
 }
 
@@ -65,7 +62,7 @@ plot.qtldeep_monitor <- function(x,
                                  what = c("site_funnel", "patient_funnel",
                                           "site_attribute_funnel",
                                           "patient_attribute_funnel",
-                                          "spaghetti", "cumcounts", "ecdf"),
+                                          "spaghetti", "cumcounts"),
                                  data = NULL, predictions = NULL,
                                  env = parent.frame(), ...) {
   what <- match.arg(what)
@@ -74,32 +71,6 @@ plot.qtldeep_monitor <- function(x,
     predictions <- stats::predict(x, newdata = data)
   }
   NextMethod(what = what, data = data, predictions = predictions)
-}
-
-#' ECDF site scores against their threshold
-#'
-#' @param x An `hsps` object.
-#' @return A `ggplot` object.
-#' @keywords internal
-plot_ecdf <- function(x) {
-  check_hsps(x)
-  ss <- x$site_scores
-  alpha <- x$threshold$alpha
-  ss$site_id <- factor(ss$site_id, levels = ss$site_id[order(ss$E_site)])
-  ss$above <- ss$E_site > alpha
-  ggplot2::ggplot(ss, ggplot2::aes(.data$E_site, .data$site_id,
-                                   colour = .data$above)) +
-    ggplot2::geom_vline(xintercept = alpha, linetype = "dashed",
-                        colour = "firebrick") +
-    ggplot2::geom_point() +
-    ggplot2::scale_colour_manual(
-      values = c(`FALSE` = "steelblue", `TRUE` = "firebrick"),
-      name = "Above alpha"
-    ) +
-    ggplot2::theme_minimal() +
-    ggplot2::theme(axis.text.y = ggplot2::element_text(size = 6)) +
-    ggplot2::labs(x = "Site deviation score", y = NULL,
-                  title = "Site scores against the empirical quantile")
 }
 
 #' Funnel plots of site and patient scores

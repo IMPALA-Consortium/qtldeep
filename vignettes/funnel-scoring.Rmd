@@ -296,8 +296,9 @@ empirical quantile of all site scores. The spread of site scores is much
 larger for small sites, so a fixed quantile mostly catches small sites:
 
 ```{r ecdf-bias}
-q95 <- quantile(mon$site_scores$E_site, 0.95)
-mon$site_scores |>
+ecdf <- ecdfcal(mon, q = 0.95)
+q95 <- ecdf$threshold$alpha
+ecdf$site_scores |>
   mutate(above_q95 = E_site > q95) |>
   ggplot(aes(n_patients, E_site, colour = above_q95)) +
   geom_point() +
@@ -309,8 +310,8 @@ mon$site_scores |>
   theme_minimal()
 ```
 
-Both scorings are always computed; `score = "ecdf"` makes the empirical
-quantile drive the flags instead.
+`ecdfcal()` computes the paper's empirical quantile scoring from the
+residuals stored in `mon`.
 
 ## 5. Bring your own model
 
