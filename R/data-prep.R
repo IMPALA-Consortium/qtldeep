@@ -86,14 +86,13 @@ prep_sequences <- function(data,
     stringsAsFactors = FALSE
   )
 
-  structure(
+  validate_qtldeep_seqs(new_qtldeep_seqs(
     list(x = seqs, array = arr, mask = mask, lengths = lengths_p,
          ids = id_df, center = center, scale = scale,
          attributes = attributes, max_len = T_max,
          call_cols = c(site_id = site_id, subject_id = subject_id,
-                       visit = visit)),
-    class = "qtldeep_seqs"
-  )
+                       visit = visit))
+  ))
 }
 
 #' @export
@@ -107,7 +106,13 @@ print.qtldeep_seqs <- function(x, ...) {
   invisible(x)
 }
 
-.pad_list <- function(seqs, max_len = NULL) {
+#' Zero-pad a list of sequences into an array
+#'
+#' @param seqs List of per-subject matrices (visits x attributes).
+#' @param max_len Optional target length; longer sequences are truncated.
+#' @return A list with `array` (N x T x p), `mask` (N x T) and `lengths`.
+#' @keywords internal
+pad_list <- function(seqs, max_len = NULL) {
   lengths <- vapply(seqs, nrow, integer(1L))
   p <- ncol(seqs[[1L]])
   T_max <- max_len %||% max(lengths)

@@ -31,7 +31,7 @@ labels aligned with \code{site_scores}, used to tune \verb{q*}.}
 \item{q_grid}{Candidate values of \code{q} searched during tuning.}
 }
 \value{
-An object of class \code{qtldeep_threshold}: a list with \code{alpha} (the
+An object of class \code{hsps_threshold}: a list with \code{alpha} (the
 empirical quantile threshold), \code{q}, and (when tuned) the
 cross-validation curve \code{cv}.
 }

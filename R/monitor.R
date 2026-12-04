@@ -1,10 +1,10 @@
 #' End-to-end hierarchical anomaly monitoring pipeline
 #'
 #' Runs the full framework on long-format trial data: prepares per-subject
-#' sequences, fits a feed-forward or LSTM autoencoder, computes visit-level
-#' deviation scores from the reconstruction residuals (Equations 1-3),
-#' aggregates them to patient and site levels (Equations 4-5), calibrates the
-#' alert threshold (Equations 6-7) and flags anomalous sites (Equation 8).
+#' sequences, fits a feed-forward or LSTM autoencoder, and scores its
+#' reconstructions with [hsps()]: visit-level deviation scores
+#' (Equations 1-3), funnel z-scores per site and per attribute, and the
+#' paper's ECDF aggregation and threshold (Equations 4-8).
 #'
 #' @param data Long-format data frame with one row per visit.
 #' @param site_id,subject_id,visit Names of the hierarchy columns.
@@ -18,12 +18,17 @@
 #'   `"mahalanobis"`.
 #' @param top_k Optional mean-of-top-k scoring (see
 #'   [deviation_scores_visit()]).
-#' @param g1 Patient-level aggregation operator (Equation 4).
-#' @param g2 Site-level aggregation operator (Equation 5); if `NULL`, chosen
-#'   automatically per site size via [recommend_g2()] using the median
-#'   enrollment.
+#' @param score Site-level scoring method that drives `flags`: `"funnel"`
+#'   (z-scores corrected for site exposure) or `"ecdf"` (empirical quantile
+#'   threshold). Both are always computed; see [hsps()].
+#' @param thresholds Funnel z-score cut-offs, see [flag_z()].
+#' @param exposure Funnel unit: `"visits"` or `"patients"`.
+#' @param transform Transformation of deviation scores before the funnel.
+#' @param g1 Patient-level aggregation operator (Equation 4), ECDF scoring.
+#' @param g2 Site-level aggregation operator (Equation 5), ECDF scoring; if
+#'   `NULL`, chosen from site sizes via [recommend_g2()].
 #' @param trim Trim fraction when `g2 = "trimmed"`.
-#' @param q Target upper-tail probability for the alert threshold; tuned by
+#' @param q Target upper-tail probability for the ECDF threshold; tuned by
 #'   cross-validation when `labels` are supplied and `q = NULL`.
 #' @param labels Optional named logical/0-1 vector of true site labels for
 #'   tuning `q*`.
@@ -32,17 +37,18 @@
 #' @param model_args Named list of extra arguments passed to [ae_fit()] or
 #'   [lstm_ae_fit()].
 #' @param n_runs Number of model fits (with different seeds) to ensemble.
-#'   Autoencoder anomaly rankings can vary between training runs; ensembling
-#'   averages rank-transformed visit scores across runs for more stable
-#'   detection. Use 1 for a single fit.
+#'   Reconstructions are averaged across runs before scoring, which keeps
+#'   scores on the deviation scale.
 #' @param seed Optional base random seed; run `r` uses `seed + r - 1`.
 #' @param normalize Z-score normalize attributes before modeling.
 #' @param verbose Print progress.
 #'
-#' @return An object of class `qtldeep_monitor` containing the visit-level
-#'   data with scores and attribute contributions, patient- and site-level
-#'   scores, the calibrated threshold, site flags, and the fitted model.
-#'   Supports [drill_down()] for flagged sites and `print`/`plot` methods.
+#' @return An object of class `c("qtldeep_monitor", "hsps")`: the
+#'   [hsps()] output plus the fitted models of all runs and the
+#'   normalization parameters (`prep`), so [predict()] reproduces the
+#'   predictions. The data is referenced, not stored, see [hsps_dataref].
+#'   Supports [inspect()], [visit_scores()], [plot.hsps()], whose plots of
+#'   expected values use [predict()] automatically, and `print`.
 #' @export
 monitor <- function(data,
                     site_id = "site_id",
@@ -53,6 +59,10 @@ monitor <- function(data,
                     directions = "two-sided",
                     weight = c("identity", "variance", "mahalanobis"),
                     top_k = NULL,
+                    score = c("funnel", "ecdf"),
+                    thresholds = c(-3, -2, 2, 3),
+                    exposure = c("visits", "patients"),
+                    transform = c("log1p", "log", "none"),
                     g1 = c("mean", "median", "sum", "max"),
                     g2 = NULL,
                     trim = 0.10,
@@ -66,23 +76,23 @@ monitor <- function(data,
                     normalize = TRUE,
                     verbose = TRUE) {
   model <- match.arg(model)
-  weight <- match.arg(weight)
-  g1 <- match.arg(g1)
-  metric <- match.arg(metric)
+  score <- match.arg(score)
+  if (score == "funnel" && !is.null(model_args$loss) &&
+      any(model_args$loss != "mse")) {
+    warning("Non-MSE losses return link-scale reconstructions; signed ",
+            "residuals and funnel z-scores are not on the data scale.",
+            call. = FALSE)
+  }
 
   seqs <- prep_sequences(data, site_id = site_id, subject_id = subject_id,
                          visit = visit, attributes = attributes,
                          normalize = normalize)
   attributes <- seqs$attributes
-
   x <- do.call(rbind, seqs$x)
-  # Ensemble across independent fits: autoencoder anomaly rankings can be
-  # unstable when anomalous records contaminate training (the model can learn
-  # to reconstruct them well, inverting the ranking). Averaging
-  # rank-transformed scores across seeds makes the final ranking robust.
+
   n_runs <- max(1L, as.integer(n_runs))
-  run_vs <- vector("list", n_runs)
-  fit <- NULL
+  pred <- 0
+  fits <- vector("list", n_runs)
   for (r in seq_len(n_runs)) {
     if (verbose && n_runs > 1L) message("--- ensemble run ", r, "/", n_runs)
     run_args <- model_args
@@ -92,131 +102,109 @@ monitor <- function(data,
     if (model == "ae") {
       fit <- do.call(ae_fit, utils::modifyList(list(x = x, verbose = verbose),
                                                run_args))
-      pred <- reconstruct(fit, x)
+      pred_r <- reconstruct(fit, x)
     } else {
       fit <- do.call(lstm_ae_fit,
                      utils::modifyList(list(seqs = seqs, verbose = verbose),
                                        run_args))
-      recon <- reconstruct(fit, seqs)
-      pred <- do.call(rbind, recon)
+      pred_r <- do.call(rbind, reconstruct(fit, seqs))
     }
-    run_vs[[r]] <- deviation_scores_visit(x, pred, directions = directions,
-                                          weight = weight, top_k = top_k)
+    pred <- pred + pred_r / n_runs
+    fits[[r]] <- fit
   }
+  colnames(pred) <- colnames(x) <- attributes
 
-  if (n_runs == 1L) {
-    vs <- run_vs[[1L]]
-  } else {
-    # Rank-averaging puts runs on a common [0, 1] scale before combining;
-    # raw-score averaging would let one high-variance run dominate.
-    n_vis <- length(run_vs[[1L]]$score)
-    rank_mat <- vapply(run_vs, function(v) rank(v$score) / n_vis,
-                       numeric(n_vis))
-    # Contributions stay roughly additive after dividing by each run's mean
-    # score, so drill-down attribution still reflects relative importance.
-    scale_r <- vapply(run_vs, function(v) mean(v$score), numeric(1L))
-    contrib <- Reduce(`+`, lapply(seq_len(n_runs), function(r) {
-      run_vs[[r]]$contributions / scale_r[r]
-    })) / n_runs
-    vs <- run_vs[[1L]]
-    vs$score <- rowMeans(rank_mat)
-    vs$contributions <- contrib
-  }
-
+  # Must reproduce prep_sequences() ordering so rows line up with `x`.
   ids <- seqs$ids
-  # Must reproduce the subject/visit ordering used by prep_sequences() so
-  # visit values line up with the stacked score vector.
   data_sorted <- data[order(data[[subject_id]], data[[visit]]), , drop = FALSE]
   visit_vals <- split(data_sorted[[visit]], data_sorted[[subject_id]])
-  visit_vec <- unlist(visit_vals[ids$subject_id], use.names = FALSE)
-
-  visit_df <- data.frame(
+  keys <- data.frame(
     site_id = rep(ids$site_id, times = seqs$lengths),
-    patient_id = rep(ids$subject_id, times = seqs$lengths),
-    visit = visit_vec,
-    score = vs$score,
+    subject_id = rep(ids$subject_id, times = seqs$lengths),
+    visit = unlist(visit_vals[ids$subject_id], use.names = FALSE),
     stringsAsFactors = FALSE
   )
-  contrib <- vs$contributions
-  colnames(contrib) <- paste0("contrib_", colnames(contrib))
-  visit_df <- cbind(visit_df, as.data.frame(contrib))
 
-  pat <- aggregate_patient(visit_df, g1 = g1)
-  pat$site_id <- ids$site_id[match(pat$patient_id, ids$subject_id)]
-
-  if (is.null(g2)) {
-    # Modal recommendation across sites; a single g2 must be chosen because
-    # E_site values must be comparable for the shared ECDF threshold.
-    g2_site <- recommend_g2(as.integer(table(pat$site_id)))
-    g2 <- names(which.max(table(g2_site)))
-    if (verbose) message("Auto-selected g2 = '", g2, "' from site sizes.")
-  } else {
-    g2 <- match.arg(g2, c("mean", "trimmed", "median"))
+  unscale <- function(m) {
+    sweep(sweep(m, 2L, seqs$scale, `*`), 2L, seqs$center, `+`)
   }
-  site <- aggregate_site(pat, g2 = g2, trim = trim)
-
-  score_vec <- stats::setNames(site$E_site, site$site_id)
-  thr <- calibrate_threshold(score_vec, q = q, labels = labels,
-                             metric = metric, folds = folds)
-  flags <- flag_sites(site, thr)
-
-  dir_vec <- stats::setNames(rep_len(directions, length(attributes)),
-                             attributes)
-  structure(
-    list(visit_data = visit_df,
-         patient_scores = pat,
-         site_scores = site,
-         threshold = thr,
-         flags = flags,
-         directions = dir_vec,
-         g1 = g1, g2 = g2,
-         model_type = model,
-         model = fit,
-         attributes = attributes,
-         seqs = seqs),
-    class = "qtldeep_monitor"
+  res <- hsps(
+    cbind(keys, as.data.frame(unscale(x))),
+    cbind(keys, as.data.frame(unscale(pred))),
+    attributes = attributes, directions = directions, weight = weight,
+    top_k = top_k, score = score, thresholds = thresholds,
+    exposure = exposure, transform = transform, standardize = normalize,
+    g1 = g1, g2 = g2, trim = trim, q = q, labels = labels, metric = metric,
+    folds = folds
   )
+  key_cols <- c(site_id = site_id, subject_id = subject_id, visit = visit)
+  res$params$keys <- key_cols
+  res$data_ref <- data_ref(data, substitute(data),
+                           c(unname(key_cols), attributes))
+  res$model_type <- model
+  res$models <- fits
+  res$n_runs <- n_runs
+  res$prep <- list(center = seqs$center, scale = seqs$scale,
+                   max_len = seqs$max_len)
+  validate_qtldeep_monitor(new_qtldeep_monitor(unclass(res)))
+}
+
+#' Predictions of a fitted monitor
+#'
+#' Reproduces the reconstructions used for scoring: `newdata` is normalized
+#' with the stored centre and scale, reconstructed by every run's model,
+#' averaged and returned on the data scale.
+#'
+#' @param object A `qtldeep_monitor` object from [monitor()].
+#' @param newdata Long-format data frame with the identifier and attribute
+#'   columns used in [monitor()].
+#' @param ... Unused.
+#'
+#' @return A data frame with the identifier columns and one prediction column
+#'   per attribute, ordered by subject and visit.
+#' @export
+predict.qtldeep_monitor <- function(object, newdata, ...) {
+  keys <- object$params$keys
+  attributes <- object$attributes
+  missing_cols <- setdiff(c(unname(keys), attributes), names(newdata))
+  if (length(missing_cols) > 0L) {
+    stop("`newdata` is missing columns: ",
+         paste(missing_cols, collapse = ", "), call. = FALSE)
+  }
+  nd <- newdata[order(newdata[[keys[["subject_id"]]]],
+                      newdata[[keys[["visit"]]]]), , drop = FALSE]
+  x <- as.matrix(nd[, attributes, drop = FALSE])
+  storage.mode(x) <- "numeric"
+  prep <- object$prep
+  subjects <- nd[[keys[["subject_id"]]]]
+  if (object$model_type == "lstm_ae" && any(table(subjects) > prep$max_len)) {
+    stop("`newdata` has subjects with more visits than the model was ",
+         "trained on (", prep$max_len, ").", call. = FALSE)
+  }
+  xs <- sweep(sweep(x, 2L, prep$center, `-`), 2L, prep$scale, `/`)
+  xs[!is.finite(xs)] <- 0
+  groups <- split(seq_len(nrow(x)), subjects)
+  pred <- 0
+  for (fit in object$models) {
+    pred_r <- if (object$model_type == "ae") {
+      reconstruct(fit, xs)
+    } else {
+      # reconstruct() normalizes list input with the model's stored scale.
+      seqs <- lapply(groups, function(i) x[i, , drop = FALSE])
+      do.call(rbind, reconstruct(fit, seqs))
+    }
+    pred <- pred + pred_r / length(object$models)
+  }
+  pred <- sweep(sweep(pred, 2L, prep$scale, `*`), 2L, prep$center, `+`)
+  colnames(pred) <- attributes
+  out <- cbind(nd[, unname(keys), drop = FALSE], as.data.frame(pred))
+  rownames(out) <- NULL
+  out
 }
 
 #' @export
 print.qtldeep_monitor <- function(x, ...) {
   cat("qtldeep monitor\n")
-  cat("  model:", x$model_type, "| g1:", x$g1, "| g2:", x$g2, "\n")
-  cat("  sites:", nrow(x$site_scores), "| patients:",
-      nrow(x$patient_scores), "| visits:", nrow(x$visit_data), "\n")
-  cat("  threshold alpha:", signif(x$threshold$alpha, 4),
-      " (q =", x$threshold$q, ")\n")
-  n_flag <- sum(x$flags$flagged)
-  cat("  flagged sites:", n_flag, "\n")
-  if (n_flag > 0) {
-    flagged <- x$flags[x$flags$flagged, , drop = FALSE]
-    for (i in seq_len(nrow(flagged))) {
-      cat("   - ", flagged$site_id[i], " (score ",
-          signif(flagged$score[i], 4), ")\n", sep = "")
-    }
-  }
-  invisible(x)
-}
-
-#' @export
-plot.qtldeep_monitor <- function(x, ...) {
-  ss <- x$site_scores
-  ss <- ss[order(ss$E_site), , drop = FALSE]
-  flagged <- x$flags$flagged[match(ss$site_id, x$flags$site_id)]
-  cols <- ifelse(flagged, "firebrick", "steelblue")
-  graphics::dotchart(
-    ss$E_site,
-    labels = ss$site_id,
-    groups = NULL,
-    color = cols,
-    pch = 19,
-    xlab = "Site-level deviation score",
-    main = "qtldeep site monitoring"
-  )
-  graphics::abline(v = x$threshold$alpha, lty = 2, col = "firebrick")
-  graphics::legend("bottomright",
-                   legend = c("flagged", "not flagged", "threshold"),
-                   col = c("firebrick", "steelblue", "firebrick"),
-                   pch = c(19, 19, NA), lty = c(NA, NA, 2), bty = "n")
-  invisible(x)
+  cat("  model:", x$model_type, "| runs:", x$n_runs, "\n")
+  NextMethod()
 }

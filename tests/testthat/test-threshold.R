@@ -19,7 +19,7 @@ test_that("calibrate_threshold tunes q by cross-validation with labels", {
 test_that("flag_sites flags scores above alpha", {
   site <- data.frame(site_id = c("a", "b", "c"), E_site = c(1, 5, 10))
   flags <- flag_sites(site, alpha = 6)
-  expect_s3_class(flags, "qtldeep_flags")
+  expect_s3_class(flags, "hsps_flags")
   expect_equal(flags$flagged, c(FALSE, FALSE, TRUE))
   thr <- calibrate_threshold(site$E_site, q = 0.5)
   flags2 <- flag_sites(site, thr)

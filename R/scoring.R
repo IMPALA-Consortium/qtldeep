@@ -22,8 +22,9 @@
 #' @param variances Attribute marginal variances used when
 #'   `weight = "variance"`; estimated from `obs` if `NULL`.
 #'
-#' @return An object of class `qtldeep_visit_scores`: a list with elements
+#' @return An object of class `hsps_visitscores`: a list with elements
 #'   `score` (numeric vector of visit-level deviation scores),
+#'   `residuals` (matrix of signed, unmasked residuals `obs - pred`),
 #'   `masked_residuals` (matrix of direction-masked residuals),
 #'   `contributions` (matrix of per-attribute contributions to each score,
 #'   used for drill-down diagnostics), `directions` and `weight`.
@@ -43,10 +44,10 @@ deviation_scores_visit <- function(obs,
   }
   p <- ncol(obs)
   if (is.null(colnames(obs))) colnames(obs) <- paste0("x", seq_len(p))
-  directions <- .check_directions(directions, p)
+  directions <- check_directions(directions, p)
 
   r <- obs - pred                            # Eq. (1)
-  r_masked <- .direction_mask(r, directions) # Eq. (2), r_hat
+  r_masked <- direction_mask(r, directions)  # Eq. (2), r_hat
 
   # W is stored either as a diagonal vector w_diag (identity / variance) or as
   # a full matrix (Mahalanobis); the diagonal path also drives top-k scoring.
@@ -97,22 +98,22 @@ deviation_scores_visit <- function(obs,
     })
   }
 
-  colnames(contrib) <- colnames(r_masked) <- colnames(obs)
-  structure(
+  colnames(contrib) <- colnames(r_masked) <- colnames(r) <- colnames(obs)
+  validate_hsps_visitscores(new_hsps_visitscores(
     list(
       score = unname(score),
+      residuals = r,
       masked_residuals = r_masked,
       contributions = contrib,
       directions = directions,
       weight = weight,
       top_k = top_k
-    ),
-    class = "qtldeep_visit_scores"
-  )
+    )
+  ))
 }
 
 #' @export
-print.qtldeep_visit_scores <- function(x, ...) {
+print.hsps_visitscores <- function(x, ...) {
   cat("Visit-level deviation scores (qtldeep)\n")
   cat("  visits:", length(x$score), "\n")
   cat("  attributes:", ncol(x$masked_residuals), "\n")

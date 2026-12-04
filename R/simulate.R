@@ -140,12 +140,11 @@ simulate_trial <- function(n_sites = 20L,
     stringsAsFactors = FALSE
   )
   site_labels <- stats::setNames(site_ids %in% anom_sites, site_ids)
-  structure(
+  validate_qtldeep_sim(new_qtldeep_sim(
     list(data = data, site_labels = site_labels, attributes = attr_df,
          anomaly = anomaly, anomaly_fraction = anomaly_fraction,
-         effect_size = effect_size),
-    class = "qtldeep_sim"
-  )
+         effect_size = effect_size)
+  ))
 }
 
 #' @export
@@ -201,7 +200,7 @@ benchmark <- function(sim,
       pred <- matrix(0, nrow = nrow(obs), ncol = ncol(obs))
       vs <- deviation_scores_visit(obs, pred, directions = directions,
                                    weight = "variance")
-      site_scores[[m]] <- .site_scores(vs, seqs)
+      site_scores[[m]] <- simulate_site_scores(vs, seqs)
     } else if (m == "ae") {
       x <- do.call(rbind, seqs$x)
       args <- utils::modifyList(
@@ -213,7 +212,7 @@ benchmark <- function(sim,
       pred <- reconstruct(fit, x)
       vs <- deviation_scores_visit(x, pred, directions = directions,
                                    weight = "variance")
-      site_scores[[m]] <- .site_scores(vs, seqs)
+      site_scores[[m]] <- simulate_site_scores(vs, seqs)
     } else if (m == "lstm_ae") {
       args <- utils::modifyList(
         list(seqs = seqs, latent_dim = 12L, hidden_dim = 24L, epochs = 30L,
@@ -226,7 +225,7 @@ benchmark <- function(sim,
       pred <- do.call(rbind, recon)
       vs <- deviation_scores_visit(obs, pred, directions = directions,
                                    weight = "variance")
-      site_scores[[m]] <- .site_scores(vs, seqs)
+      site_scores[[m]] <- simulate_site_scores(vs, seqs)
     } else {
       stop("Unknown method '", m, "'.")
     }
@@ -237,7 +236,7 @@ benchmark <- function(sim,
     truth <- as.integer(labels[ss$site_id])
     alpha <- stats::quantile(scores, probs = q, type = 1)
     pred <- as.integer(scores > alpha)
-    c(auc = .auc(scores, truth), .classification_metrics(pred, truth))
+    c(auc = compute_auc(scores, truth), classification_metrics(pred, truth))
   })
   res <- do.call(rbind, out)
   data.frame(
@@ -251,10 +250,16 @@ benchmark <- function(sim,
   )
 }
 
-# Rolls visit-level scores up to site level using plain means at both
-# hierarchy levels; benchmarking should compare methods on scoring quality,
-# not on aggregation-operator tuning.
-.site_scores <- function(vs, seqs) {
+#' Site scores for benchmarking
+#'
+#' Rolls visit scores up to sites with plain means at both levels, so
+#' benchmarks compare scoring quality rather than aggregation tuning.
+#'
+#' @param vs A `hsps_visitscores` object.
+#' @param seqs The `qtldeep_seqs` object the scores were computed from.
+#' @return Site-level scores from [aggregate_site()].
+#' @keywords internal
+simulate_site_scores <- function(vs, seqs) {
   ids <- seqs$ids
   visit_df <- data.frame(
     site_id = rep(ids$site_id, times = seqs$lengths),

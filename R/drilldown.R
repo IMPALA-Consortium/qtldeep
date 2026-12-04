@@ -1,84 +1,204 @@
-#' Diagnostic drill-down for a flagged site (Section 2.1.5)
+#' Inspect a site or patient (Section 2.1.5)
 #'
-#' Traces a site-level alert back to its contributing patients, visits and
-#' attributes: patients are ranked by their deviation scores, visits within
-#' those patients by their visit-level scores, and attributes by their masked
-#' residual contributions, together with the direction flag (under-reporting,
-#' over-reporting or two-sided) driving each contribution.
+#' Traces an alert back to where it comes from. For a site: its patients,
+#' ranked by patient funnel z-score, and its attributes. For a patient: its
+#' visits, ranked by visit deviation score, and its attributes. Attributes are
+#' ranked by the absolute signed funnel z-score, so under- and over-reporting
+#' can be told apart.
 #'
-#' @param object A `qtldeep_monitor` object returned by [monitor()].
-#' @param site_id Identifier of the site to investigate.
-#' @param top_n Number of top patients and top visits (per patient) to report.
+#' Each attribute's mean contribution to the deviation score is divided by its
+#' study-wide mean (`ratio`), so an attribute the model fits poorly everywhere
+#' is not mistaken for a local deviation; `share` gives each ratio as a
+#' percentage of their sum. The `summary` row (deviation-score z-score and
+#' flag) shows whether there is an outlier to explain at all.
 #'
-#' @return An object of class `qtldeep_drilldown`: a list with elements
-#'   `site_id`, `patients` (ranked patient-level scores), `visits` (top
-#'   visit-level scores within the top patients) and `attributes` (ranked
-#'   mean attribute contributions with their direction flags).
+#' The result keeps all patients, visits and attributes; `print()` and
+#' `plot()` show the top rows. It is computed from the residuals stored in
+#' `x`, so neither data nor predictions are needed. `inspect()` may be masked
+#' by `arules::inspect()`; use `qtldeep::inspect()` then.
+#'
+#' @param x An `hsps` object from [hsps()] or [monitor()].
+#' @param site_id Site to inspect.
+#' @param patient_id Patient to inspect; give either `site_id` or
+#'   `patient_id`.
+#' @param ... Passed to methods.
+#'
+#' @return An object of class `hsps_inspection`: a list with `level`
+#'   (`"site"` or `"patient"`), `id`, `summary`, `attributes` and either
+#'   `patients` (site level) or `visits` (patient level, with the attribute
+#'   of largest study-normalized contribution per visit).
 #' @export
-drill_down <- function(object, site_id, top_n = 5L) {
-  if (!inherits(object, "qtldeep_monitor")) {
-    stop("`object` must be a qtldeep_monitor returned by monitor().")
+inspect <- function(x, ...) {
+  UseMethod("inspect")
+}
+
+#' @rdname inspect
+#' @export
+inspect.hsps <- function(x, site_id = NULL, patient_id = NULL, ...) {
+  if (is.null(site_id) == is.null(patient_id) ||
+      length(c(site_id, patient_id)) != 1L) {
+    stop("Give exactly one `site_id` or `patient_id`.", call. = FALSE)
   }
-  visit_df <- object$visit_data
-  sub <- visit_df[visit_df$site_id == site_id, , drop = FALSE]
-  if (nrow(sub) == 0L) stop("No visits found for site '", site_id, "'.")
+  if (!is.null(site_id)) {
+    return(inspect_site(x, site_id, visit_scores(x, site_id = site_id)))
+  }
+  if (!patient_id %in% x$patient_funnel$patient_id) {
+    stop("Unknown patient: ", patient_id, call. = FALSE)
+  }
+  inspect_patient(x, patient_id, visit_scores(x, patient_id = patient_id))
+}
 
-  # Contribution columns are written by monitor() with this prefix; the
-  # attribute name is recovered by stripping it (see deviation_scores_visit).
-  contrib_cols <- grep("^contrib_", names(visit_df), value = TRUE)
-
+#' Site-level inspection
+#'
+#' @param object An `hsps` object.
+#' @param site_id Site identifier.
+#' @param sub Visit-level scores of the site, from [visit_scores()].
+#' @return An `hsps_inspection` object.
+#' @keywords internal
+inspect_site <- function(object, site_id, sub) {
+  sf <- object$site_funnel
+  summary <- sf[sf$site_id == site_id,
+                c("site_id", "exposure", "metric", "z", "flag")]
+  summary$flagged <- object$flags$flagged[match(site_id,
+                                                object$flags$site_id)]
   pat <- aggregate_patient(sub, g1 = object$g1)
-  pat <- pat[order(-pat$E_patient), , drop = FALSE]
-  top_pat <- utils::head(pat, top_n)
+  pat <- merge(pat, object$patient_funnel[, c("patient_id", "z", "flag")],
+               by = "patient_id", all.x = TRUE, sort = FALSE)
+  pat <- pat[order(-pat$z), , drop = FALSE]
+  rownames(pat) <- NULL
+  az <- object$attribute_scores
+  validate_hsps_inspection(new_hsps_inspection(list(
+    level = "site", id = site_id, summary = summary, patients = pat,
+    attributes = attribute_table(object, sub, az[az$site_id == site_id, ]),
+    g1 = object$g1
+  )))
+}
 
-  visits <- sub[sub$patient_id %in% top_pat$patient_id, , drop = FALSE]
-  visits <- visits[order(-visits$score), , drop = FALSE]
-  keep_cols <- c("patient_id", "visit", "score")
-  top_visits <- utils::head(visits[, keep_cols, drop = FALSE],
-                            top_n * length(unique(top_pat$patient_id)))
-
-  mean_contrib <- colMeans(sub[, contrib_cols, drop = FALSE], na.rm = TRUE)
-  attr_names <- sub("^contrib_", "", names(mean_contrib))
-  directions <- object$directions[attr_names]
-  attributes <- data.frame(
-    attribute = attr_names,
-    contribution = as.numeric(mean_contrib),
-    direction = directions,
-    row.names = NULL,
+#' Patient-level inspection
+#'
+#' @param object An `hsps` object.
+#' @param patient_id Patient identifier.
+#' @param sub Visit-level scores of the patient, from [visit_scores()].
+#' @return An `hsps_inspection` object.
+#' @keywords internal
+inspect_patient <- function(object, patient_id, sub) {
+  pf <- object$patient_funnel
+  summary <- pf[pf$patient_id == patient_id,
+                c("patient_id", "site_id", "exposure", "metric", "z",
+                  "flag")]
+  summary$flagged <- summary$flag != 0L
+  attrs <- object$attributes
+  cm <- object$params$contrib_mean[attrs]
+  normalized <- sweep(as.matrix(sub[paste0("contrib_", attrs)]), 2L,
+                      ifelse(cm > 0, cm, Inf), `/`)
+  visits <- data.frame(
+    visit = sub$visit,
+    score = sub$score,
+    top_attribute = attrs[max.col(normalized, ties.method = "first")],
     stringsAsFactors = FALSE
   )
-  attributes <- attributes[order(-attributes$contribution), , drop = FALSE]
-
-  structure(
-    list(site_id = site_id, patients = top_pat, visits = top_visits,
-         attributes = attributes, g1 = object$g1),
-    class = "qtldeep_drilldown"
-  )
+  visits <- visits[order(-visits$score), , drop = FALSE]
+  rownames(visits) <- NULL
+  pa <- object$patient_attribute_scores
+  validate_hsps_inspection(new_hsps_inspection(list(
+    level = "patient", id = patient_id, summary = summary, visits = visits,
+    attributes = attribute_table(object, sub,
+                                 pa[pa$patient_id == patient_id, ])
+  )))
 }
 
+#' Attribute table with study-normalized contributions
+#'
+#' @param object An `hsps` object.
+#' @param sub Visit-level scores of the site or patient.
+#' @param scores Attribute funnel scores of the site or patient.
+#' @return A data frame with `attribute`, `direction`, `ratio` (mean
+#'   contribution relative to the study mean), `share` (% of summed ratios),
+#'   `metric`, `z` and `flag`, ordered by absolute z-score.
+#' @keywords internal
+attribute_table <- function(object, sub, scores) {
+  attrs <- object$attributes
+  cm <- object$params$contrib_mean[attrs]
+  local <- pmax(colMeans(sub[paste0("contrib_", attrs)]), 0)
+  ratio <- ifelse(cm > 0, local / cm, 0)
+  total <- sum(ratio)
+  out <- data.frame(
+    attribute = attrs,
+    direction = unname(object$directions[attrs]),
+    ratio = unname(ratio),
+    share = if (total > 0) unname(100 * ratio / total) else 0,
+    stringsAsFactors = FALSE
+  )
+  out <- merge(out, scores[, c("attribute", "metric", "z", "flag")],
+               by = "attribute", all.x = TRUE, sort = FALSE)
+  out <- out[order(-abs(out$z)), , drop = FALSE]
+  rownames(out) <- NULL
+  out
+}
+
+#' Print and plot an inspection
+#'
+#' @param x An `hsps_inspection` object from [inspect()].
+#' @param top_patients,top_visits,top_attributes Number of rows to show.
+#' @param ... Unused.
+#' @return `print()` returns `x` invisibly; `plot()` returns a `ggplot` of
+#'   the attribute shares, coloured by attribute flag.
+#' @name hsps_inspection
+NULL
+
+#' @rdname hsps_inspection
 #' @export
-print.qtldeep_drilldown <- function(x, ...) {
-  cat("Drill-down for site '", x$site_id, "' (qtldeep)\n", sep = "")
-  cat("\nTop patients (g1 = ", x$g1, "):\n", sep = "")
-  print.data.frame(x$patients, row.names = FALSE)
-  cat("\nTop visits:\n")
-  print.data.frame(x$visits, row.names = FALSE)
-  cat("\nAttribute contributions (mean over site visits):\n")
-  print.data.frame(x$attributes, row.names = FALSE)
+print.hsps_inspection <- function(x, top_patients = 5L, top_visits = 5L,
+                                  top_attributes = 10L, ...) {
+  s <- x$summary
+  unit <- if (x$level == "site") "Site" else "Patient"
+  cat("Inspection of ", tolower(unit), " '", x$id, "'",
+      if (x$level == "patient") paste0(" at site '", s$site_id, "'"),
+      " (hsps)\n", sep = "")
+  cat(sprintf("  %s deviation: mean %.3g, exposure %d, z = %.2f, flag %+d",
+              unit, s$metric, s$exposure, s$z, s$flag),
+      if (isTRUE(s$flagged)) "(flagged)" else "(not flagged)", "\n")
+  if (!isTRUE(s$flagged)) {
+    cat("  ", unit, " is not flagged; attribute shares describe its own ",
+        "deviation, not an outlier.\n", sep = "")
+  } else if (s$flag < 0L) {
+    cat("  Deviation is lower than expected: the model fits this ",
+        tolower(unit), " unusually well. Check for too little variability, ",
+        "copied or imputed values.\n", sep = "")
+  }
+  if (x$level == "site") {
+    cat("\nTop patients (g1 = ", x$g1, "):\n", sep = "")
+    print.data.frame(utils::head(x$patients, top_patients),
+                     row.names = FALSE, digits = 3)
+  } else {
+    cat("\nTop visits:\n")
+    print.data.frame(utils::head(x$visits, top_visits), row.names = FALSE,
+                     digits = 3)
+  }
+  cat("\nTop attributes (signed funnel z-score; ratio to study mean",
+      "contribution; share, %):\n")
+  print.data.frame(utils::head(x$attributes, top_attributes),
+                   row.names = FALSE, digits = 3)
   invisible(x)
 }
 
+#' @rdname hsps_inspection
 #' @export
-plot.qtldeep_drilldown <- function(x, ...) {
-  attr <- utils::head(x$attributes, 10L)
-  attr <- attr[order(attr$contribution), , drop = FALSE]
-  graphics::barplot(
-    attr$contribution,
-    names.arg = attr$attribute,
-    horiz = TRUE,
-    las = 1,
-    xlab = "Mean masked contribution",
-    main = paste("Site", x$site_id, "- top attribute contributions")
-  )
-  invisible(x)
+plot.hsps_inspection <- function(x, top_attributes = 10L, ...) {
+  attr <- utils::head(x$attributes, top_attributes)
+  attr$attribute <- factor(attr$attribute,
+                           levels = attr$attribute[order(attr$share)])
+  attr$flag <- factor(attr$flag, levels = -2:2)
+  ggplot2::ggplot(attr, ggplot2::aes(.data$share, .data$attribute,
+                                     fill = .data$flag)) +
+    ggplot2::geom_col() +
+    ggplot2::scale_fill_manual(values = flag_colours, drop = TRUE,
+                               name = "Flag") +
+    ggplot2::theme_minimal() +
+    ggplot2::labs(
+      x = "Share of deviation relative to study (%)", y = NULL,
+      title = sprintf("%s %s (z = %.1f, flag %+d)",
+                      if (x$level == "site") "Site" else "Patient", x$id,
+                      x$summary$z, x$summary$flag)
+    )
 }

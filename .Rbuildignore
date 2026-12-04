@@ -4,3 +4,11 @@
 ^data-raw$
 ^README\.md$
 ^paper-summary\.md$
+^_pkgdown\.yml$
+^docs$
+^pkgdown$
+^\.github$
+^ideation\.md$
+^Takeda Paper\.pdf$
+^\.Rhistory$
+^\.quarto$

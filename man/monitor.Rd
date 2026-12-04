@@ -14,6 +14,10 @@ monitor(
   directions = "two-sided",
   weight = c("identity", "variance", "mahalanobis"),
   top_k = NULL,
+  score = c("funnel", "ecdf"),
+  thresholds = c(-3, -2, 2, 3),
+  exposure = c("visits", "patients"),
+  transform = c("log1p", "log", "none"),
   g1 = c("mean", "median", "sum", "max"),
   g2 = NULL,
   trim = 0.1,
@@ -48,15 +52,24 @@ or \code{"over"}); recycled.}
 \item{top_k}{Optional mean-of-top-k scoring (see
 \code{\link[=deviation_scores_visit]{deviation_scores_visit()}}).}
 
-\item{g1}{Patient-level aggregation operator (Equation 4).}
+\item{score}{Site-level scoring method that drives \code{flags}: \code{"funnel"}
+(z-scores corrected for site exposure) or \code{"ecdf"} (empirical quantile
+threshold). Both are always computed; see \code{\link[=hsps]{hsps()}}.}
 
-\item{g2}{Site-level aggregation operator (Equation 5); if \code{NULL}, chosen
-automatically per site size via \code{\link[=recommend_g2]{recommend_g2()}} using the median
-enrollment.}
+\item{thresholds}{Funnel z-score cut-offs, see \code{\link[=flag_z]{flag_z()}}.}
+
+\item{exposure}{Funnel unit: \code{"visits"} or \code{"patients"}.}
+
+\item{transform}{Transformation of deviation scores before the funnel.}
+
+\item{g1}{Patient-level aggregation operator (Equation 4), ECDF scoring.}
+
+\item{g2}{Site-level aggregation operator (Equation 5), ECDF scoring; if
+\code{NULL}, chosen from site sizes via \code{\link[=recommend_g2]{recommend_g2()}}.}
 
 \item{trim}{Trim fraction when \code{g2 = "trimmed"}.}
 
-\item{q}{Target upper-tail probability for the alert threshold; tuned by
+\item{q}{Target upper-tail probability for the ECDF threshold; tuned by
 cross-validation when \code{labels} are supplied and \code{q = NULL}.}
 
 \item{labels}{Optional named logical/0-1 vector of true site labels for
@@ -70,9 +83,8 @@ tuning \verb{q*}.}
 \code{\link[=lstm_ae_fit]{lstm_ae_fit()}}.}
 
 \item{n_runs}{Number of model fits (with different seeds) to ensemble.
-Autoencoder anomaly rankings can vary between training runs; ensembling
-averages rank-transformed visit scores across runs for more stable
-detection. Use 1 for a single fit.}
+Reconstructions are averaged across runs before scoring, which keeps
+scores on the deviation scale.}
 
 \item{seed}{Optional base random seed; run \code{r} uses \code{seed + r - 1}.}
 
@@ -81,15 +93,17 @@ detection. Use 1 for a single fit.}
 \item{verbose}{Print progress.}
 }
 \value{
-An object of class \code{qtldeep_monitor} containing the visit-level
-data with scores and attribute contributions, patient- and site-level
-scores, the calibrated threshold, site flags, and the fitted model.
-Supports \code{\link[=drill_down]{drill_down()}} for flagged sites and \code{print}/\code{plot} methods.
+An object of class \code{c("qtldeep_monitor", "hsps")}: the
+\code{\link[=hsps]{hsps()}} output plus the fitted models of all runs and the
+normalization parameters (\code{prep}), so \code{\link[=predict]{predict()}} reproduces the
+predictions. The data is referenced, not stored, see \link{hsps_dataref}.
+Supports \code{\link[=inspect]{inspect()}}, \code{\link[=visit_scores]{visit_scores()}}, \code{\link[=plot.hsps]{plot.hsps()}}, whose plots of
+expected values use \code{\link[=predict]{predict()}} automatically, and \code{print}.
 }
 \description{
 Runs the full framework on long-format trial data: prepares per-subject
-sequences, fits a feed-forward or LSTM autoencoder, computes visit-level
-deviation scores from the reconstruction residuals (Equations 1-3),
-aggregates them to patient and site levels (Equations 4-5), calibrates the
-alert threshold (Equations 6-7) and flags anomalous sites (Equation 8).
+sequences, fits a feed-forward or LSTM autoencoder, and scores its
+reconstructions with \code{\link[=hsps]{hsps()}}: visit-level deviation scores
+(Equations 1-3), funnel z-scores per site and per attribute, and the
+paper's ECDF aggregation and threshold (Equations 4-8).
 }

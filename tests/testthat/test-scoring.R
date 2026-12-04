@@ -57,3 +57,11 @@ test_that("scores are zero when reconstruction is perfect", {
   vs <- deviation_scores_visit(obs, obs, weight = "variance")
   expect_equal(vs$score, rep(0, 10))
 })
+
+test_that("signed residuals are returned unmasked (#1)", {
+  obs <- matrix(c(1, -1, 2, -2), nrow = 2)
+  pred <- matrix(0, nrow = 2, ncol = 2)
+  vs <- deviation_scores_visit(obs, pred, directions = c("under", "over"))
+  expect_equal(unname(vs$residuals), obs - pred)
+  expect_equal(unname(vs$masked_residuals), matrix(c(0, -1, 2, 0), nrow = 2))
+})

@@ -17,7 +17,7 @@
 #' @param folds Number of cross-validation folds (default 5).
 #' @param q_grid Candidate values of `q` searched during tuning.
 #'
-#' @return An object of class `qtldeep_threshold`: a list with `alpha` (the
+#' @return An object of class `hsps_threshold`: a list with `alpha` (the
 #'   empirical quantile threshold), `q`, and (when tuned) the
 #'   cross-validation curve `cv`.
 #' @export
@@ -35,7 +35,7 @@ calibrate_threshold <- function(site_scores,
   cv <- NULL
   if (is.null(q)) {
     if (!is.null(labels)) {
-      tuned <- .tune_q(site_scores, labels, metric, folds, q_grid)
+      tuned <- tune_q(site_scores, labels, metric, folds, q_grid)
       q <- tuned$q_star
       cv <- tuned$curve
     } else {
@@ -45,14 +45,22 @@ calibrate_threshold <- function(site_scores,
   }
   # type = 1 gives the inverse-ECDF definition of Eq. (7): inf{x : F(x) >= q}.
   alpha <- as.numeric(stats::quantile(site_scores, probs = q, type = 1))
-  structure(
+  validate_hsps_threshold(new_hsps_threshold(
     list(alpha = alpha, q = q, metric = metric, cv = cv,
-         n_sites = length(site_scores)),
-    class = "qtldeep_threshold"
-  )
+         n_sites = length(site_scores))
+  ))
 }
 
-.tune_q <- function(scores, labels, metric, folds, q_grid) {
+#' Tune the upper-tail probability by cross-validation
+#'
+#' @param scores Site scores.
+#' @param labels True site labels.
+#' @param metric Criterion to maximize.
+#' @param folds Number of folds.
+#' @param q_grid Candidate `q` values.
+#' @return A list with `q_star` and the CV `curve`.
+#' @keywords internal
+tune_q <- function(scores, labels, metric, folds, q_grid) {
   labels <- as.integer(labels)
   n <- length(scores)
   folds <- min(folds, n)
@@ -66,7 +74,7 @@ calibrate_threshold <- function(site_scores,
       test <- fold_id == f
       alpha <- stats::quantile(scores[train], probs = q_grid[i], type = 1)
       pred <- scores[test] > alpha
-      .classification_metrics(pred, labels[test])[[metric]]
+      classification_metrics(pred, labels[test])[[metric]]
     }, numeric(1L))
     curve$value[i] <- mean(vals, na.rm = TRUE)
   }
@@ -84,10 +92,10 @@ calibrate_threshold <- function(site_scores,
 #'
 #' @param site_scores Numeric vector of site-level scores, or a data frame
 #'   with columns `site_id` and `E_site` as returned by [aggregate_site()].
-#' @param alpha Numeric threshold, or a `qtldeep_threshold` object returned by
+#' @param alpha Numeric threshold, or a `hsps_threshold` object returned by
 #'   [calibrate_threshold()].
 #'
-#' @return A data frame of class `qtldeep_flags` with columns `site_id`,
+#' @return A data frame of class `hsps_flags` with columns `site_id`,
 #'   `score`, `threshold` and `flagged`.
 #' @export
 flag_sites <- function(site_scores, alpha) {
@@ -98,17 +106,15 @@ flag_sites <- function(site_scores, alpha) {
     score <- as.numeric(site_scores)
     site_id <- names(site_scores) %||% paste0("site_", seq_along(score))
   }
-  if (inherits(alpha, "qtldeep_threshold")) alpha <- alpha$alpha
-  out <- data.frame(
+  if (inherits(alpha, "hsps_threshold")) alpha <- alpha$alpha
+  validate_hsps_flags(new_hsps_flags(data.frame(
     site_id = site_id,
     score = score,
     threshold = alpha,
     flagged = score > alpha,
     row.names = NULL,
     stringsAsFactors = FALSE
-  )
-  class(out) <- c("qtldeep_flags", "data.frame")
-  out
+  )))
 }
 
 #' Rolling-window threshold recalibration
@@ -123,7 +129,7 @@ flag_sites <- function(site_scores, alpha) {
 #' @param prior_weight Weight applied to each historical observation relative
 #'   to 1 for each new observation; values below 1 down-weight history.
 #'
-#' @return An object of class `qtldeep_threshold` with the recalibrated
+#' @return An object of class `hsps_threshold` with the recalibrated
 #'   `alpha`.
 #' @export
 recalibrate_rolling <- function(history, new, q, prior_weight = 0.5) {
@@ -131,16 +137,15 @@ recalibrate_rolling <- function(history, new, q, prior_weight = 0.5) {
   new <- as.numeric(new)
   x <- c(history, new)
   w <- c(rep(prior_weight, length(history)), rep(1, length(new)))
-  alpha <- .weighted_quantile(x, w, q)
-  structure(
+  alpha <- weighted_quantile(x, w, q)
+  validate_hsps_threshold(new_hsps_threshold(
     list(alpha = alpha, q = q, metric = NA_character_, cv = NULL,
-         n_sites = length(x)),
-    class = "qtldeep_threshold"
-  )
+         n_sites = length(x))
+  ))
 }
 
 #' @export
-print.qtldeep_threshold <- function(x, ...) {
+print.hsps_threshold <- function(x, ...) {
   cat("Calibrated site alert threshold (qtldeep)\n")
   cat("  alpha:", signif(x$alpha, 4), "\n")
   cat("  q:", x$q, if (!is.null(x$cv)) "(CV-tuned)" else "", "\n")
@@ -149,7 +154,7 @@ print.qtldeep_threshold <- function(x, ...) {
 }
 
 #' @export
-print.qtldeep_flags <- function(x, ...) {
+print.hsps_flags <- function(x, ...) {
   n_flag <- sum(x$flagged)
   cat("Site flags (qtldeep):", n_flag, "of", nrow(x), "sites flagged\n")
   if (n_flag > 0) {

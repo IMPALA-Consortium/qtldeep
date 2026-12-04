@@ -40,12 +40,17 @@ them to patients and sites (Eq. 4-5), calibrates the threshold (Eq. 6-7) and
 flags sites (Eq. 8). Here we declare the count and binary attributes as
 under-reporting risks, so only negative residuals contribute for them.
 
+This vignette follows the paper's empirical quantile scoring
+(`score = "ecdf"`). The default funnel scoring, which corrects for site
+size, is shown in `vignette("funnel-scoring")`.
+
 ```{r monitor, results = "hide"}
 mon <- monitor(
   sim$data,
   attributes = sim$attributes$name,
   directions = c(rep("two-sided", 4), "under", "under"),
   weight = "variance",
+  score = "ecdf",
   labels = sim$site_labels,
   n_runs = 3, seed = 123,
   model_args = list(epochs = 15, latent_dim = 8, hidden_dim = 16)
@@ -60,17 +65,18 @@ Because true labels were supplied, the tail probability `q*` was tuned by
 five-fold cross-validation to maximize the F1 score.
 
 ```{r monitor-plot}
-plot(mon)
+plot(mon, "ecdf")
 ```
 
-## 3. Drill down on a flagged site
+## 3. Inspect a flagged site
 
-The drill-down traces the alert to the contributing patients, visits and
-attributes, reporting the risk direction that drove each contribution.
+`inspect()` traces the alert to the contributing patients and attributes,
+reporting the risk direction that drove each contribution. It works from
+the residuals stored in `mon`, so no data is needed.
 
 ```{r drilldown, fig.height = 4}
 flagged <- mon$flags$site_id[mon$flags$flagged][1]
-dd <- drill_down(mon, site_id = flagged)
+dd <- inspect(mon, site_id = flagged)
 dd
 plot(dd)
 ```

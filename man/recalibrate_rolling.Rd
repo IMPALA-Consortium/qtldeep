@@ -17,7 +17,7 @@ recalibrate_rolling(history, new, q, prior_weight = 0.5)
 to 1 for each new observation; values below 1 down-weight history.}
 }
 \value{
-An object of class \code{qtldeep_threshold} with the recalibrated
+An object of class \code{hsps_threshold} with the recalibrated
 \code{alpha}.
 }
 \description{

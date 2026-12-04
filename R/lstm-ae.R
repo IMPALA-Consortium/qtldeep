@@ -1,4 +1,4 @@
-.lstm_ae_net <- torch::nn_module(
+lstm_ae_net <- torch::nn_module(
   classname = "qtldeep_lstm_ae_net",
   initialize = function(p, hidden_dim, latent_dim, n_layers, dropout) {
     rnn_dropout <- if (n_layers > 1L) dropout else 0
@@ -36,10 +36,19 @@
   }
 )
 
-# Elementwise losses multiplied by the (N, T, 1) padding mask and normalized
-# by the number of real time points, so padded steps contribute exactly zero
-# gradient regardless of sequence-length mix in the batch.
-.masked_group_loss <- function(yhat, y, mask, type, nb_theta) {
+#' Masked reconstruction loss for one group of attributes
+#'
+#' Elementwise losses are multiplied by the (N, T, 1) padding mask and
+#' normalized by the number of real time points, so padded steps contribute
+#' no gradient whatever the mix of sequence lengths in a batch.
+#'
+#' @param yhat,y Predicted and observed (N, T, p) tensors.
+#' @param mask Padding mask tensor (N, T, 1).
+#' @param type Loss type.
+#' @param nb_theta Negative-binomial size parameter.
+#' @return A scalar loss tensor.
+#' @keywords internal
+masked_group_loss <- function(yhat, y, mask, type, nb_theta) {
   switch(type,
     mse = {
       se <- (yhat - y)^2 * mask
@@ -114,13 +123,13 @@ lstm_ae_fit <- function(seqs,
                         device = "cpu",
                         seed = NULL,
                         verbose = TRUE) {
-  .check_torch_backend()
+  check_torch_backend()
   if (inherits(seqs, "qtldeep_seqs")) {
     arr <- seqs$array
     mask <- seqs$mask
     attributes <- seqs$attributes
   } else if (is.list(seqs)) {
-    padded <- .pad_list(seqs)
+    padded <- pad_list(seqs)
     arr <- padded$array
     mask <- padded$mask
     attributes <- colnames(seqs[[1L]])
@@ -129,15 +138,15 @@ lstm_ae_fit <- function(seqs,
     stop("`seqs` must be a qtldeep_seqs object or a list of matrices.")
   }
   p <- dim(arr)[3L]
-  loss_map <- .loss_map(loss, attributes)
+  loss_map <- build_loss_map(loss, attributes)
   groups <- split(seq_len(p), loss_map)
   if (!is.null(seed)) {
     set.seed(seed)
     torch::torch_manual_seed(seed)
   }
 
-  net <- .lstm_ae_net(p, as.integer(hidden_dim), as.integer(latent_dim),
-                      as.integer(n_layers), dropout)
+  net <- lstm_ae_net(p, as.integer(hidden_dim), as.integer(latent_dim),
+                     as.integer(n_layers), dropout)
   net$to(device = device)
   opt <- torch::optim_adam(net$parameters, lr = lr)
 
@@ -169,9 +178,9 @@ lstm_ae_fit <- function(seqs,
       out <- net(xb)
       l <- 0
       for (g in names(groups)) {
-        l <- l + .masked_group_loss(out$recon[, , groups[[g]]],
-                                    target[, , groups[[g]]],
-                                    mtarget, g, nb_theta)
+        l <- l + masked_group_loss(out$recon[, , groups[[g]]],
+                                   target[, , groups[[g]]],
+                                   mtarget, g, nb_theta)
       }
       if (!is.null(aux_t)) {
         l <- l + aux_weight *
@@ -188,16 +197,15 @@ lstm_ae_fit <- function(seqs,
     }
   }
 
-  structure(
+  validate_qtldeep_lstm_ae(new_qtldeep_lstm_ae(
     list(model = net, p = p, attributes = attributes,
          latent_dim = latent_dim, hidden_dim = hidden_dim,
          n_layers = n_layers, reverse = reverse, loss_map = loss_map,
          nb_theta = nb_theta, history = history, device = device,
          max_len = dim(arr)[2L],
          center = if (inherits(seqs, "qtldeep_seqs")) seqs$center,
-         scale = if (inherits(seqs, "qtldeep_seqs")) seqs$scale),
-    class = "qtldeep_lstm_ae"
-  )
+         scale = if (inherits(seqs, "qtldeep_seqs")) seqs$scale)
+  ))
 }
 
 #' @export
@@ -212,7 +220,7 @@ reconstruct.qtldeep_lstm_ae <- function(object, newdata, ...) {
               object$scale, `/`)
       })
     }
-    padded <- .pad_list(newdata, max_len = object$max_len)
+    padded <- pad_list(newdata, max_len = object$max_len)
     arr <- padded$array
     lengths <- padded$lengths
   } else {

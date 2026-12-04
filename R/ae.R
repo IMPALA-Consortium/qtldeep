@@ -1,27 +1,40 @@
-.loss_types <- c("mse", "bce", "poisson", "negbin")
+loss_types <- c("mse", "bce", "poisson", "negbin")
 
-# Resolves the `loss` argument to a named per-attribute vector. A single
-# unnamed value applies everywhere; a named vector overrides the "mse"
-# default for the listed attributes only.
-.loss_map <- function(loss, attributes) {
+#' Resolve the `loss` argument to one loss per attribute
+#'
+#' A single unnamed value applies everywhere; a named vector overrides the
+#' `"mse"` default for the listed attributes only.
+#'
+#' @param loss Loss type(s), see [ae_fit()].
+#' @param attributes Attribute names.
+#' @return Named character vector of loss types.
+#' @keywords internal
+build_loss_map <- function(loss, attributes) {
   if (is.null(names(loss)) || length(loss) == 1L) {
-    loss <- match.arg(loss[[1L]], .loss_types)
+    loss <- match.arg(loss[[1L]], loss_types)
     return(stats::setNames(rep(loss, length(attributes)), attributes))
   }
   if (!all(names(loss) %in% attributes)) {
     stop("Named `loss` entries must match attribute names.")
   }
-  loss <- match.arg(loss, .loss_types, several.ok = TRUE)
+  loss <- match.arg(loss, loss_types, several.ok = TRUE)
   out <- stats::setNames(rep("mse", length(attributes)), attributes)
   out[names(loss)] <- loss
   out
 }
 
-# The decoder emits unconstrained outputs; each loss interprets them
-# accordingly: raw values for mse, logits for bce, log-rates for poisson, and
-# a pre-softplus parameter for the negative-binomial mean. Mixing losses per
-# column group is therefore safe without output activation tricks.
-.group_loss <- function(yhat, y, type, nb_theta) {
+#' Reconstruction loss for one group of attributes
+#'
+#' The decoder emits unconstrained outputs: raw values for mse, logits for
+#' bce, log-rates for poisson and a pre-softplus mean for negbin, so losses
+#' can be mixed per column group without output activations.
+#'
+#' @param yhat,y Predicted and observed tensors.
+#' @param type Loss type.
+#' @param nb_theta Negative-binomial size parameter.
+#' @return A scalar loss tensor.
+#' @keywords internal
+group_loss <- function(yhat, y, type, nb_theta) {
   switch(type,
     mse = torch::nnf_mse_loss(yhat, y),
     bce = torch::nnf_binary_cross_entropy_with_logits(yhat, y),
@@ -40,7 +53,7 @@
   )
 }
 
-.ae_net <- torch::nn_module(
+ae_net <- torch::nn_module(
   classname = "qtldeep_ae_net",
   initialize = function(p, latent_dim, hidden, dropout) {
     enc <- list()
@@ -112,19 +125,19 @@ ae_fit <- function(x,
                    device = "cpu",
                    seed = NULL,
                    verbose = TRUE) {
-  .check_torch_backend()
+  check_torch_backend()
   x <- as.matrix(x)
   storage.mode(x) <- "numeric"
   p <- ncol(x)
   if (is.null(colnames(x))) colnames(x) <- paste0("x", seq_len(p))
-  loss_map <- .loss_map(loss, colnames(x))
+  loss_map <- build_loss_map(loss, colnames(x))
   groups <- split(seq_len(p), loss_map)
   if (!is.null(seed)) {
     set.seed(seed)
     torch::torch_manual_seed(seed)
   }
 
-  net <- .ae_net(p, as.integer(latent_dim), as.integer(hidden), dropout)
+  net <- ae_net(p, as.integer(latent_dim), as.integer(hidden), dropout)
   net$to(device = device)
   opt <- torch::optim_adam(net$parameters, lr = lr)
   xt <- torch::torch_tensor(x, dtype = torch::torch_float(), device = device)
@@ -147,8 +160,8 @@ ae_fit <- function(x,
       # type covering few columns still contributes comparably to the total.
       l <- 0
       for (g in names(groups)) {
-        l <- l + .group_loss(yhat[, groups[[g]]], xb[, groups[[g]]],
-                             g, nb_theta)
+        l <- l + group_loss(yhat[, groups[[g]]], xb[, groups[[g]]],
+                            g, nb_theta)
       }
       l$backward()
       opt$step()
@@ -161,12 +174,11 @@ ae_fit <- function(x,
     }
   }
 
-  structure(
+  validate_qtldeep_ae(new_qtldeep_ae(
     list(model = net, p = p, attributes = colnames(x),
          latent_dim = latent_dim, hidden = hidden, loss_map = loss_map,
-         nb_theta = nb_theta, history = history, device = device),
-    class = "qtldeep_ae"
-  )
+         nb_theta = nb_theta, history = history, device = device)
+  ))
 }
 
 #' Reconstruct observations with a trained autoencoder

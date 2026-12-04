@@ -40,8 +40,9 @@ estimated from the masked residuals if \code{NULL}.}
 \code{weight = "variance"}; estimated from \code{obs} if \code{NULL}.}
 }
 \value{
-An object of class \code{qtldeep_visit_scores}: a list with elements
+An object of class \code{hsps_visitscores}: a list with elements
 \code{score} (numeric vector of visit-level deviation scores),
+\code{residuals} (matrix of signed, unmasked residuals \code{obs - pred}),
 \code{masked_residuals} (matrix of direction-masked residuals),
 \code{contributions} (matrix of per-attribute contributions to each score,
 used for drill-down diagnostics), \code{directions} and \code{weight}.

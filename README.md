@@ -24,6 +24,12 @@ attribute. The framework covers QTL surveillance, KRI monitoring and
 statistical data monitoring across program, study, site and participant
 levels.
 
+By default, site scores are funnel z-scores that account for site exposure
+and are flagged at fixed cut-offs (-3, -2, 2, 3); the paper's empirical
+quantile scoring remains available with `score = "ecdf"`. The scoring layer,
+`hsps()` (hierarchical study prediction scores), accepts predictions from any
+model; see `vignette("funnel-scoring")`.
+
 ## Installation
 
 ```r
@@ -43,7 +49,9 @@ sim <- simulate_trial(n_sites = 24, subjects_per_site = 25, n_visits = 6,
                       anomaly = "under", seed = 42)
 
 # end-to-end monitoring with the LSTM autoencoder (3-run ensemble)
-mon <- monitor(sim$data,
+# results keep summaries only; `trial` is referenced by name, not copied
+trial <- sim$data
+mon <- monitor(trial,
                attributes = sim$attributes$name,
                directions = c(rep("two-sided", 4), "under", "under"),
                weight = "variance",
@@ -53,9 +61,22 @@ mon <- monitor(sim$data,
 mon
 plot(mon)
 
-# drill down on a flagged site: patients -> visits -> attributes
-dd <- drill_down(mon, site_id = mon$flags$site_id[mon$flags$flagged][1])
-dd
+# per-attribute signed z-scores
+plot(mon, "site_attribute_funnel")
+
+# trajectories of flagged sites and cumulative counts; monitor objects
+# predict the expected values themselves
+flagged <- mon$flags$site_id[mon$flags$flagged]
+plot(mon, "spaghetti", flags_from = "count1", site_id = flagged)
+plot(mon, "cumcounts", attribute = "count1")
+
+# inspect a flagged site (patients, attributes), then its top patient
+dd <- inspect(mon, site_id = flagged[1])
+print(dd, top_patients = 3)
+inspect(mon, patient_id = dd$patients$patient_id[1])
+
+# visit-level scores from the stored residuals
+visit_scores(mon, site_id = flagged[1])
 ```
 
 ## Package map
@@ -66,9 +87,13 @@ dd
 | `ae_fit()` / `lstm_ae_fit()` | train autoencoders (torch) |
 | `reconstruct()` | per-visit reconstructions |
 | `deviation_scores_visit()` | Eq. 1-3: masked, weighted visit scores |
+| `hsps()` | hierarchical study prediction scores for predictions from any model |
+| `visit_scores()` / `predict()` | visit-level scores from stored residuals; monitor predictions |
+| `funnel_score()` / `flag_z()` | site z-scores corrected for site exposure; fixed cut-offs |
+| `plot()` | `what =` site/patient (attribute) funnels, spaghetti, cumulative counts, ECDF |
 | `aggregate_patient()` / `aggregate_site()` | Eq. 4-5: hierarchical aggregation |
 | `calibrate_threshold()` / `flag_sites()` | Eq. 6-8: ECDF thresholding and flagging |
 | `recalibrate_rolling()` | rolling-window threshold updates |
-| `drill_down()` | site alert -> patients, visits, attributes |
+| `inspect()` | site or patient alert -> patients or visits, attributes |
 | `monitor()` | end-to-end pipeline |
 | `simulate_trial()` / `benchmark()` | simulation-based evaluation (Section 3) |

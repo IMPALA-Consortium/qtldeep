@@ -10,11 +10,11 @@ flag_sites(site_scores, alpha)
 \item{site_scores}{Numeric vector of site-level scores, or a data frame
 with columns \code{site_id} and \code{E_site} as returned by \code{\link[=aggregate_site]{aggregate_site()}}.}
 
-\item{alpha}{Numeric threshold, or a \code{qtldeep_threshold} object returned by
+\item{alpha}{Numeric threshold, or a \code{hsps_threshold} object returned by
 \code{\link[=calibrate_threshold]{calibrate_threshold()}}.}
 }
 \value{
-A data frame of class \code{qtldeep_flags} with columns \code{site_id},
+A data frame of class \code{hsps_flags} with columns \code{site_id},
 \code{score}, \code{threshold} and \code{flagged}.
 }
 \description{

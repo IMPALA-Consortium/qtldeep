@@ -2,11 +2,15 @@
   if (is.null(x)) y else x
 }
 
-# Verifies both the torch R package and its native backend (lantern /
-# libtorch). The backend is installed separately via torch::install_torch()
-# and cannot load in the same R session that installed it, which is the most
-# common source of the cryptic "Lantern is not loaded" error.
-.check_torch_backend <- function() {
+#' Check that torch and its backend are installed
+#'
+#' The backend (lantern / libtorch) is installed separately via
+#' `torch::install_torch()` and cannot load in the session that installed it,
+#' the usual cause of the "Lantern is not loaded" error.
+#'
+#' @return `TRUE`, invisibly; errors otherwise.
+#' @keywords internal
+check_torch_backend <- function() {
   if (!requireNamespace("torch", quietly = TRUE)) {
     stop("Package 'torch' is required; install it with ",
          "install.packages('torch').", call. = FALSE)
@@ -24,16 +28,29 @@
   invisible(TRUE)
 }
 
-.directions_valid <- c("two-sided", "under", "over")
+directions_valid <- c("two-sided", "under", "over")
 
-.check_directions <- function(directions, p) {
-  directions <- match.arg(directions, .directions_valid, several.ok = TRUE)
+#' Validate and recycle risk directions
+#'
+#' @param directions Character vector of `"two-sided"`, `"under"`, `"over"`.
+#' @param p Number of attributes to recycle to.
+#' @return Character vector of length `p`.
+#' @keywords internal
+check_directions <- function(directions, p) {
+  directions <- match.arg(directions, directions_valid, several.ok = TRUE)
   rep_len(directions, p)
 }
 
-# Columnwise masking operator M_dj (Eq. 2): keeps only residuals aligned with
-# the declared risk direction and nullifies the opposite sign.
-.direction_mask <- function(r, directions) {
+#' Direction mask for residuals (Eq. 2)
+#'
+#' Keeps only residuals aligned with the declared risk direction and sets the
+#' opposite sign to zero.
+#'
+#' @param r Residual matrix, one column per attribute.
+#' @param directions Risk direction per column.
+#' @return The masked residual matrix.
+#' @keywords internal
+direction_mask <- function(r, directions) {
   for (j in seq_along(directions)) {
     if (directions[j] == "under") {
       r[, j] <- pmin(0, r[, j])
@@ -44,10 +61,17 @@
   r
 }
 
-# Weighted ECDF inverse, i.e. inf{x : F_w(x) >= q} in the sense of Eq. (7),
-# where observation i carries weight w_i (used by rolling recalibration to
-# down-weight historical windows).
-.weighted_quantile <- function(x, w, q) {
+#' Weighted ECDF inverse
+#'
+#' `inf{x : F_w(x) >= q}` in the sense of Eq. (7); rolling recalibration uses
+#' the weights to down-weight historical windows.
+#'
+#' @param x Numeric values.
+#' @param w Non-negative weights, same length as `x`.
+#' @param q Probability in (0, 1).
+#' @return A single value of `x`.
+#' @keywords internal
+weighted_quantile <- function(x, w, q) {
   o <- order(x)
   x <- x[o]
   w <- w[o]
@@ -55,8 +79,13 @@
   x[which(cw >= q)[1L]]
 }
 
-# Mann-Whitney form of AUC; avoids a pROC dependency.
-.auc <- function(scores, labels) {
+#' Area under the ROC curve (Mann-Whitney form)
+#'
+#' @param scores Numeric scores.
+#' @param labels 0/1 or logical true labels.
+#' @return AUC, or `NA` without both classes.
+#' @keywords internal
+compute_auc <- function(scores, labels) {
   labels <- as.integer(labels)
   pos <- scores[labels == 1L]
   neg <- scores[labels == 0L]
@@ -66,9 +95,15 @@
     (length(pos) * length(neg))
 }
 
-# Degenerate cells (e.g. no predicted positives in a CV fold) are scored as 0
-# rather than NA so that a single bad fold cannot sink the q* tuning curve.
-.classification_metrics <- function(pred, truth) {
+#' Precision, recall and F1
+#'
+#' Degenerate cells (e.g. no predicted positives in a CV fold) score 0 rather
+#' than `NA`, so one bad fold cannot sink the q* tuning curve.
+#'
+#' @param pred,truth 0/1 or logical predictions and true labels.
+#' @return Named numeric vector: `precision`, `recall`, `f1`.
+#' @keywords internal
+classification_metrics <- function(pred, truth) {
   pred <- as.integer(pred)
   truth <- as.integer(truth)
   tp <- sum(pred == 1L & truth == 1L)
