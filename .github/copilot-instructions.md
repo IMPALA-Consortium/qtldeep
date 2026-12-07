@@ -14,8 +14,11 @@ only developers. Write them so a reader without R expertise can follow.
   leave other unit tests untagged.
 - Test names state the expected behaviour in plain language, e.g.
   "perfect predictions produce no flags (#2)".
-- Keep tagged tests focused on the feature. Move checks of printing,
-  plotting or inspection into separate, untagged tests.
+- Keep tagged tests focused on the features of their issues. Move checks
+  that belong to no tagged issue into separate, untagged tests.
+- A test that introduces an anomaly may check how it is detected and how it
+  is explained, and carry one tag per issue, e.g. `(#2, #5)`. Extend such a
+  test instead of writing a second test with the same anomaly.
 
 ### Comments
 

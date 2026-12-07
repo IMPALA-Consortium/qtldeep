@@ -1,8 +1,9 @@
-test_that("a site with inflated deviation is flagged above the threshold (#3)", {
+test_that("a site with inflated deviation is flagged above the threshold (#3, #5)", {
   # Strategy: one site reports lab values that are too high. The threshold
   # must be the empirical 90% quantile of all site scores, the site must
   # score above it and be flagged, and exactly the sites above the threshold
-  # are flagged.
+  # are flagged. Inspecting the site must show its score against the
+  # threshold and its participants ranked by score.
 
   # Simulated study with 30 sites: lab values and adverse event (ae) counts
   simulated <- make_scoring_data(n_sites = 30L)
@@ -37,6 +38,20 @@ test_that("a site with inflated deviation is flagged above the threshold (#3)", 
   # Exactly the sites scoring above the threshold are flagged
   expect_equal(scr_ecdf$flags$flagged,
                scr_ecdf$flags$score > scr_ecdf$threshold$alpha)
+
+  # Inspect site01
+  inspection <- inspect(scr_ecdf, site_id = "site01")
+  # The inspection shows the site score of site01
+  expect_equal(inspection$summary$score, site01_flag$score)
+  # The inspection shows the threshold
+  expect_equal(inspection$summary$threshold, scr_ecdf$threshold$alpha)
+  # The inspection shows site01 as flagged
+  expect_true(inspection$summary$flagged)
+  # Participant scores in the listed order
+  participant_scores <- inspection$patients %>% pull(E_patient)
+  # Participants are listed from the highest to the lowest score
+  expect_equal(participant_scores,
+               sort(participant_scores, decreasing = TRUE))
 })
 
 test_that("participant and site scores use the chosen aggregation (#3)", {
@@ -179,10 +194,6 @@ test_that("inspect works on ecdf results at site and patient level", {
   s <- inspect(scr_ecdf, site_id = "site01")
   expect_s3_class(s, c("hsps_ecdf_inspection", "hsps_inspection"),
                   exact = TRUE)
-  site01_score <- scr_ecdf$flags %>%
-    filter(site_id == "site01") %>%
-    pull(score)
-  expect_equal(s$summary$score, site01_score)
   expect_true(all(s$patients$site_id == "site01"))
   expect_equal(sum(s$attributes$share), 100)
   expect_output(print(s), "Inspection of site 'site01' \\(hsps_ecdf\\)")

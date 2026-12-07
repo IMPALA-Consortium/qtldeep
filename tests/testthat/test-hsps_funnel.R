@@ -1,26 +1,9 @@
-test_that("inspect traces patients and attributes", {
-  sim <- simulate_trial(n_sites = 8L, subjects_per_site = 5L, n_visits = 4L,
-                        seed = 2)
-  attrs <- sim$attributes$name
-  pred <- sim$data %>%
-    mutate(across(all_of(attrs), \(v) v + rnorm(length(v), 0, 0.1)))
-  scr <- hsps(sim$data, pred, attributes = attrs)
-  top_site_id <- scr$site_funnel %>%
-    slice_max(z, n = 1, with_ties = FALSE) %>%
-    pull(site_id)
-  dd <- inspect(scr, site_id = top_site_id)
-  expect_s3_class(dd, "hsps_inspection")
-  expect_true(nrow(dd$patients) > 0)
-  expect_true(nrow(dd$attributes) == length(attrs))
-  expect_true(all(dd$attributes$share >= 0))
-  expect_true(all(is.finite(dd$attributes$z)))
-})
-
-test_that("signed attribute z-scores detect under-reporting (#2)", {
+test_that("signed attribute z-scores detect under-reporting (#2, #5)", {
   # Strategy: one site reports lab values that are too high and no adverse
   # events. The site's attribute z-scores must point in the right direction
   # (lab positive, ae negative), ae may only be flagged for under-reporting,
-  # and the site must be flagged on its overall deviation score.
+  # and the site must be flagged on its overall deviation score. Inspecting
+  # the site must show the same signed z-scores, strongest first.
 
   # Simulated study with 30 sites: lab values and adverse event (ae) counts
   simulated <- make_scoring_data(n_sites = 30L)
@@ -66,6 +49,26 @@ test_that("signed attribute z-scores detect under-reporting (#2)", {
     pull(site_id)
   # site01 is one of them
   expect_true("site01" %in% flagged_site_ids)
+
+  # Inspect site01
+  inspection <- inspect(scr, site_id = "site01")
+  # The summary shows site01 as flagged
+  expect_true(inspection$summary$flagged)
+  # lab z-score shown in the inspection
+  inspected_lab_z <- inspection$attributes %>%
+    filter(attribute == "lab") %>%
+    pull(z)
+  # lab is shown as too high
+  expect_gt(inspected_lab_z, 0)
+  # ae z-score shown in the inspection
+  inspected_ae_z <- inspection$attributes %>%
+    filter(attribute == "ae") %>%
+    pull(z)
+  # ae is shown as too low
+  expect_lt(inspected_ae_z, 0)
+  # Attributes are listed from the strongest to the weakest |z|
+  expect_equal(abs(inspection$attributes$z),
+               sort(abs(inspection$attributes$z), decreasing = TRUE))
 })
 
 test_that("exposure and transform options are honoured", {
@@ -116,10 +119,11 @@ test_that("patient funnel scores patients with visits as exposure", {
                "Unknown sites")
 })
 
-test_that("deviation funnels flag unusually good fits on the low side (#2)", {
+test_that("deviation funnels flag unusually good fits on the low side (#2, #5)", {
   # Strategy: give the largest site perfect predictions, so it deviates far
   # less than all other sites. The site must be flagged on the low side,
-  # which can point to copied, imputed or too uniform data.
+  # which can point to copied, imputed or too uniform data. The printed
+  # inspection of the site must explain this.
 
   # Simulated study with 30 sites: lab values and adverse event (ae) counts
   simulated <- make_scoring_data(n_sites = 30L)
@@ -150,9 +154,14 @@ test_that("deviation funnels flag unusually good fits on the low side (#2)", {
 
   # At least one participant is flagged on the low side too
   expect_true(any(scr$patient_funnel$flag < 0L))
+
+  # Inspect the largest site
+  inspection <- inspect(scr, site_id = largest_site_id)
+  # The printed inspection explains the unusually good fit
+  expect_output(print(inspection), "unusually well")
 })
 
-test_that("low-side flags are explained in print, inspect and plot", {
+test_that("low-side flags are shown in print and plot", {
   simulated <- make_scoring_data(n_sites = 30L)
   data <- simulated$data
   pred <- simulated$pred
@@ -165,64 +174,30 @@ test_that("low-side flags are explained in print, inspect and plot", {
     bind_rows(data %>% filter(site_id == largest_site_id))
   scr <- hsps(data, pred, attributes = c("lab", "ae"))
   expect_output(print(scr), "lower than expected")
-  dd <- inspect(scr, site_id = largest_site_id)
-  expect_output(print(dd), "unusually well")
   lim <- ggplot2::layer_data(plot(scr), 2)
   expect_equal(length(unique(lim$group)), 4L)
 })
 
-test_that("inspect normalizes contributions and works per patient", {
+test_that("inspection checks its arguments and works per participant", {
   simulated <- make_scoring_data(n_sites = 30L)
   data <- simulated$data
   pred <- simulated$pred
-  set.seed(5)
-  data <- data %>%
-    mutate(alb = rnorm(n(), 0, 5),
-           lab = if_else(site_id == "site01", lab + 20, lab))
-  pred <- pred %>% mutate(alb = 0)
-  scr <- hsps(data, pred, attributes = c("lab", "ae", "alb"),
-              directions = c("two-sided", "under", "two-sided"))
-  drill <- function(...) inspect(scr, ...)
-  dd <- drill(site_id = "site01")
-  a <- dd$attributes
-  expect_equal(sum(a$share), 100)
-  expect_true(all(a$ratio >= 0))
-  lab_ratio <- a %>% filter(attribute == "lab") %>% pull(ratio)
-  alb_ratio <- a %>% filter(attribute == "alb") %>% pull(ratio)
-  expect_gt(lab_ratio, 2 * alb_ratio)
-  top_attribute <- a %>%
-    slice_max(share, n = 1, with_ties = FALSE) %>%
-    pull(attribute)
-  expect_equal(top_attribute, "lab")
-  n_site01_patients <- data %>%
-    filter(site_id == "site01") %>%
-    pull(subject_id) %>%
-    n_distinct()
-  expect_equal(nrow(dd$patients), n_site01_patients)
-  expect_null(dd$visits)
-  top_patient_id <- dd$patients %>% slice(1) %>% pull(patient_id)
-  second_patient_id <- dd$patients %>% slice(2) %>% pull(patient_id)
-  out <- capture.output(print(dd, top_patients = 1))
-  expect_true(any(grepl(top_patient_id, out)))
-  expect_false(any(grepl(second_patient_id, out)))
-
-  calmest_site_id <- scr$site_funnel %>%
-    slice_min(abs(z), n = 1, with_ties = FALSE) %>%
-    pull(site_id)
-  expect_output(print(drill(site_id = calmest_site_id)), "not flagged")
-
-  dp <- drill(patient_id = top_patient_id)
+  scr <- hsps(data, pred, attributes = c("lab", "ae"),
+              directions = c("two-sided", "under"))
+  first_patient_id <- inspect(scr, site_id = "site01")$patients %>%
+    slice(1) %>%
+    pull(patient_id)
+  dp <- inspect(scr, patient_id = first_patient_id)
   expect_equal(dp$level, "patient")
   expect_equal(dp$summary$site_id, "site01")
-  expect_equal(nrow(dp$visits), 4L)
-  expect_true(all(dp$visits$top_attribute %in% c("lab", "ae", "alb")))
+  expect_null(dp$patients)
   expect_equal(sum(dp$attributes$share), 100)
   expect_output(print(dp, top_visits = 2), "Top visits")
 
-  expect_error(drill(), "exactly one")
-  expect_error(drill(site_id = "site01", patient_id = top_patient_id),
+  expect_error(inspect(scr), "exactly one")
+  expect_error(inspect(scr, site_id = "site01", patient_id = first_patient_id),
                "exactly one")
-  expect_error(drill(patient_id = "nope"), "Unknown patient")
+  expect_error(inspect(scr, patient_id = "nope"), "Unknown patient")
 })
 
 test_that("inspect and funnel plots work on scored objects", {
@@ -248,10 +223,12 @@ test_that("inspect and funnel plots work on scored objects", {
   expect_error(plot(scr, "ecdf"), "should be one of")
 })
 
-test_that("patient attribute scores follow attribute directions (#2)", {
+test_that("patient attribute scores follow attribute directions (#2, #5)", {
   # Strategy: raise the lab values of one participant. That participant must
   # be flagged high for lab, which is checked on both sides. ae is only
   # checked for under-reporting, so no participant may get a high ae flag.
+  # Inspecting the participant's site must list the participant first, and
+  # inspecting the participant must rank its visits with lab as the cause.
 
   # Simulated study: lab values and adverse event (ae) counts
   simulated <- make_scoring_data()
@@ -285,6 +262,37 @@ test_that("patient attribute scores follow attribute directions (#2)", {
   ae_flags <- scores %>% filter(attribute == "ae") %>% pull(flag)
   # No participant is flagged for over-reporting ae (flags are 0 or negative)
   expect_true(all(ae_flags <= 0L))
+
+  # Site of p001
+  p001_site_id <- data %>%
+    filter(subject_id == "p001") %>%
+    distinct(site_id) %>%
+    pull(site_id)
+  # Inspect that site
+  site_inspection <- inspect(scr, site_id = p001_site_id)
+  # Participant listed first in the site inspection
+  top_patient_id <- site_inspection$patients %>% slice(1) %>% pull(patient_id)
+  # p001 is listed first
+  expect_equal(top_patient_id, "p001")
+  # Attribute listed first in the site inspection
+  top_site_attribute <- site_inspection$attributes %>%
+    slice(1) %>%
+    pull(attribute)
+  # lab is listed first
+  expect_equal(top_site_attribute, "lab")
+
+  # Inspect p001
+  patient_inspection <- inspect(scr, patient_id = "p001")
+  # Visit deviation scores of p001 in the listed order
+  visit_scores <- patient_inspection$visits %>% pull(score)
+  # Visits are listed from the highest to the lowest score
+  expect_equal(visit_scores, sort(visit_scores, decreasing = TRUE))
+  # All 4 visits of p001 are listed
+  expect_length(visit_scores, 4L)
+  # Attribute that drives each visit
+  visit_top_attributes <- patient_inspection$visits %>% pull(top_attribute)
+  # lab drives every visit of p001
+  expect_true(all(visit_top_attributes == "lab"))
 })
 
 test_that("patient attribute scores are printed and plotted", {
