@@ -1,9 +1,10 @@
-test_that("signed attribute z-scores detect under-reporting (#2, #5)", {
+test_that("signed attribute z-scores detect under-reporting (#2, #5, #6)", {
   # Strategy: one site reports lab values that are too high and no adverse
   # events. The site's attribute z-scores must point in the right direction
   # (lab positive, ae negative), ae may only be flagged for under-reporting,
   # and the site must be flagged on its overall deviation score. Inspecting
-  # the site must show the same signed z-scores, strongest first.
+  # the site must show the same signed z-scores, strongest first. The
+  # attribute funnel, inspection and cumulative count plots must build.
 
   # Simulated study with 30 sites: lab values and adverse event (ae) counts
   simulated <- make_scoring_data(n_sites = 30L)
@@ -69,6 +70,14 @@ test_that("signed attribute z-scores detect under-reporting (#2, #5)", {
   # Attributes are listed from the strongest to the weakest |z|
   expect_equal(abs(inspection$attributes$z),
                sort(abs(inspection$attributes$z), decreasing = TRUE))
+
+  # Site attribute funnel plot builds
+  expect_plot_builds(plot(scr, "site_attribute_funnel"))
+  # Inspection plot of site01 builds
+  expect_plot_builds(plot(inspection))
+  # Cumulative adverse event counts per site build
+  expect_plot_builds(plot(scr, "cumcounts", attribute = "ae",
+                          predictions = pred))
 })
 
 test_that("exposure and transform options are honoured", {
@@ -119,11 +128,12 @@ test_that("patient funnel scores patients with visits as exposure", {
                "Unknown sites")
 })
 
-test_that("deviation funnels flag unusually good fits on the low side (#2, #5)", {
+test_that("deviation funnels flag unusually good fits on the low side (#2, #5, #6)", {
   # Strategy: give the largest site perfect predictions, so it deviates far
   # less than all other sites. The site must be flagged on the low side,
   # which can point to copied, imputed or too uniform data. The printed
-  # inspection of the site must explain this.
+  # inspection of the site must explain this, and the site funnel plot must
+  # build.
 
   # Simulated study with 30 sites: lab values and adverse event (ae) counts
   simulated <- make_scoring_data(n_sites = 30L)
@@ -159,6 +169,9 @@ test_that("deviation funnels flag unusually good fits on the low side (#2, #5)",
   inspection <- inspect(scr, site_id = largest_site_id)
   # The printed inspection explains the unusually good fit
   expect_output(print(inspection), "unusually well")
+
+  # Site funnel plot builds
+  expect_plot_builds(plot(scr, "site_funnel"))
 })
 
 test_that("low-side flags are shown in print and plot", {
@@ -223,12 +236,14 @@ test_that("inspect and funnel plots work on scored objects", {
   expect_error(plot(scr, "ecdf"), "should be one of")
 })
 
-test_that("patient attribute scores follow attribute directions (#2, #5)", {
+test_that("patient attribute scores follow attribute directions (#2, #5, #6)", {
   # Strategy: raise the lab values of one participant. That participant must
   # be flagged high for lab, which is checked on both sides. ae is only
   # checked for under-reporting, so no participant may get a high ae flag.
   # Inspecting the participant's site must list the participant first, and
   # inspecting the participant must rank its visits with lab as the cause.
+  # The participant funnel, participant attribute funnel and spaghetti plots
+  # of that site must build.
 
   # Simulated study: lab values and adverse event (ae) counts
   simulated <- make_scoring_data()
@@ -293,6 +308,15 @@ test_that("patient attribute scores follow attribute directions (#2, #5)", {
   visit_top_attributes <- patient_inspection$visits %>% pull(top_attribute)
   # lab drives every visit of p001
   expect_true(all(visit_top_attributes == "lab"))
+
+  # Participant funnel plot with p001's site highlighted builds
+  expect_plot_builds(plot(scr, "patient_funnel", site_id = p001_site_id))
+  # Participant attribute funnel plot of that site builds
+  expect_plot_builds(plot(scr, "patient_attribute_funnel",
+                          site_id = p001_site_id))
+  # Lab trajectories of that site's participants build
+  expect_plot_builds(plot(scr, "spaghetti", flags_from = "lab",
+                          site_id = p001_site_id))
 })
 
 test_that("patient attribute scores are printed and plotted", {

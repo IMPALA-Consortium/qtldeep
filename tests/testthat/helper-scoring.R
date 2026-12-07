@@ -1,5 +1,17 @@
 library(dplyr, warn.conflicts = FALSE)
 
+# Fails if a plot (or each panel of a cumulative count plot) cannot be drawn
+expect_plot_builds <- function(plot) {
+  panels <- if (inherits(plot, "patchwork")) {
+    list(plot[[1]], plot[[2]])
+  } else if (inherits(plot, "ggplot")) {
+    list(plot)
+  } else {
+    plot
+  }
+  for (panel in panels) expect_no_error(ggplot2::ggplot_build(panel))
+}
+
 make_scoring_data <- function(seed = 21, n_sites = 20L) {
   set.seed(seed)
   sizes <- sample(3:15, n_sites, replace = TRUE)

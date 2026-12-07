@@ -1,9 +1,10 @@
-test_that("a site with inflated deviation is flagged above the threshold (#3, #5)", {
+test_that("a site with inflated deviation is flagged above the threshold (#3, #5, #6)", {
   # Strategy: one site reports lab values that are too high. The threshold
   # must be the empirical 90% quantile of all site scores, the site must
   # score above it and be flagged, and exactly the sites above the threshold
   # are flagged. Inspecting the site must show its score against the
-  # threshold and its participants ranked by score.
+  # threshold and its participants ranked by score. The ECDF plot and the
+  # inspection plot must build.
 
   # Simulated study with 30 sites: lab values and adverse event (ae) counts
   simulated <- make_scoring_data(n_sites = 30L)
@@ -52,6 +53,11 @@ test_that("a site with inflated deviation is flagged above the threshold (#3, #5
   # Participants are listed from the highest to the lowest score
   expect_equal(participant_scores,
                sort(participant_scores, decreasing = TRUE))
+
+  # Plot of the sorted site scores and the threshold builds
+  expect_plot_builds(plot(scr_ecdf))
+  # Inspection plot of site01 builds
+  expect_plot_builds(plot(inspection))
 })
 
 test_that("participant and site scores use the chosen aggregation (#3)", {
