@@ -32,6 +32,10 @@ We will separate scoring from modelling.
   separate results. A fitted model can be scored on its training data or on
   new data, as often as needed; scoring returns scores only and never
   carries the model.
+- The scoring layer supports several independent scoring methods, for
+  example funnel z-scores and empirical quantile scoring. They share the
+  computation of standardized residuals and visit deviation scores; one
+  method is chosen per scoring.
 
 ## Consequences
 
@@ -41,6 +45,8 @@ We will separate scoring from modelling.
   backend.
 - The scoring layer could later become a separate package.
 - Scoring with other settings or another method does not refit the model.
+- Scoring methods can be added or compared on the same predictions without
+  changing the model or the other methods.
 - Views of expected values need the predictions passed explicitly, since
   scores do not carry the model.
 - Prediction quality is the responsibility of the model. Models that see the

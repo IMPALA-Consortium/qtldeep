@@ -1,4 +1,4 @@
-# 0007. Empirical quantile scoring as a separate step
+# 0007. Empirical quantile scoring
 
 Date: 2026-12-04
 
@@ -16,8 +16,8 @@ a site flag, and it is not needed for every analysis.
 
 ## Decision
 
-We will offer empirical quantile scoring as a separate, optional scoring
-method, selected when scoring observed data and predictions.
+We will offer empirical quantile scoring as an optional scoring method,
+selected when scoring observed data and predictions.
 
 **Method**
 

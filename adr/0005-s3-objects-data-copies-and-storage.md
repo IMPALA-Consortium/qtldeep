@@ -1,4 +1,4 @@
-# 0005. Result content and data reference
+# 0005. S3 objects, data copies and storage
 
 Date: 2026-12-04
 
@@ -8,9 +8,13 @@ Draft
 
 ## Context
 
-Scoring results are S3 objects that are kept, saved, shared in reports and
-compared across models and over time. Trials can have millions of visits,
-and the input data may live in a database rather than in memory.
+R objects that carry data-sized parts grow with the data. Within one R
+session, a data frame kept unchanged inside an object is not copied, which
+hides the cost until the object is modified, saved, sent to parallel
+workers or shared. Objects that hold participant-level values also raise
+data governance questions when they are shared. Clinical trials can have
+millions of visits, and the data may live in a database rather than in
+memory.
 
 R modelling packages handle the data behind a fit in different ways:
 
@@ -24,14 +28,13 @@ R modelling packages handle the data behind a fit in different ways:
 
 The ecosystem treats data-sized parts in fitted objects as a known problem:
 butcher exists only to remove them, and big-data variants of the standard
-model fits avoid them. Within one R session, a data frame kept unchanged
-inside an object is not copied. Derived per-visit values, such as
-residuals, and saved objects are real copies. Objects that hold
-participant-level values are also harder to share under data governance
-rules.
+model fits avoid them. Derived per-visit values, such as residuals, are
+real copies in any case.
 
-A result must still explain a signal down to the visit, and some views,
-such as trajectories and cumulative counts, need raw values.
+Scoring results are kept, saved, shared in reports and compared across
+models and over time. A result must still explain a signal down to the
+visit, and some views, such as trajectories and cumulative counts, need
+raw values.
 
 ## Decision
 
