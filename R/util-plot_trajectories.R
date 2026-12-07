@@ -38,7 +38,7 @@ plot_spaghetti <- function(x, values_from = NULL, flags_from = NULL,
       stop("`values_from` and `show_predicted` need `flags_from`.",
            call. = FALSE)
     }
-    vd <- visit_scores(x)
+    vd <- visit_deviation_scores(x)
     vd$y <- transform_scores(vd$score, x$transform)
     pz <- x$patient_funnel
     sz <- x$site_funnel

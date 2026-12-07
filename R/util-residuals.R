@@ -75,7 +75,7 @@ learn_scoring_params <- function(obs, pred, directions, weight,
   )
 }
 
-#' Visit-level scores from stored residuals
+#' Visit-level deviation scores from stored residuals
 #'
 #' @param residuals Data frame with `site_id`, `patient_id`, `visit` and the
 #'   standardized signed residuals `resid_*`.

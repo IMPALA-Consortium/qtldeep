@@ -239,19 +239,22 @@ plot.hsps_funnel <- function(x,
 inspect.hsps_funnel <- function(x, site_id = NULL, patient_id = NULL, ...) {
   check_inspect_ids(site_id, patient_id)
   if (!is.null(site_id)) {
-    return(inspect_site(x, site_id, visit_scores(x, site_id = site_id)))
+    return(inspect_site(x, site_id,
+                        visit_deviation_scores(x, site_id = site_id)))
   }
   if (!patient_id %in% x$patient_funnel$patient_id) {
     stop("Unknown patient: ", patient_id, call. = FALSE)
   }
-  inspect_patient(x, patient_id, visit_scores(x, patient_id = patient_id))
+  inspect_patient(x, patient_id,
+                  visit_deviation_scores(x, patient_id = patient_id))
 }
 
 #' Site-level inspection
 #'
 #' @param object An `hsps` object.
 #' @param site_id Site identifier.
-#' @param sub Visit-level scores of the site, from [visit_scores()].
+#' @param sub Visit-level deviation scores of the site, from
+#'   [visit_deviation_scores()].
 #' @return An `hsps_inspection` object.
 #' @keywords internal
 inspect_site <- function(object, site_id, sub) {
@@ -276,7 +279,8 @@ inspect_site <- function(object, site_id, sub) {
 #'
 #' @param object An `hsps` object.
 #' @param patient_id Patient identifier.
-#' @param sub Visit-level scores of the patient, from [visit_scores()].
+#' @param sub Visit-level deviation scores of the patient, from
+#'   [visit_deviation_scores()].
 #' @return An `hsps_inspection` object.
 #' @keywords internal
 inspect_patient <- function(object, patient_id, sub) {

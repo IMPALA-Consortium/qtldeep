@@ -89,10 +89,10 @@ benchmark <- function(sim,
 
 #' Site scores for benchmarking
 #'
-#' Rolls visit scores up to sites with plain means at both levels, so
-#' benchmarks compare scoring quality rather than aggregation tuning.
+#' Rolls visit deviation scores up to sites with plain means at both levels,
+#' so benchmarks compare scoring quality rather than aggregation tuning.
 #'
-#' @param vs A `hsps_visitscores` object.
+#' @param vs A `hsps_visit_deviation_scores` object.
 #' @param seqs The `qtldeep_seqs` object the scores were computed from.
 #' @return Site-level scores from [aggregate_site()].
 #' @keywords internal

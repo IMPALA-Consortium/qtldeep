@@ -9,7 +9,7 @@ Draft
 ## Context
 
 The package returns several kinds of results: scores, thresholds, flags,
-visit-level scores and inspections. Without shared conventions, each result
+visit-level deviation scores and inspections. Without shared conventions, each result
 gets its own accessor and plotting functions, the interface grows, and
 invalid objects fail late and with unclear errors.
 
@@ -24,7 +24,8 @@ We will use S3 classes following Advanced R.
   scoring result.
 - Scoring results share one parent class with one subclass per scoring
   method. The scoring function returns the subclass of the selected
-  method; shared behaviour, such as visit-level scores, is defined on the
+  method; shared behaviour, such as visit-level deviation scores, is
+  defined on the
   parent, and printing, plotting and inspection on each subclass.
 - Inspection results follow the same pattern: one parent class and one
   subclass per scoring method.

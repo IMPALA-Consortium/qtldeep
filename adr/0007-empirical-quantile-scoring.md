@@ -26,10 +26,10 @@ selected when scoring observed data and predictions.
   mean or median. By default, the site aggregation follows the reference
   method's site-size guideline, applied to the most common site-size class
   of the study, so all sites use the same aggregation.
-- Optionally, the visit score is the mean of the largest attribute
-  contributions instead of their sum, so a single strongly deviating
-  attribute is not diluted by many others. This requires equal weighting
-  of attributes.
+- Optionally, the visit deviation score is the mean of the largest
+  attribute contributions instead of their sum, so a single strongly
+  deviating attribute is not diluted by many others. This requires equal
+  weighting of attributes.
 - The threshold is an empirical quantile of all site scores. The quantile
   is set by the user, or tuned by cross-validation against known site
   labels, maximizing F1, precision or recall.
@@ -59,7 +59,7 @@ selected when scoring observed data and predictions.
 - Different aggregation settings can be compared by scoring the same
   predictions again, without refitting a model.
 - With the mean of the largest contributions, inspection shares describe
-  all attributes, not only those that entered the visit score.
+  all attributes, not only those that entered the visit deviation score.
 - Small sites have a wider spread of aggregated scores, so a single
   quantile threshold flags them more often than large sites.
 

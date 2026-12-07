@@ -24,6 +24,7 @@ Imports:
 Suggests:
     clindata,
     dplyr,
+    gsm.core,
     knitr,
     patchwork,
     purrr,
@@ -31,7 +32,8 @@ Suggests:
     testthat (>= 3.0.0),
     tidyr
 Remotes:
-    Gilead-BioStats/clindata
+    Gilead-BioStats/clindata,
+    Gilead-Public/gsm.core
 VignetteBuilder: knitr
 Config/testthat/edition: 3
 Depends: 

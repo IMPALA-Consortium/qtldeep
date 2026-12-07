@@ -1,3 +1,5 @@
+library(dplyr, warn.conflicts = FALSE)
+
 make_scoring_data <- function(seed = 21, n_sites = 20L) {
   set.seed(seed)
   sizes <- sample(3:15, n_sites, replace = TRUE)

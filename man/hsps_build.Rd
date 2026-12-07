@@ -63,9 +63,9 @@ right-skewed; \code{log1p} tolerates the zero scores of direction masks.
 
 \code{"ecdf"}:
 \itemize{
-\item \code{top_k}: optional mean-of-top-k visit scoring; the visit score is the
-mean of the \code{top_k} largest attribute contributions, so one strongly
-deviating attribute is not diluted by many others. Needs
+\item \code{top_k}: optional mean-of-top-k visit scoring; the visit deviation
+score is the mean of the \code{top_k} largest attribute contributions, so
+one strongly deviating attribute is not diluted by many others. Needs
 \code{weight = "identity"}; \code{\link[=inspect]{inspect()}} shares still describe all
 attributes.
 \item \code{g1}: patient-level aggregation (Equation 4), \code{"mean"} (default),

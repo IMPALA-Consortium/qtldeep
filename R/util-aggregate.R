@@ -5,30 +5,30 @@
 #' measures total deviation burden; the maximum reacts to a single extreme
 #' deviation; the median is robust to occasional large scores.
 #'
-#' @param visit_scores A data frame with one row per visit containing at least
-#'   a patient identifier column and a score column.
+#' @param visit_deviation_scores A data frame with one row per visit
+#'   containing at least a patient identifier column and a score column.
 #' @param g1 Aggregation operator: `"mean"`, `"median"`, `"sum"` or `"max"`.
 #' @param id_col Name of the patient identifier column.
-#' @param score_col Name of the visit-level score column.
+#' @param score_col Name of the visit-level deviation score column.
 #'
 #' @return A data frame with one row per patient: `patient_id`, `E_patient`
 #'   and `n_visits`.
 #' @keywords internal
-aggregate_patient <- function(visit_scores,
+aggregate_patient <- function(visit_deviation_scores,
                               g1 = c("mean", "median", "sum", "max"),
                               id_col = "patient_id",
                               score_col = "score") {
   g1 <- match.arg(g1)
-  stopifnot(is.data.frame(visit_scores),
-            all(c(id_col, score_col) %in% names(visit_scores)))
+  stopifnot(is.data.frame(visit_deviation_scores),
+            all(c(id_col, score_col) %in% names(visit_deviation_scores)))
   fun <- switch(g1,
     mean = mean,
     median = stats::median,
     sum = sum,
     max = max
   )
-  ids <- visit_scores[[id_col]]
-  scores <- visit_scores[[score_col]]
+  ids <- visit_deviation_scores[[id_col]]
+  scores <- visit_deviation_scores[[score_col]]
   agg <- tapply(scores, ids, fun, simplify = TRUE)
   # table() and tapply() both sort by the coerced factor levels of `ids`, but
   # indexing by name keeps the counts aligned even if that ever changes.

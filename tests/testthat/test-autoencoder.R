@@ -7,36 +7,44 @@ test_that("score() supports funnel and ecdf scoring with averaged runs (#1)", {
   fit <- autoencoder(sim$data, attributes = sim$attributes$name,
                      n_runs = 2L, seed = 1, model_args = args,
                      verbose = FALSE)
-  f <- score(fit, sim$data,
-             directions = c(rep("two-sided", 4), "under", "under"))
-  e <- score(fit, sim$data, method = "ecdf", q = 0.9)
-  expect_s3_class(e, "hsps_ecdf")
-  expect_equal(nrow(e$site_scores), 10L)
-  expect_equal(nrow(f$site_funnel), 10L)
-  expect_equal(nrow(f$attribute_scores), 10L * 6L)
+  scr_funnel <- score(fit, sim$data,
+                      directions = c(rep("two-sided", 4), "under", "under"))
+  scr_ecdf <- score(fit, sim$data, method = "ecdf", q = 0.9)
+  expect_s3_class(scr_ecdf, "hsps_ecdf")
+  expect_equal(nrow(scr_ecdf$site_scores), 10L)
+  expect_equal(nrow(scr_funnel$site_funnel), 10L)
+  expect_equal(nrow(scr_funnel$attribute_scores), 10L * 6L)
   # Averaged reconstructions keep scores on the deviation scale, not ranks.
-  vs <- as.data.frame(f)
+  vs <- as.data.frame(scr_funnel)
   expect_false(all(vs$score <= 1 & vs$score >= 0))
-  under <- f$attribute_scores$direction == "under"
-  expect_true(all(f$attribute_scores$flag[under] <= 0L))
-  expect_s3_class(plot(f), "ggplot")
+  under_flags <- scr_funnel$attribute_scores %>%
+    filter(direction == "under") %>%
+    pull(flag)
+  expect_true(all(under_flags <= 0L))
+  expect_s3_class(plot(scr_funnel), "ggplot")
   expect_length(fit$models, 2L)
   # predict() reproduces the reconstructions behind the stored residuals.
   pr <- predict(fit, newdata = sim$data)
-  key <- paste(f$residuals$patient_id, f$residuals$visit)
-  obs <- sim$data$count1[match(key, paste(sim$data$subject_id,
-                                          sim$data$visit))]
-  pred <- pr$count1[match(key, paste(pr$subject_id, pr$visit))]
-  expect_equal(f$residuals$resid_count1,
-               (obs - pred) / f$params$scale[["count1"]], tolerance = 1e-4)
-  dd <- inspect(f, site_id = f$site_funnel$site_id[1])
+  observed <- sim$data %>%
+    select(patient_id = subject_id, visit, observed = count1)
+  predicted <- pr %>%
+    select(patient_id = subject_id, visit, predicted = count1)
+  check <- scr_funnel$residuals %>%
+    left_join(observed, by = c("patient_id", "visit")) %>%
+    left_join(predicted, by = c("patient_id", "visit"))
+  expect_equal(check$resid_count1,
+               (check$observed - check$predicted) /
+                 scr_funnel$params$scale[["count1"]],
+               tolerance = 1e-4)
+  first_site_id <- scr_funnel$site_funnel %>% slice(1) %>% pull(site_id)
+  dd <- inspect(scr_funnel, site_id = first_site_id)
   expect_s3_class(dd, "hsps_funnel_inspection")
-  cc <- plot(f, "cumcounts", attribute = "count1", data = sim$data,
+  cc <- plot(scr_funnel, "cumcounts", attribute = "count1", data = sim$data,
              predictions = pr)
   right <- if (inherits(cc, "patchwork")) cc[[2]] else cc$sites
   lt <- ggplot2::ggplot_build(right)$plot$scales$get_scales("linetype")
   expect_true("Site expected" %in% lt$get_labels())
-  expect_equal(nrow(f$patient_attribute_scores),
+  expect_equal(nrow(scr_funnel$patient_attribute_scores),
                length(unique(sim$data$subject_id)) * 6L)
   expect_warning(
     autoencoder(sim$data, attributes = sim$attributes$name, seed = 1,

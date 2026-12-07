@@ -16,8 +16,8 @@
 #'   patient and attribute, flagged on the side(s) given by `directions`.
 #'   See ADR-0003.
 #' * `"ecdf"` (class `hsps_ecdf`): the paper's empirical quantile scoring.
-#'   Visit scores are aggregated to patients with `g1` and to sites with
-#'   `g2`, and sites above the empirical quantile threshold from
+#'   Visit deviation scores are aggregated to patients with `g1` and to sites
+#'   with `g2`, and sites above the empirical quantile threshold from
 #'   [calibrate_threshold()] are flagged. See ADR-0007.
 #'
 #' Both classes inherit from `hsps` and keep summaries, the parameters
@@ -59,9 +59,9 @@
 #'     right-skewed; `log1p` tolerates the zero scores of direction masks.
 #'
 #'   `"ecdf"`:
-#'   * `top_k`: optional mean-of-top-k visit scoring; the visit score is the
-#'     mean of the `top_k` largest attribute contributions, so one strongly
-#'     deviating attribute is not diluted by many others. Needs
+#'   * `top_k`: optional mean-of-top-k visit scoring; the visit deviation
+#'     score is the mean of the `top_k` largest attribute contributions, so
+#'     one strongly deviating attribute is not diluted by many others. Needs
 #'     `weight = "identity"`; [inspect()] shares still describe all
 #'     attributes.
 #'   * `g1`: patient-level aggregation (Equation 4), `"mean"` (default),
@@ -166,7 +166,7 @@ hsps_base <- function(data, predictions, attributes, keys, ref, directions,
   )
 }
 
-#' Visit-level scores as a data frame
+#' Visit-level deviation scores as a data frame
 #'
 #' Recomputes the visit deviation scores and per-attribute contributions from
 #' the residuals and parameters stored in an `hsps` object; neither data nor
@@ -187,15 +187,15 @@ hsps_base <- function(data, predictions, attributes, keys, ref, directions,
 #' @export
 as.data.frame.hsps <- function(x, row.names = NULL, optional = FALSE, ...,
                                site_id = NULL, patient_id = NULL) {
-  visit_scores(x, site_id = site_id, patient_id = patient_id)
+  visit_deviation_scores(x, site_id = site_id, patient_id = patient_id)
 }
 
-#' Visit-level scores of selected sites or patients
+#' Visit-level deviation scores of selected sites or patients
 #'
 #' @inheritParams as.data.frame.hsps
 #' @return See [as.data.frame.hsps()].
 #' @keywords internal
-visit_scores <- function(x, site_id = NULL, patient_id = NULL) {
+visit_deviation_scores <- function(x, site_id = NULL, patient_id = NULL) {
   res <- x$residuals
   if (!is.null(site_id)) {
     check_site_id(site_id, unique(res$site_id))

@@ -21,7 +21,7 @@ autoencoder(
 \arguments{
 \item{data}{Long-format data frame with one row per visit.}
 
-\item{site_id, subject_id, visit}{Names of the hierarchy columns.}
+\item{site_id, subject_id, visit}{Names of the identifier columns.}
 
 \item{attributes}{Character vector of numeric attributes to model;
 defaults to all numeric columns other than the identifiers.}

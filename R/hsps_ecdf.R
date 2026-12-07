@@ -127,7 +127,7 @@ plot.hsps_ecdf <- function(x, ...) {
 inspect.hsps_ecdf <- function(x, site_id = NULL, patient_id = NULL, ...) {
   check_inspect_ids(site_id, patient_id)
   if (!is.null(site_id)) {
-    sub <- visit_scores(x, site_id = site_id)
+    sub <- visit_deviation_scores(x, site_id = site_id)
     fl <- x$flags[x$flags$site_id == site_id, ]
     pat <- x$patient_scores[x$patient_scores$site_id == site_id, ,
                             drop = FALSE]
@@ -141,7 +141,7 @@ inspect.hsps_ecdf <- function(x, site_id = NULL, patient_id = NULL, ...) {
       patients = pat
     )
   } else {
-    sub <- visit_scores(x, patient_id = patient_id)
+    sub <- visit_deviation_scores(x, patient_id = patient_id)
     ps <- x$patient_scores[x$patient_scores$patient_id == patient_id, ]
     out <- list(
       level = "patient", id = patient_id,

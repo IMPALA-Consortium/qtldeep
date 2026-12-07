@@ -23,7 +23,8 @@
 #' @param Sigma Residual covariance matrix used when `weight = "mahalanobis"`;
 #'   estimated from the masked residuals if `NULL`.
 #'
-#' @return An object of class `hsps_visitscores`: a list with elements
+#' @return An object of class `hsps_visit_deviation_scores`: a list with
+#'   elements
 #'   `score` (numeric vector of visit-level deviation scores),
 #'   `residuals` (matrix of signed, unmasked residuals `obs - pred`),
 #'   `masked_residuals` (matrix of direction-masked residuals),
@@ -91,7 +92,7 @@ deviation_scores_visit <- function(obs,
   }
 
   colnames(contrib) <- colnames(r_masked) <- colnames(r) <- colnames(obs)
-  validate_hsps_visitscores(new_hsps_visitscores(
+  validate_hsps_visit_deviation_scores(new_hsps_visit_deviation_scores(
     list(
       score = unname(score),
       residuals = r,
@@ -125,7 +126,7 @@ direction_mask <- function(r, directions) {
 }
 
 #' @export
-print.hsps_visitscores <- function(x, ...) {
+print.hsps_visit_deviation_scores <- function(x, ...) {
   cat("Visit-level deviation scores (qtldeep)\n")
   cat("  visits:", length(x$score), "\n")
   cat("  attributes:", ncol(x$masked_residuals), "\n")
@@ -140,19 +141,19 @@ print.hsps_visitscores <- function(x, ...) {
 }
 
 #' @rdname qtldeep-classes
-new_hsps_visitscores <- function(x) {
+new_hsps_visit_deviation_scores <- function(x) {
   stopifnot(is.list(x))
-  structure(x, class = "hsps_visitscores")
+  structure(x, class = "hsps_visit_deviation_scores")
 }
 
 #' @rdname qtldeep-classes
-validate_hsps_visitscores <- function(x) {
+validate_hsps_visit_deviation_scores <- function(x) {
   check_fields(x, c("score", "residuals", "masked_residuals",
                     "contributions", "directions", "weight"),
-               "hsps_visitscores")
+               "hsps_visit_deviation_scores")
   if (length(x$score) != nrow(x$contributions)) {
-    stop("Invalid `hsps_visitscores`: scores and contributions differ ",
-         "in length.", call. = FALSE)
+    stop("Invalid `hsps_visit_deviation_scores`: scores and contributions ",
+         "differ in length.", call. = FALSE)
   }
   x
 }

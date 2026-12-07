@@ -394,10 +394,10 @@ sites that had nothing injected; real trial data has its own unusual sites.
 ```{r compare}
 scores <- list(lstm = scr, glm = scr_glm, pca = scr_pca)
 
-detect <- function(res) {
+detect <- function(scr) {
   truth |>
-    left_join(res$attribute_scores, by = c("site_id", "attribute")) |>
-    left_join(select(as_tibble(res$flags), site_id, flagged), by = "site_id") |>
+    left_join(scr$attribute_scores, by = c("site_id", "attribute")) |>
+    left_join(select(as_tibble(scr$flags), site_id, flagged), by = "site_id") |>
     mutate(result = sprintf("%s | z = %5.1f (%+d)",
                             if_else(flagged, "site flagged", "-"), z, flag)) |>
     pull(result)
@@ -409,8 +409,8 @@ truth |>
   knitr::kable()
 
 scores |>
-  map_int(\(res) sum(res$flags$flagged &
-                       !res$flags$site_id %in% truth$site_id))
+  map_int(\(scr) sum(scr$flags$flagged &
+                       !scr$flags$site_id %in% truth$site_id))
 ```
 
 What to take from this:

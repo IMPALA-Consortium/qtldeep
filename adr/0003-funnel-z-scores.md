@@ -96,6 +96,31 @@ between units.
 - An attribute is flagged only on the side(s) given by its direction, so
   the sign separates under-reporting from over-reporting.
 
+**Relation to the established funnel for counts and proportions**
+
+The funnel used for key risk indicators in gsm.core is built for counts
+and proportions, for example adverse events per visit or the share of
+participants with a protocol deviation. It works out how much sites are
+expected to vary from the study-wide rate itself: for counts the expected
+spread equals the rate (Poisson), for proportions it is $p(1-p)$
+(binomial).
+
+- This only works when the study-wide rate is positive, and for
+  proportions below one. With a study-wide rate of zero there is no
+  expected spread, and a negative rate has no meaning. Single sites may
+  still have a rate of zero.
+- Our values are not counts. Transformed deviation scores are positive,
+  but signed residuals are negative or positive and average close to zero
+  across the study. Their expected spread cannot be derived from their
+  mean.
+- We therefore measure the spread directly: $\sigma$ is the study-wide
+  standard deviation of the visit (or participant) values. This works for
+  any numbers, including negative ones.
+- Where both methods apply, they give the same z-scores and the same
+  funnel limits. The two spread estimates differ by one factor that is the
+  same for every site, and the overdispersion correction divides that
+  factor out. Only the reported overdispersion factor $\phi$ differs.
+
 ## Consequences
 
 - Sites of different size are comparable on one scale, and small sites are
@@ -103,6 +128,12 @@ between units.
 - No training and validation split is needed to set thresholds.
 - Signed attribute scores explain which attribute drives a site signal and
   in which direction.
+- Scores agree with the established count and proportion funnel wherever
+  that method applies, so results can be checked against it. Unlike that
+  method, the funnel also works for signed values that are negative or
+  average zero.
+- The overdispersion factor is not comparable between the two methods;
+  only z-scores and limits are.
 - Flags are per site and per attribute, without multiplicity adjustment.
 - $\phi$ is estimated from all units, including anomalous ones.
   Strong anomalies inflate $\phi$ slightly and shrink all z-scores.
@@ -137,3 +168,12 @@ between units.
   holistic clinical trial monitoring. Therapeutic Innovation & Regulatory
   Science. 2026;60(3):782-797.
   <https://doi.org/10.1007/s43441-026-00915-1>
+- Spiegelhalter DJ. Funnel plots for comparing institutional performance.
+  Statistics in Medicine. 2005;24(8):1185-1202.
+  <https://doi.org/10.1002/sim.1970>
+- Spiegelhalter DJ. Handling over-dispersion of performance indicators.
+  Quality and Safety in Health Care. 2005;14(5):347-351.
+  <https://doi.org/10.1136/qshc.2005.013755>
+- gsm.core: Good Statistical Monitoring core R package, normal
+  approximation method for key risk indicators.
+  <https://github.com/Gilead-Public/gsm.core>

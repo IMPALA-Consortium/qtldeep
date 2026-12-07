@@ -1,5 +1,72 @@
 # Copilot instructions
 
+## Test writing style
+
+Tests serve as validation evidence and are read by validation leads, not
+only developers. Write them so a reader without R expertise can follow.
+
+### Linking tests to issues
+
+- Issues list **features**, not requirements; features are not split into
+  further sub-issues.
+- Tag a test with an issue by ending its `test_that()` description with
+  `(#N)`. Tag only the few tests that demonstrate a feature of that issue;
+  leave other unit tests untagged.
+- Test names state the expected behaviour in plain language, e.g.
+  "perfect predictions produce no flags (#2)".
+- Keep tagged tests focused on the feature. Move checks of printing,
+  plotting or inspection into separate, untagged tests.
+
+### Comments
+
+- Start every tagged test with a `# Strategy:` comment of a few lines:
+  what the test data looks like and which outcome proves the feature, e.g.
+  "raise the lab values of one participant; that participant must be
+  flagged high for lab".
+- In tagged tests, put a short plain-language comment above every
+  statement, saying what it sets up or what the check shows, e.g.
+  `# ae is too low: z is negative`.
+- Untagged tests follow the general rule: comment only what the code cannot
+  show.
+
+### Readable code
+
+- Prefer clear code over compact base R idioms such as `tapply()`,
+  `setNames()` or `unname()`.
+- Work with data frames in dplyr style (`filter()`, `pull()`, `mutate()`,
+  `summarise()`, joins), never by indexing such as `df$x[df$y == 1]` or
+  `df[cond, ]`, e.g.
+
+  ```r
+  site01_lab_z <- scr$attribute_scores %>%
+    filter(site_id == "site01", attribute == "lab") %>%
+    pull(z)
+  ```
+
+  dplyr is attached for all tests in `tests/testthat/helper-scoring.R`.
+- Do not loop over two or three cases; write each case out.
+- Unpack helper results immediately into named variables and use only
+  those, e.g.
+
+  ```r
+  simulated <- make_scoring_data()
+  data <- simulated$data
+  pred <- simulated$pred
+  ```
+
+- No cryptic abbreviations such as `sd`, `d`, `p`, `w`.
+- Name scoring results (`hsps` objects) `scr`, or `scr_<variant>` when a
+  test or document holds several, e.g. `scr_funnel`, `scr_ecdf`,
+  `scr_shuffled`; never `res`.
+- Name single values by what they hold, e.g. `largest_site_id`,
+  `top_patient_id`, `first_subject_id`, `exposure_ratio`; name logical
+  selections `in_<group>` or `is_<id>`, e.g. `in_site01`, `is_p001`.
+
+### Terminology
+
+- Use "visit deviation scores" (not "visit scores") in code, tests,
+  documentation, ADRs and issues.
+
 ## Architecture decision records (ADRs)
 
 ADRs record significant decisions and why they were made. They live in

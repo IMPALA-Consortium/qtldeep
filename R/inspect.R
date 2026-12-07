@@ -50,7 +50,7 @@ check_inspect_ids <- function(site_id, patient_id) {
 #' Visits ranked by deviation score
 #'
 #' @param object An `hsps_funnel` or `hsps_ecdf` object.
-#' @param sub Visit-level scores of one patient.
+#' @param sub Visit-level deviation scores of one patient.
 #' @return A data frame with `visit`, `score` and `top_attribute`, the
 #'   attribute with the largest study-normalized contribution.
 #' @keywords internal
@@ -73,7 +73,7 @@ visit_table <- function(object, sub) {
 #' Attribute table with study-normalized contributions
 #'
 #' @param object An `hsps_funnel` or `hsps_ecdf` object.
-#' @param sub Visit-level scores of the site or patient.
+#' @param sub Visit-level deviation scores of the site or patient.
 #' @param scores Attribute funnel scores of the site or patient, or `NULL`.
 #' @return A data frame with `attribute`, `direction`, `ratio` (mean
 #'   contribution relative to the study mean), `share` (% of summed ratios)
