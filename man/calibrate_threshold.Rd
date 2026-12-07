@@ -42,3 +42,4 @@ and true site labels are available, the upper-tail probability \verb{q*} is
 tuned by k-fold cross-validation to optimize the chosen performance
 criterion; otherwise \code{q} defaults to 0.95.
 }
+\keyword{internal}

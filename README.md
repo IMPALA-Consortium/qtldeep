@@ -85,20 +85,13 @@ plot(score(m, method = "ecdf", q = 0.9))
 
 | Function | Purpose |
 |---|---|
-| `prep_sequences()` | long-format data -> normalized, padded per-subject sequences |
-| `ae_fit()` / `lstm_ae_fit()` | train autoencoders (torch) |
-| `reconstruct()` | per-visit reconstructions |
-| `deviation_scores_visit()` | Eq. 1-3: masked, weighted visit scores |
 | `autoencoder()` | fit a feed-forward or LSTM autoencoder (ensemble); `predict()` |
 | `score()` | score a fitted model with `hsps()` |
 | `hsps()` | hierarchical study prediction scores for predictions from any model; `method = "funnel"` or `"ecdf"` |
-| `as.data.frame()` | visit-level scores, contributions and residuals from a scoring result |
-| `funnel_score()` / `flag_z()` | site z-scores corrected for site exposure; fixed cut-offs |
 | `plot()` | funnel scores: `what =` site/patient (attribute) funnels, spaghetti, cumulative counts; ECDF scores: sorted site scores |
-| `aggregate_patient()` / `aggregate_site()` | Eq. 4-5: hierarchical aggregation |
-| `calibrate_threshold()` / `flag_sites()` | Eq. 6-8: ECDF thresholding and flagging |
-| `recalibrate_rolling()` | rolling-window threshold updates |
 | `inspect()` | site or patient alert -> patients or visits, attributes |
+| `as.data.frame()` | visit-level scores, contributions and residuals from a scoring result |
+| `recalibrate_rolling()` | rolling-window updates of the ECDF threshold |
 | `simulate_trial()` / `benchmark()` | simulation-based evaluation (Section 3) |
 
 ## Contributing

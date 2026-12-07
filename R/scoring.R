@@ -29,7 +29,7 @@
 #'   `masked_residuals` (matrix of direction-masked residuals),
 #'   `contributions` (matrix of per-attribute contributions to each score,
 #'   used for drill-down diagnostics), `directions` and `weight`.
-#' @export
+#' @keywords internal
 deviation_scores_visit <- function(obs,
                                    pred,
                                    directions = "two-sided",

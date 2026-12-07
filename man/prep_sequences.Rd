@@ -46,3 +46,4 @@ optionally z-score normalized using pooled means and standard deviations
 consistent space), and sequences of unequal length are zero-padded with an
 accompanying mask.
 }
+\keyword{internal}

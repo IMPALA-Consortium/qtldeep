@@ -51,3 +51,4 @@ Computes the direction-masked, weighted deviation score for each visit from
 the residuals between observed attribute vectors and their model-predicted
 (or autoencoder-reconstructed) counterparts.
 }
+\keyword{internal}

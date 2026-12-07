@@ -31,3 +31,4 @@ operator \code{g1}. The arithmetic mean weights all visits equally; the sum
 measures total deviation burden; the maximum reacts to a single extreme
 deviation; the median is robust to occasional large scores.
 }
+\keyword{internal}

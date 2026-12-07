@@ -21,3 +21,4 @@ A data frame of class \code{hsps_flags} with columns \code{site_id},
 Compares each site-level deviation score against the calibrated threshold
 and flags sites whose score exceeds it.
 }
+\keyword{internal}

@@ -20,7 +20,7 @@
 #' @return An object of class `hsps_threshold`: a list with `alpha` (the
 #'   empirical quantile threshold), `q`, and (when tuned) the
 #'   cross-validation curve `cv`.
-#' @export
+#' @keywords internal
 calibrate_threshold <- function(site_scores,
                                 q = NULL,
                                 labels = NULL,
@@ -97,7 +97,7 @@ tune_q <- function(scores, labels, metric, folds, q_grid) {
 #'
 #' @return A data frame of class `hsps_flags` with columns `site_id`,
 #'   `score`, `threshold` and `flagged`.
-#' @export
+#' @keywords internal
 flag_sites <- function(site_scores, alpha) {
   if (is.data.frame(site_scores)) {
     site_id <- site_scores[["site_id"]]

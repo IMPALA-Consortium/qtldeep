@@ -106,7 +106,7 @@ masked_group_loss <- function(yhat, y, mask, type, nb_theta) {
 #'
 #' @return An object of class `qtldeep_lstm_ae` containing the trained network
 #'   and training configuration.
-#' @export
+#' @keywords internal
 lstm_ae_fit <- function(seqs,
                         latent_dim = 16L,
                         hidden_dim = 32L,

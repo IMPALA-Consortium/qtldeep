@@ -17,11 +17,7 @@
 #'   (overdispersion-adjusted z-score). The pooled mean `mu`, pooled standard
 #'   deviation `sigma` and overdispersion `phi` are attached as attribute
 #'   `"params"`.
-#' @export
-#' @examples
-#' set.seed(1)
-#' g <- rep(paste0("s", 1:20), times = sample(2:40, 20, replace = TRUE))
-#' funnel_score(rnorm(length(g)), g)
+#' @keywords internal
 funnel_score <- function(value, group) {
   stopifnot(length(value) == length(group))
   value <- as.numeric(value)
@@ -66,10 +62,7 @@ funnel_score <- function(value, group) {
 #'
 #' @return Integer vector of flags: `-2`/`2` beyond the outer thresholds,
 #'   `-1`/`1` beyond the inner thresholds, `0` otherwise.
-#' @export
-#' @examples
-#' flag_z(c(-3.5, -2.5, 0, 2.5, 3.5))
-#' flag_z(c(-3.5, 3.5), side = "over")
+#' @keywords internal
 flag_z <- function(z,
                    thresholds = c(-3, -2, 2, 3),
                    side = c("two-sided", "under", "over")) {

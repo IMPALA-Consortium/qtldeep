@@ -22,7 +22,4 @@ Integer vector of flags: \code{-2}/\code{2} beyond the outer thresholds,
 \description{
 Flag z-scores against fixed thresholds
 }
-\examples{
-flag_z(c(-3.5, -2.5, 0, 2.5, 3.5))
-flag_z(c(-3.5, 3.5), side = "over")
-}
+\keyword{internal}

@@ -22,7 +22,7 @@
 #'   per-subject normalized matrices), `array` (padded N x T x p array),
 #'   `mask` (N x T indicator of real visits), `lengths`, `ids` (per-sequence
 #'   site and subject), `center`, `scale` and `attributes`.
-#' @export
+#' @keywords internal
 prep_sequences <- function(data,
                            site_id = "site_id",
                            subject_id = "subject_id",

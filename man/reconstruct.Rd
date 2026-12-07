@@ -22,3 +22,4 @@ Reconstructions in the input (e.g. normalized) space: a matrix for
 \description{
 Reconstruct observations with a trained autoencoder
 }
+\keyword{internal}

@@ -28,8 +28,4 @@ z-scores are then corrected for overdispersion with
 \code{phi = mean(z0^2)}, following the funnel-plot convention used in
 \code{{gsm}} and \code{{simaerep}}.
 }
-\examples{
-set.seed(1)
-g <- rep(paste0("s", 1:20), times = sample(2:40, 20, replace = TRUE))
-funnel_score(rnorm(length(g)), g)
-}
+\keyword{internal}

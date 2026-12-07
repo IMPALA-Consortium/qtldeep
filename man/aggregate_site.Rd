@@ -35,3 +35,4 @@ more patients), the trimmed mean balances robustness and efficiency for
 intermediate enrollment (5 to 9 patients at \code{trim = 0.10}), and the median
 offers maximum robustness for very small sites.
 }
+\keyword{internal}

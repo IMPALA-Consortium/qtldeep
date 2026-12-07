@@ -13,7 +13,7 @@
 #'
 #' @return A data frame with one row per patient: `patient_id`, `E_patient`
 #'   and `n_visits`.
-#' @export
+#' @keywords internal
 aggregate_patient <- function(visit_scores,
                               g1 = c("mean", "median", "sum", "max"),
                               id_col = "patient_id",
@@ -59,7 +59,7 @@ aggregate_patient <- function(visit_scores,
 #'
 #' @return A data frame with one row per site: `site_id`, `E_site` and
 #'   `n_patients`.
-#' @export
+#' @keywords internal
 aggregate_site <- function(patient_scores,
                            g2 = c("mean", "trimmed", "median"),
                            trim = 0.10,
@@ -94,7 +94,7 @@ aggregate_site <- function(patient_scores,
 #'
 #' @param n_patients Integer vector of enrollment counts.
 #' @return Character vector of recommended operators, one per element.
-#' @export
+#' @keywords internal
 recommend_g2 <- function(n_patients) {
   ifelse(n_patients >= 10L, "mean",
          ifelse(n_patients >= 5L, "trimmed", "median"))

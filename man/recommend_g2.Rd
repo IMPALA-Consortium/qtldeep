@@ -17,3 +17,4 @@ Implements the paper's guideline for choosing \code{g2}: \code{"mean"} for sites
 at least 10 patients, \code{"trimmed"} for 5 to 9 patients, and \code{"median"} for
 sites with fewer than 5 patients.
 }
+\keyword{internal}

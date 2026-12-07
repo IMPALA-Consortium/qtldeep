@@ -67,3 +67,4 @@ reverse order, capturing cross-variable correlations and temporal patterns
 such as trends and abrupt shifts. An optional auxiliary head can
 simultaneously predict an outcome (e.g. a QTL metric) from the latent code.
 }
+\keyword{internal}

@@ -112,7 +112,7 @@ ae_net <- torch::nn_module(
 #'
 #' @return An object of class `qtldeep_ae` containing the trained network and
 #'   training configuration.
-#' @export
+#' @keywords internal
 ae_fit <- function(x,
                    latent_dim = 8L,
                    hidden = c(64L, 32L),
@@ -190,7 +190,7 @@ ae_fit <- function(x,
 #' @param ... Unused.
 #' @return Reconstructions in the input (e.g. normalized) space: a matrix for
 #'   `qtldeep_ae`, a list of per-subject matrices for `qtldeep_lstm_ae`.
-#' @export
+#' @keywords internal
 reconstruct <- function(object, newdata, ...) {
   UseMethod("reconstruct")
 }
