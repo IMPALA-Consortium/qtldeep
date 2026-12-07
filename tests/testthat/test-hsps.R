@@ -1,25 +1,52 @@
-test_that("hsps matches rows by identifiers (#1)", {
+test_that("predictions are matched to observations by site, participant and visit (#4)", {
+  # Strategy: score once with predictions in the original order and once
+  # with shuffled rows. Matching by identifiers must give identical scores,
+  # and a visit without a prediction must stop with an error.
+
+  # Simulated study: lab values and adverse event (ae) counts
   simulated <- make_scoring_data()
+  # Observed data and model predictions
   data <- simulated$data
   pred <- simulated$pred
+
+  # Score with predictions in the original row order
   scr <- hsps(data, pred, attributes = c("lab", "ae"))
+  # Same predictions in random row order
   shuffled <- pred %>% slice_sample(prop = 1)
+  # Score with the shuffled predictions
   scr_shuffled <- hsps(data, shuffled, attributes = c("lab", "ae"))
-  expect_s3_class(scr, "hsps")
+  # Site scores are identical
   expect_equal(scr$site_funnel, scr_shuffled$site_funnel)
+  # Attribute scores are identical
   expect_equal(scr$attribute_scores, scr_shuffled$attribute_scores)
-  expect_error(hsps(data, pred[-1, ], c("lab", "ae")),
+
+  # Predictions with the first visit missing
+  pred_missing <- pred %>% slice(-1)
+  # Scoring stops because one visit has no prediction
+  expect_error(hsps(data, pred_missing, c("lab", "ae")),
                "no matching prediction")
 })
 
-test_that("standardize makes scores unit-invariant (#1)", {
+test_that("standardized scores do not depend on measurement units (#4)", {
+  # Strategy: score once with lab in its original unit and once with lab
+  # multiplied by 1000 in both data and predictions. Standardization must
+  # give identical site z-scores.
+
+  # Simulated study: lab values and adverse event (ae) counts
   simulated <- make_scoring_data()
+  # Observed data and model predictions
   data <- simulated$data
   pred <- simulated$pred
+
+  # Score in the original unit
   scr <- hsps(data, pred, attributes = c("lab", "ae"))
+  # lab observations in a unit 1000 times smaller
   data <- data %>% mutate(lab = lab * 1000)
+  # lab predictions in the same unit
   pred <- pred %>% mutate(lab = lab * 1000)
+  # Score in the new unit
   scr_rescaled <- hsps(data, pred, attributes = c("lab", "ae"))
+  # Site z-scores do not change
   expect_equal(scr$site_funnel$z, scr_rescaled$site_funnel$z)
 })
 
@@ -52,16 +79,37 @@ test_that("perfect predictions produce no flags (#2)", {
   expect_true(all(scr$patient_attribute_scores$flag == 0L))
 })
 
-test_that("hsps method selects funnel or ecdf scoring of the same residuals", {
+test_that("funnel and ecdf scoring use the same residuals (#4)", {
+  # Strategy: score the same data and predictions with both methods. Both
+  # results must hold the same residuals and visit deviation scores; only
+  # the site scoring differs.
+
+  # Simulated study: lab values and adverse event (ae) counts
+  simulated <- make_scoring_data()
+  # Observed data and model predictions
+  data <- simulated$data
+  pred <- simulated$pred
+
+  # Funnel scoring
+  scr_funnel <- hsps(data, pred, c("lab", "ae"))
+  # ECDF scoring of the same data and predictions
+  scr_ecdf <- hsps(data, pred, c("lab", "ae"), method = "ecdf", q = 0.9)
+  # The funnel result is a funnel scoring result
+  expect_s3_class(scr_funnel, c("hsps_funnel", "hsps"), exact = TRUE)
+  # The ECDF result is an ECDF scoring result
+  expect_s3_class(scr_ecdf, c("hsps_ecdf", "hsps"), exact = TRUE)
+  # Both hold the same signed residuals
+  expect_equal(scr_funnel$residuals, scr_ecdf$residuals)
+  # Both give the same visit deviation scores
+  expect_equal(as.data.frame(scr_funnel), as.data.frame(scr_ecdf))
+})
+
+test_that("funnel and ecdf results hold their own scores and options", {
   simulated <- make_scoring_data()
   data <- simulated$data
   pred <- simulated$pred
   scr_funnel <- hsps(data, pred, c("lab", "ae"))
   scr_ecdf <- hsps(data, pred, c("lab", "ae"), method = "ecdf", q = 0.9)
-  expect_s3_class(scr_funnel, c("hsps_funnel", "hsps"), exact = TRUE)
-  expect_s3_class(scr_ecdf, c("hsps_ecdf", "hsps"), exact = TRUE)
-  expect_equal(scr_funnel$residuals, scr_ecdf$residuals)
-  expect_equal(as.data.frame(scr_funnel), as.data.frame(scr_ecdf))
   expect_true("flag" %in% names(scr_funnel$flags))
   first_threshold <- scr_ecdf$flags %>% slice(1) %>% pull(threshold)
   expect_equal(first_threshold, scr_ecdf$threshold$alpha)

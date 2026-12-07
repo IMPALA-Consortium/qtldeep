@@ -1,4 +1,4 @@
-test_that("score() supports funnel and ecdf scoring with averaged runs (#1)", {
+test_that("score() supports funnel and ecdf scoring with averaged runs", {
   skip_if_not_installed("torch")
   skip_if(!torch::torch_is_installed(), "torch backend not installed")
   sim <- simulate_trial(n_sites = 10L, subjects_per_site = 6L, n_visits = 4L,

@@ -75,7 +75,8 @@ attributes.
 \item \code{trim}: trim fraction when \code{g2 = "trimmed"}; default 0.10.
 \item \code{q}: target upper-tail probability for the threshold; tuned by
 cross-validation when \code{labels} are supplied and \code{q = NULL}.
-\item \code{labels}: optional named logical/0-1 vector of true site labels.
+\item \code{labels}: optional logical/0-1 vector of true site labels, named by
+site; unnamed labels must follow the sorted site identifiers.
 \item \code{metric}: criterion for tuning \code{q}, \code{"f1"} (default), \code{"precision"}
 or \code{"recall"}.
 \item \code{folds}: cross-validation folds; default 5.

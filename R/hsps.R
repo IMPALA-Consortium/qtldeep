@@ -72,7 +72,8 @@
 #'   * `trim`: trim fraction when `g2 = "trimmed"`; default 0.10.
 #'   * `q`: target upper-tail probability for the threshold; tuned by
 #'     cross-validation when `labels` are supplied and `q = NULL`.
-#'   * `labels`: optional named logical/0-1 vector of true site labels.
+#'   * `labels`: optional logical/0-1 vector of true site labels, named by
+#'     site; unnamed labels must follow the sorted site identifiers.
 #'   * `metric`: criterion for tuning `q`, `"f1"` (default), `"precision"`
 #'     or `"recall"`.
 #'   * `folds`: cross-validation folds; default 5.

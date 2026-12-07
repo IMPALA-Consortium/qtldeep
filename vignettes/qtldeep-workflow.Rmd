@@ -42,7 +42,8 @@ calibrates the threshold (Eq. 6-7) and flags sites (Eq. 8). Here we declare
 the count and binary attributes as under-reporting risks, so only negative
 residuals contribute for them.
 
-This vignette follows the paper's empirical quantile scoring. The default
+This vignette follows the paper's empirical quantile scoring, explained
+step by step in `vignette("ecdf-scoring")`. The default
 funnel scoring, which corrects for site size, is shown in
 `vignette("funnel-scoring")`.
 

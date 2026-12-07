@@ -1,4 +1,4 @@
-test_that("inspect traces patients and attributes (#1)", {
+test_that("inspect traces patients and attributes", {
   sim <- simulate_trial(n_sites = 8L, subjects_per_site = 5L, n_visits = 4L,
                         seed = 2)
   attrs <- sim$attributes$name
@@ -225,7 +225,7 @@ test_that("inspect normalizes contributions and works per patient", {
   expect_error(drill(patient_id = "nope"), "Unknown patient")
 })
 
-test_that("inspect and funnel plots work on scored objects (#1)", {
+test_that("inspect and funnel plots work on scored objects", {
   simulated <- make_scoring_data()
   data <- simulated$data
   pred <- simulated$pred

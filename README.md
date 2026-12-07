@@ -29,7 +29,8 @@ and are flagged at fixed cut-offs (-3, -2, 2, 3); the paper's empirical
 quantile scoring is available with `method = "ecdf"`. Model fitting and
 scoring are separate: `autoencoder()` fits the model and `score()` scores
 it. The scoring layer, `hsps()` (hierarchical study prediction scores),
-accepts predictions from any model; see `vignette("funnel-scoring")`.
+accepts predictions from any model; see `vignette("funnel-scoring")` and
+`vignette("ecdf-scoring")`.
 
 ## Installation
 

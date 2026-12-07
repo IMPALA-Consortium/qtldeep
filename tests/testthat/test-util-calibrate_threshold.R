@@ -5,15 +5,48 @@ test_that("calibrate_threshold computes the ECDF q-quantile", {
   expect_equal(thr$q, 0.9)
 })
 
-test_that("calibrate_threshold tunes q by cross-validation with labels", {
+test_that("threshold quantile is tuned by cross-validation against known site labels (#3)", {
+  # Strategy: 18 normal sites and 2 known anomalous sites with clearly
+  # higher scores. Tuning the quantile by cross-validation must give a
+  # threshold that flags exactly the two anomalous sites.
+
+  # Fix the random numbers so the test is reproducible
   set.seed(42)
+  # 18 normal site scores and 2 clearly higher anomalous ones
   scores <- c(rnorm(18, 0, 1), rnorm(2, 5, 1))
+  # Known labels: 1 marks an anomalous site
   labels <- c(rep(0L, 18), rep(1L, 2))
+
+  # Tune the quantile by 4-fold cross-validation, maximising F1
   thr <- calibrate_threshold(scores, labels = labels, metric = "f1",
                              folds = 4)
-  expect_true(!is.null(thr$cv))
+  # The cross-validation curve is kept
+  expect_false(is.null(thr$cv))
+  # The tuned quantile lies on the searched grid
   expect_true(thr$q > 0.5 && thr$q <= 0.995)
-  expect_true(thr$alpha >= quantile(scores, 0.5, type = 1))
+  # Sites above the tuned threshold are exactly the anomalous ones
+  expect_equal(scores > thr$alpha, labels == 1L)
+})
+
+test_that("named labels are matched to sites by name, not position", {
+  set.seed(42)
+  scores <- c(rnorm(18, 0, 1), rnorm(2, 5, 1))
+  site_ids <- sprintf("site%02d", 1:20)
+  names(scores) <- site_ids
+  labels <- c(rep(FALSE, 18), rep(TRUE, 2))
+  names(labels) <- site_ids
+  set.seed(1)
+  thr_ordered <- calibrate_threshold(scores, labels = labels, folds = 4)
+  set.seed(1)
+  thr_shuffled <- calibrate_threshold(scores, labels = rev(labels),
+                                      folds = 4)
+  expect_equal(thr_shuffled$q, thr_ordered$q)
+  expect_equal(thr_shuffled$alpha, thr_ordered$alpha)
+  expect_error(calibrate_threshold(scores, labels = labels[-1], folds = 4),
+               "no entry for sites: site01")
+  expect_error(calibrate_threshold(unname(scores), labels = unname(labels[-1]),
+                                   folds = 4),
+               "one entry per site")
 })
 
 test_that("flag_sites flags scores above alpha", {

@@ -10,8 +10,9 @@
 #'   site identifier where possible.
 #' @param q Target upper-tail probability in (0, 1). If `NULL`, tuned by
 #'   cross-validation when `labels` are supplied, else set to 0.95.
-#' @param labels Optional named logical or 0/1 vector of true site anomaly
-#'   labels aligned with `site_scores`, used to tune `q*`.
+#' @param labels Optional logical or 0/1 vector of true site anomaly labels,
+#'   used to tune `q*`. Named labels are matched to the names of
+#'   `site_scores`; unnamed labels must be in the order of `site_scores`.
 #' @param metric Performance criterion for tuning: `"f1"`, `"precision"` or
 #'   `"recall"`.
 #' @param folds Number of cross-validation folds (default 5).
@@ -28,8 +29,10 @@ calibrate_threshold <- function(site_scores,
                                 folds = 5L,
                                 q_grid = seq(0.50, 0.995, by = 0.005)) {
   metric <- match.arg(metric)
-  site_scores <- as.numeric(site_scores)
-  site_scores <- site_scores[is.finite(site_scores)]
+  if (!is.null(labels)) labels <- align_labels(labels, site_scores)
+  keep <- is.finite(as.numeric(site_scores))
+  site_scores <- as.numeric(site_scores)[keep]
+  if (!is.null(labels)) labels <- labels[keep]
   if (length(site_scores) == 0L) stop("`site_scores` is empty.")
 
   cv <- NULL
@@ -49,6 +52,30 @@ calibrate_threshold <- function(site_scores,
     list(alpha = alpha, q = q, metric = metric, cv = cv,
          n_sites = length(site_scores))
   ))
+}
+
+#' Align site labels with site scores
+#'
+#' @param labels Logical or 0/1 site labels, named by site or in the order of
+#'   `site_scores`.
+#' @param site_scores Site scores, named by site where possible.
+#' @return `labels` in the order of `site_scores`; errors if a site has no
+#'   label.
+#' @keywords internal
+align_labels <- function(labels, site_scores) {
+  if (!is.null(names(labels)) && !is.null(names(site_scores))) {
+    missing <- setdiff(names(site_scores), names(labels))
+    if (length(missing) > 0L) {
+      stop("`labels` has no entry for sites: ",
+           paste(missing, collapse = ", "), call. = FALSE)
+    }
+    return(labels[names(site_scores)])
+  }
+  if (length(labels) != length(site_scores)) {
+    stop("Unnamed `labels` must have one entry per site, in site order.",
+         call. = FALSE)
+  }
+  labels
 }
 
 #' Tune the upper-tail probability by cross-validation

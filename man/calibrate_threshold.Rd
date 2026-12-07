@@ -20,8 +20,9 @@ site identifier where possible.}
 \item{q}{Target upper-tail probability in (0, 1). If \code{NULL}, tuned by
 cross-validation when \code{labels} are supplied, else set to 0.95.}
 
-\item{labels}{Optional named logical or 0/1 vector of true site anomaly
-labels aligned with \code{site_scores}, used to tune \verb{q*}.}
+\item{labels}{Optional logical or 0/1 vector of true site anomaly labels,
+used to tune \verb{q*}. Named labels are matched to the names of
+\code{site_scores}; unnamed labels must be in the order of \code{site_scores}.}
 
 \item{metric}{Performance criterion for tuning: \code{"f1"}, \code{"precision"} or
 \code{"recall"}.}
