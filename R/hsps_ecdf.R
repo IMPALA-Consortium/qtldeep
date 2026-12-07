@@ -43,6 +43,19 @@ hsps_ecdf <- function(base,
   )), class = "hsps_ecdf"))
 }
 
+#' @rdname qtldeep-classes
+validate_hsps_ecdf <- function(x) {
+  validate_hsps(x)
+  check_fields(x, c("patient_scores", "site_scores", "threshold", "g1",
+                    "g2", "trim"), "hsps_ecdf")
+  if (!inherits(x$threshold, "hsps_threshold") ||
+      !inherits(x$flags, "hsps_flags")) {
+    stop("Invalid `hsps_ecdf`: `threshold` and `flags` must be ",
+         "hsps_threshold and hsps_flags objects.", call. = FALSE)
+  }
+  x
+}
+
 #' @export
 print.hsps_ecdf <- function(x, ...) {
   print_hsps_header(x, paste0(

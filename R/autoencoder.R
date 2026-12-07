@@ -6,7 +6,7 @@
 #' the data scale and [score()] scores them with [hsps()].
 #'
 #' @param data Long-format data frame with one row per visit.
-#' @param site_id,subject_id,visit Names of the hierarchy columns.
+#' @inheritParams shared-params
 #' @param attributes Character vector of numeric attributes to model;
 #'   defaults to all numeric columns other than the identifiers.
 #' @param model `"lstm_ae"` (default, captures within-subject temporal
@@ -139,4 +139,21 @@ print.qtldeep_autoencoder <- function(x, ...) {
   cat("  data: ")
   print(x$data_ref)
   invisible(x)
+}
+
+#' @rdname qtldeep-classes
+new_qtldeep_autoencoder <- function(x) {
+  stopifnot(is.list(x))
+  structure(x, class = "qtldeep_autoencoder")
+}
+
+#' @rdname qtldeep-classes
+validate_qtldeep_autoencoder <- function(x) {
+  check_fields(x, c("model_type", "models", "n_runs", "prep", "attributes",
+                    "keys", "data_ref"), "qtldeep_autoencoder")
+  if (!inherits(x$data_ref, "hsps_dataref")) {
+    stop("Invalid `qtldeep_autoencoder`: `data_ref` must be an ",
+         "hsps_dataref.", call. = FALSE)
+  }
+  x
 }

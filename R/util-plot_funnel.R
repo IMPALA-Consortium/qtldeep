@@ -1,62 +1,3 @@
-#' Plot funnel scores
-#'
-#' One entry point for all plots of an `hsps_funnel` object. Returns the
-#' `ggplot` (a patchwork object for `"cumcounts"`), so it can be extended with
-#' `+`.
-#'
-#' * `"site_funnel"`, `"patient_funnel"`: mean (transformed) visit deviation
-#'   score per site or patient against its exposure, with two-sided control
-#'   limits. Limits widen for small exposure, so a small site or a patient
-#'   with few visits needs a larger deviation to be flagged.
-#' * `"site_attribute_funnel"`, `"patient_attribute_funnel"`: signed mean
-#'   residual per site or patient and attribute, with limits on the side(s)
-#'   given by the attribute's risk direction.
-#' * `"spaghetti"`: patient trajectories of a data column, see the
-#'   `values_from`, `flags_from` and `show_predicted` options.
-#' * `"cumcounts"`: cumulative counts per site and patient, as in
-#'   `{simaerep}`, with the expected count from `predictions`.
-#'
-#' Plots of raw values (`"spaghetti"`, `"cumcounts"`) read the data used for
-#' scoring through its [hsps_dataref]. Predictions are not stored; pass them
-#' as `predictions` to draw expected values, e.g. `predict(fit, data)` for an
-#' [autoencoder()].
-#'
-#' @param x An `hsps_funnel` object from [hsps()] or [score()].
-#' @param what Plot type, see Details.
-#' @param data Data used for scoring; looked up by name in `env` when `NULL`.
-#' @param predictions Optional predictions with the identifier and attribute
-#'   columns used in [hsps()], on the data scale.
-#' @param env Environment to look up `data` in.
-#' @param ... Options of the selected plot: `log_x` (`"auto"`, `TRUE` or
-#'   `FALSE`; `"auto"` uses log10 when exposure spans at least one order of
-#'   magnitude), `label_flagged`, `site_id`, `attributes` for the funnels;
-#'   `values_from`, `flags_from`, `site_id`, `colour_by`, `show_predicted`
-#'   for `"spaghetti"`; `attribute`, `site_id`, `n_sites` for
-#'   `"cumcounts"`.
-#'
-#' @return A `ggplot` object, or a patchwork object for `"cumcounts"`.
-#' @importFrom ggplot2 .data
-#' @export
-plot.hsps_funnel <- function(x,
-                      what = c("site_funnel", "patient_funnel",
-                               "site_attribute_funnel",
-                               "patient_attribute_funnel", "spaghetti",
-                               "cumcounts"),
-                      data = NULL, predictions = NULL, env = parent.frame(),
-                      ...) {
-  what <- match.arg(what)
-  switch(what,
-    site_funnel = plot_site_funnel(x, ...),
-    patient_funnel = plot_patient_funnel(x, ...),
-    site_attribute_funnel = plot_site_attribute_funnel(x, ...),
-    patient_attribute_funnel = plot_patient_attribute_funnel(x, ...),
-    spaghetti = plot_spaghetti(x, ..., data = data,
-                               predictions = predictions, env = env),
-    cumcounts = plot_cumcounts(x, ..., data = data,
-                               predictions = predictions, env = env)
-  )
-}
-
 #' Funnel plots of site and patient scores
 #'
 #' Internal implementations of the funnel types of [plot.hsps_funnel()].
@@ -85,31 +26,6 @@ plot_site_funnel <- function(x, log_x = "auto", label_flagged = TRUE) {
     ggplot2::labs(x = paste("Site exposure", paste0("(", x$exposure, ")")),
                   y = transform_label(x$transform),
                   title = "Site deviation-score funnel")
-}
-
-#' Hide deviation-score limits below the score's lower bound
-#'
-#' @param lim Output of [funnel_limits()].
-#' @param transform Deviation-score transform; scores are bounded at 0
-#'   unless `transform = "log"`.
-#' @return `lim` without unreachable limits.
-#' @keywords internal
-bound_limits <- function(lim, transform) {
-  if (transform == "log") return(lim)
-  lim[lim$limit >= 0, , drop = FALSE]
-}
-
-#' Axis label for transformed deviation scores
-#'
-#' @param transform `"log1p"`, `"log"` or `"none"`.
-#' @return A character label.
-#' @keywords internal
-transform_label <- function(transform) {
-  switch(transform,
-    log1p = "Mean log(1 + deviation score)",
-    log = "Mean log(deviation score)",
-    none = "Mean deviation score"
-  )
 }
 
 #' @rdname plot_funnel
@@ -218,80 +134,6 @@ attribute_funnel_plot <- function(x, df, params, attributes, log_x,
     ggplot2::labs(y = "Mean signed residual")
 }
 
-#' Validate attribute names
-#'
-#' @param attributes Requested attributes, or `NULL` for all.
-#' @param available Scored attributes.
-#' @return The attributes to use.
-#' @keywords internal
-check_attributes <- function(attributes, available) {
-  attributes <- attributes %||% available
-  unknown <- setdiff(attributes, available)
-  if (length(unknown) > 0L) {
-    stop("Unknown attributes: ", paste(unknown, collapse = ", "),
-         call. = FALSE)
-  }
-  attributes
-}
-
-#' Validate site identifiers
-#'
-#' @param site_id Requested sites.
-#' @param available Known sites.
-#' @return `site_id`, invisibly; errors on unknown sites.
-#' @keywords internal
-check_site_id <- function(site_id, available) {
-  unknown <- setdiff(site_id, available)
-  if (length(unknown) > 0L) {
-    stop("Unknown sites: ", paste(unknown, collapse = ", "), call. = FALSE)
-  }
-  invisible(site_id)
-}
-
-#' Plot title with selected sites
-#'
-#' @param title Base title.
-#' @param site_id Selected sites or `NULL`.
-#' @return A character title.
-#' @keywords internal
-site_title <- function(title, site_id) {
-  if (is.null(site_id)) return(title)
-  paste0(title, ", site ", paste(site_id, collapse = ", "))
-}
-
-#' Resolve the `log_x` argument
-#'
-#' @param log_x `"auto"`, `TRUE` or `FALSE`.
-#' @param exposure Exposures on the x axis.
-#' @return `TRUE` for a log10 axis; `"auto"` gives `TRUE` when exposure spans
-#'   at least one order of magnitude.
-#' @keywords internal
-resolve_log_x <- function(log_x, exposure) {
-  if (identical(log_x, "auto")) {
-    return(max(exposure) / max(1, min(exposure)) >= 10)
-  }
-  if (!isTRUE(log_x) && !isFALSE(log_x)) {
-    stop("`log_x` must be \"auto\", TRUE or FALSE.", call. = FALSE)
-  }
-  log_x
-}
-
-#' Check for a funnel scoring result
-#'
-#' @param x Object to check.
-#' @return `x`, invisibly; errors unless it is an `hsps_funnel` object.
-#' @keywords internal
-check_hsps <- function(x) {
-  if (!inherits(x, "hsps_funnel")) {
-    stop("`x` must come from hsps() or score() with method = \"funnel\".",
-         call. = FALSE)
-  }
-  invisible(x)
-}
-
-flag_colours <- c(`-2` = "firebrick", `-1` = "darkorange", `0` = "steelblue",
-                  `1` = "darkorange", `2` = "firebrick")
-
 #' Funnel plot layers
 #'
 #' @param df Points with `exposure`, `metric` and `flag`.
@@ -336,4 +178,60 @@ funnel_plot_base <- function(df, lim, mu, log_x, label_flagged,
   }
   if (log_x) p <- p + ggplot2::scale_x_log10()
   p
+}
+
+flag_colours <- c(`-2` = "firebrick", `-1` = "darkorange", `0` = "steelblue",
+                  `1` = "darkorange", `2` = "firebrick")
+
+#' Hide deviation-score limits below the score's lower bound
+#'
+#' @param lim Output of [funnel_limits()].
+#' @param transform Deviation-score transform; scores are bounded at 0
+#'   unless `transform = "log"`.
+#' @return `lim` without unreachable limits.
+#' @keywords internal
+bound_limits <- function(lim, transform) {
+  if (transform == "log") return(lim)
+  lim[lim$limit >= 0, , drop = FALSE]
+}
+
+#' Axis label for transformed deviation scores
+#'
+#' @param transform `"log1p"`, `"log"` or `"none"`.
+#' @return A character label.
+#' @keywords internal
+transform_label <- function(transform) {
+  switch(transform,
+    log1p = "Mean log(1 + deviation score)",
+    log = "Mean log(deviation score)",
+    none = "Mean deviation score"
+  )
+}
+
+#' Plot title with selected sites
+#'
+#' @param title Base title.
+#' @param site_id Selected sites or `NULL`.
+#' @return A character title.
+#' @keywords internal
+site_title <- function(title, site_id) {
+  if (is.null(site_id)) return(title)
+  paste0(title, ", site ", paste(site_id, collapse = ", "))
+}
+
+#' Resolve the `log_x` argument
+#'
+#' @param log_x `"auto"`, `TRUE` or `FALSE`.
+#' @param exposure Exposures on the x axis.
+#' @return `TRUE` for a log10 axis; `"auto"` gives `TRUE` when exposure spans
+#'   at least one order of magnitude.
+#' @keywords internal
+resolve_log_x <- function(log_x, exposure) {
+  if (identical(log_x, "auto")) {
+    return(max(exposure) / max(1, min(exposure)) >= 10)
+  }
+  if (!isTRUE(log_x) && !isFALSE(log_x)) {
+    stop("`log_x` must be \"auto\", TRUE or FALSE.", call. = FALSE)
+  }
+  log_x
 }

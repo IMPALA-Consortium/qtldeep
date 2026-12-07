@@ -1,0 +1,104 @@
+#' Match observations and predictions by identifier columns
+#'
+#' @param data,predictions Data frames with the `keys` and `attributes`
+#'   columns.
+#' @param keys Named identifier columns: `site_id`, `subject_id`, `visit`.
+#' @param attributes Attribute columns.
+#' @return A list with `ids` (site, patient and visit per row, ordered by
+#'   patient and visit) and the numeric matrices `obs` and `pred`.
+#' @keywords internal
+merge_predictions <- function(data, predictions, keys, attributes) {
+  key_cols <- unname(keys)
+  for (nm in c("data", "predictions")) {
+    df <- get(nm)
+    stopifnot(is.data.frame(df))
+    missing_cols <- setdiff(c(key_cols, attributes), names(df))
+    if (length(missing_cols) > 0L) {
+      stop("`", nm, "` is missing columns: ",
+           paste(missing_cols, collapse = ", "), call. = FALSE)
+    }
+    if (anyDuplicated(df[, key_cols, drop = FALSE])) {
+      stop("`", nm, "` has duplicated ", paste(key_cols, collapse = "/"),
+           " rows.", call. = FALSE)
+    }
+  }
+  merged <- merge(data[, c(key_cols, attributes), drop = FALSE],
+                  predictions[, c(key_cols, attributes), drop = FALSE],
+                  by = key_cols, suffixes = c(".obs", ".pred"), sort = FALSE)
+  if (nrow(merged) != nrow(data)) {
+    stop(nrow(data) - nrow(merged), " rows of `data` have no matching ",
+         "prediction.", call. = FALSE)
+  }
+  merged <- merged[order(merged[[keys[["subject_id"]]]],
+                         merged[[keys[["visit"]]]]), , drop = FALSE]
+  obs <- as.matrix(merged[, paste0(attributes, ".obs"), drop = FALSE])
+  pred <- as.matrix(merged[, paste0(attributes, ".pred"), drop = FALSE])
+  storage.mode(obs) <- storage.mode(pred) <- "numeric"
+  colnames(obs) <- colnames(pred) <- attributes
+  if (anyNA(obs) || anyNA(pred)) {
+    stop("Scoring requires complete observations and predictions; ",
+         "missing-value handling is not implemented yet.", call. = FALSE)
+  }
+  ids <- data.frame(
+    site_id = as.character(merged[[keys[["site_id"]]]]),
+    patient_id = as.character(merged[[keys[["subject_id"]]]]),
+    visit = merged[[keys[["visit"]]]],
+    stringsAsFactors = FALSE
+  )
+  list(ids = ids, obs = obs, pred = pred)
+}
+
+#' Learn the scoring parameters
+#'
+#' @param obs,pred Observed and predicted matrices on the data scale.
+#' @param directions Risk direction per attribute.
+#' @param weight Deviation-score weighting.
+#' @param standardize Divide by the pooled standard deviation of `obs`.
+#' @return A list with `scale` (per-attribute divisor) and `Sigma` (for
+#'   `weight = "mahalanobis"`).
+#' @keywords internal
+learn_scoring_params <- function(obs, pred, directions, weight,
+                                 standardize) {
+  scale <- stats::setNames(rep(1, ncol(obs)), colnames(obs))
+  if (standardize) {
+    scale <- apply(obs, 2L, stats::sd)
+    scale[!is.finite(scale) | scale <= 0] <- 1
+  }
+  obs <- sweep(obs, 2L, scale, `/`)
+  pred <- sweep(pred, 2L, scale, `/`)
+  list(
+    scale = scale,
+    Sigma = if (weight == "mahalanobis") {
+      stats::cov(direction_mask(obs - pred, directions),
+                 use = "pairwise.complete.obs")
+    }
+  )
+}
+
+#' Visit-level scores from stored residuals
+#'
+#' @param residuals Data frame with `site_id`, `patient_id`, `visit` and the
+#'   standardized signed residuals `resid_*`.
+#' @param params Learned parameters, see [learn_scoring_params()], plus
+#'   `weight` and optionally `top_k`.
+#' @param directions Risk direction per attribute.
+#' @return `residuals` with `score` and per attribute `contrib_*` added.
+#' @keywords internal
+score_residuals <- function(residuals, params, directions) {
+  attributes <- names(directions)
+  r <- as.matrix(residuals[paste0("resid_", attributes)])
+  colnames(r) <- attributes
+  # Only obs - pred enters the score, so residuals against zero suffice.
+  vs <- deviation_scores_visit(
+    r, matrix(0, nrow(r), ncol(r), dimnames = dimnames(r)),
+    directions = directions, weight = params$weight, top_k = params$top_k,
+    Sigma = params$Sigma
+  )
+  contrib <- as.data.frame(vs$contributions)
+  names(contrib) <- paste0("contrib_", attributes)
+  out <- cbind(residuals[c("site_id", "patient_id", "visit")],
+               score = vs$score, contrib,
+               residuals[paste0("resid_", attributes)])
+  rownames(out) <- NULL
+  out
+}
