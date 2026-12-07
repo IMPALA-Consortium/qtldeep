@@ -10,7 +10,7 @@
 #' [hsps_dataref] (or passed as `data`), so any column can be plotted,
 #' e.g. raw ALT while flags come from the scored log ALT.
 #'
-#' @inheritParams plot.hsps
+#' @inheritParams plot.hsps_funnel
 #' @inheritParams plot_funnel
 #' @param values_from Column of the data to plot; defaults to `flags_from`.
 #' @param flags_from Scored attribute whose flags colour the patients. `NULL`
@@ -139,7 +139,7 @@ plot_spaghetti <- function(x, values_from = NULL, flags_from = NULL,
 #' flagged for `attribute`, otherwise the `n_sites` sites with the largest
 #' absolute z-score.
 #'
-#' @inheritParams plot.hsps
+#' @inheritParams plot.hsps_funnel
 #' @param attribute Attribute to accumulate.
 #' @param site_id Optional site identifier(s) for the right panel.
 #' @param n_sites Maximum number of sites in the right panel.

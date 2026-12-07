@@ -15,7 +15,7 @@ plot_cumcounts(
 )
 }
 \arguments{
-\item{x}{An \code{hsps} object from \code{\link[=hsps]{hsps()}} or \code{\link[=monitor]{monitor()}}.}
+\item{x}{An \code{hsps_funnel} object from \code{\link[=hsps]{hsps()}} or \code{\link[=score]{score()}}.}
 
 \item{attribute}{Attribute to accumulate.}
 

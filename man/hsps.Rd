@@ -13,10 +13,9 @@ hsps(
   visit = "visit",
   directions = "two-sided",
   weight = c("identity", "mahalanobis"),
-  thresholds = c(-3, -2, 2, 3),
-  exposure = c("visits", "patients"),
-  transform = c("log1p", "log", "none"),
-  standardize = TRUE
+  standardize = TRUE,
+  method = c("funnel", "ecdf"),
+  ...
 )
 }
 \arguments{
@@ -42,57 +41,87 @@ uncorrelated. Its per-attribute contributions include cross terms and
 can be negative, so \code{\link[=inspect]{inspect()}} ratios and shares are approximate. See
 \code{\link[=deviation_scores_visit]{deviation_scores_visit()}} and ADR-0003.}
 
-\item{thresholds}{Funnel z-score cut-offs, see \code{\link[=flag_z]{flag_z()}}.}
-
-\item{exposure}{Funnel unit: \code{"visits"} (each visit is a unit) or
-\code{"patients"} (patient means are the units).}
-
-\item{transform}{Transformation of visit deviation scores before the
-funnel: \code{"log1p"}, \code{"log"} or \code{"none"}. Deviation scores are right-skewed;
-\code{log1p} tolerates the zero scores produced by direction masks.}
-
 \item{standardize}{Divide observations and predictions by the pooled
 standard deviation of each observed attribute so attributes measured in
 different units are comparable.}
+
+\item{method}{Scoring method: \code{"funnel"} or \code{"ecdf"}.}
+
+\item{...}{Options of the selected method.
+
+\code{"funnel"}:
+\itemize{
+\item \code{thresholds}: funnel z-score cut-offs, see \code{\link[=flag_z]{flag_z()}}; default
+\code{c(-3, -2, 2, 3)}.
+\item \code{exposure}: funnel unit, \code{"visits"} (default; each visit is a unit) or
+\code{"patients"} (patient means are the units).
+\item \code{transform}: transformation of visit deviation scores before the
+funnel, \code{"log1p"} (default), \code{"log"} or \code{"none"}. Deviation scores are
+right-skewed; \code{log1p} tolerates the zero scores of direction masks.
+}
+
+\code{"ecdf"}:
+\itemize{
+\item \code{top_k}: optional mean-of-top-k visit scoring; the visit score is the
+mean of the \code{top_k} largest attribute contributions, so one strongly
+deviating attribute is not diluted by many others. Needs
+\code{weight = "identity"}; \code{\link[=inspect]{inspect()}} shares still describe all
+attributes.
+\item \code{g1}: patient-level aggregation (Equation 4), \code{"mean"} (default),
+\code{"median"}, \code{"sum"} or \code{"max"}, see \code{\link[=aggregate_patient]{aggregate_patient()}}.
+\item \code{g2}: site-level aggregation (Equation 5), \code{"mean"}, \code{"trimmed"} or
+\code{"median"}; if \code{NULL} (default), chosen from site sizes via
+\code{\link[=recommend_g2]{recommend_g2()}}.
+\item \code{trim}: trim fraction when \code{g2 = "trimmed"}; default 0.10.
+\item \code{q}: target upper-tail probability for the threshold; tuned by
+cross-validation when \code{labels} are supplied and \code{q = NULL}.
+\item \code{labels}: optional named logical/0-1 vector of true site labels.
+\item \code{metric}: criterion for tuning \code{q}, \code{"f1"} (default), \code{"precision"}
+or \code{"recall"}.
+\item \code{folds}: cross-validation folds; default 5.
+}
+
+The threshold \code{alpha} is in deviation-score units and can be applied to
+new data scored with the same model, see \code{\link[=recalibrate_rolling]{recalibrate_rolling()}}.}
 }
 \value{
-An object of class \code{hsps} with \code{site_funnel},
-\code{patient_funnel}, \code{attribute_scores}, \code{patient_attribute_scores},
-\code{flags} (site funnel flags), the learned \code{params}, \code{residuals} (one row
-per visit), the data reference \code{data_ref}, \code{counts} and the scoring
-settings.
+An object of class \code{c("hsps_funnel", "hsps")} with \code{site_funnel},
+\code{patient_funnel}, \code{attribute_scores}, \code{patient_attribute_scores} and
+\code{flags}, or \code{c("hsps_ecdf", "hsps")} with \code{patient_scores},
+\code{site_scores}, \code{threshold} and \code{flags}; both with the learned \code{params},
+\code{residuals} (one row per visit), the data reference \code{data_ref},
+\code{counts}, \code{method} and the scoring settings.
 }
 \description{
 Model-agnostic scoring layer: takes observed values and predictions from
-any model (LSTM autoencoder, GLM, PCA reconstruction, ...) and computes
-visit-level deviation scores, site-level scores and flags, plus signed
-per-attribute site z-scores for \code{\link[=inspect]{inspect()}}. \code{\link[=monitor]{monitor()}} calls this after
-fitting the LSTM autoencoder.
+any model (LSTM autoencoder, GLM, PCA reconstruction, ...), computes
+standardized signed residuals and visit-level deviation scores, and scores
+sites and patients with the selected \code{method}. \code{\link[=score]{score()}} does the same for
+a fitted \code{\link[=autoencoder]{autoencoder()}}.
 }
 \details{
-Visit deviation scores are transformed (default \code{log1p}) and averaged per
-site; the site mean is standardized against its exposure with
-\code{\link[=funnel_score]{funnel_score()}}, so small sites are not over-flagged. Both sides are
-flagged: high means the model fits the site worse than expected, low means
-unusually well, e.g. too little variability, copied or imputed values. Low
-flags need mid-size or large sites, because transformed deviation scores
-are bounded at 0. The paper's empirical quantile scoring is available from
-the result with \code{\link[=ecdfcal]{ecdfcal()}}.
+\itemize{
+\item \code{"funnel"} (class \code{hsps_funnel}): visit deviation scores are transformed
+(default \code{log1p}) and averaged per site; the site mean is standardized
+against its exposure with \code{\link[=funnel_score]{funnel_score()}}, so small sites are not
+over-flagged. Both sides are flagged: high means the model fits the site
+worse than expected, low means unusually well, e.g. too little
+variability, copied or imputed values. \code{attribute_scores} and
+\code{patient_attribute_scores} hold signed funnel z-scores per site or
+patient and attribute, flagged on the side(s) given by \code{directions}.
+See ADR-0003.
+\item \code{"ecdf"} (class \code{hsps_ecdf}): the paper's empirical quantile scoring.
+Visit scores are aggregated to patients with \code{g1} and to sites with
+\code{g2}, and sites above the empirical quantile threshold from
+\code{\link[=calibrate_threshold]{calibrate_threshold()}} are flagged. See ADR-0007.
+}
 
-\code{attribute_scores} always holds signed funnel z-scores per site and
-attribute; the attribute's \code{directions} entry decides which side is
-flagged. \code{patient_funnel} holds the same deviation-score funnel at patient
-level, with each patient's visits as units, so patients with few visits
-need a larger mean deviation to be flagged. \code{patient_attribute_scores}
-holds signed funnel z-scores per patient and attribute.
-
-The result keeps summaries, the parameters learned while scoring
-(attribute standard deviations, residual covariance for Mahalanobis
-weighting) and the
-signed standardized residuals per visit, so \code{\link[=visit_scores]{visit_scores()}} and
-\code{\link[=inspect]{inspect()}} need neither data nor predictions. The observed data is
-referenced by name, see \link{hsps_dataref}, for plots of raw values; pass the
-predictions to \code{\link[=plot.hsps]{plot.hsps()}} where a plot shows them.
+Both classes inherit from \code{hsps} and keep summaries, the parameters
+learned while scoring (attribute standard deviations, residual covariance
+for Mahalanobis weighting) and the signed standardized residuals per
+visit, so \code{\link[=as.data.frame.hsps]{as.data.frame.hsps()}} and \code{\link[=inspect]{inspect()}} need neither data nor
+predictions. The observed data is referenced by name, see \link{hsps_dataref};
+pass predictions to \code{\link[=plot.hsps_funnel]{plot.hsps_funnel()}} where a plot shows them.
 
 Flags are per site and per attribute without multiplicity adjustment.
 }

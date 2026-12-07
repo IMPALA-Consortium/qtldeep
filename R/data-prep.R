@@ -43,8 +43,8 @@ prep_sequences <- function(data,
     stop("Some `attributes` are not columns of `data`.")
   }
 
-  # monitor() and benchmark() re-derive this same ordering when they map
-  # model outputs back to input rows; keep the sort key in sync with them.
+  # predict.qtldeep_autoencoder() and benchmark() re-derive this ordering when
+  # they map model outputs back to input rows; keep the sort key in sync.
   data <- data[order(data[[subject_id]], data[[visit]]), , drop = FALSE]
   x_all <- as.matrix(data[, attributes, drop = FALSE])
   storage.mode(x_all) <- "numeric"

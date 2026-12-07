@@ -17,16 +17,18 @@
 #' `x`, so neither data nor predictions are needed. `inspect()` may be masked
 #' by `arules::inspect()`; use `qtldeep::inspect()` then.
 #'
-#' @param x An `hsps` object from [hsps()] or [monitor()].
+#' @param x A scoring result from [hsps()] or [score()].
 #' @param site_id Site to inspect.
 #' @param patient_id Patient to inspect; give either `site_id` or
 #'   `patient_id`.
 #' @param ... Passed to methods.
 #'
-#' @return An object of class `hsps_inspection`: a list with `level`
+#' @return For funnel scores, an object of class
+#'   `c("hsps_funnel_inspection", "hsps_inspection")`: a list with `level`
 #'   (`"site"` or `"patient"`), `id`, `summary`, `attributes` and either
 #'   `patients` (site level) or `visits` (patient level, with the attribute
-#'   of largest study-normalized contribution per visit).
+#'   of largest study-normalized contribution per visit). For ECDF scores, see
+#'   [inspect.hsps_ecdf()].
 #' @export
 inspect <- function(x, ...) {
   UseMethod("inspect")
@@ -34,11 +36,8 @@ inspect <- function(x, ...) {
 
 #' @rdname inspect
 #' @export
-inspect.hsps <- function(x, site_id = NULL, patient_id = NULL, ...) {
-  if (is.null(site_id) == is.null(patient_id) ||
-      length(c(site_id, patient_id)) != 1L) {
-    stop("Give exactly one `site_id` or `patient_id`.", call. = FALSE)
-  }
+inspect.hsps_funnel <- function(x, site_id = NULL, patient_id = NULL, ...) {
+  check_inspect_ids(site_id, patient_id)
   if (!is.null(site_id)) {
     return(inspect_site(x, site_id, visit_scores(x, site_id = site_id)))
   }
@@ -46,6 +45,19 @@ inspect.hsps <- function(x, site_id = NULL, patient_id = NULL, ...) {
     stop("Unknown patient: ", patient_id, call. = FALSE)
   }
   inspect_patient(x, patient_id, visit_scores(x, patient_id = patient_id))
+}
+
+#' Check that exactly one site or patient is inspected
+#'
+#' @param site_id,patient_id Requested identifiers.
+#' @return `NULL`, invisibly; errors otherwise.
+#' @keywords internal
+check_inspect_ids <- function(site_id, patient_id) {
+  if (is.null(site_id) == is.null(patient_id) ||
+      length(c(site_id, patient_id)) != 1L) {
+    stop("Give exactly one `site_id` or `patient_id`.", call. = FALSE)
+  }
+  invisible(NULL)
 }
 
 #' Site-level inspection
@@ -70,7 +82,7 @@ inspect_site <- function(object, site_id, sub) {
   validate_hsps_inspection(new_hsps_inspection(list(
     level = "site", id = site_id, summary = summary, patients = pat,
     attributes = attribute_table(object, sub, az[az$site_id == site_id, ])
-  )))
+  ), "hsps_funnel_inspection"))
 }
 
 #' Patient-level inspection
@@ -92,12 +104,12 @@ inspect_patient <- function(object, patient_id, sub) {
     visits = visit_table(object, sub),
     attributes = attribute_table(object, sub,
                                  pa[pa$patient_id == patient_id, ])
-  )))
+  ), "hsps_funnel_inspection"))
 }
 
 #' Visits ranked by deviation score
 #'
-#' @param object An `hsps` or `hsps_ecdf` object.
+#' @param object An `hsps_funnel` or `hsps_ecdf` object.
 #' @param sub Visit-level scores of one patient.
 #' @return A data frame with `visit`, `score` and `top_attribute`, the
 #'   attribute with the largest study-normalized contribution.
@@ -120,7 +132,7 @@ visit_table <- function(object, sub) {
 
 #' Attribute table with study-normalized contributions
 #'
-#' @param object An `hsps` or `hsps_ecdf` object.
+#' @param object An `hsps_funnel` or `hsps_ecdf` object.
 #' @param sub Visit-level scores of the site or patient.
 #' @param scores Attribute funnel scores of the site or patient, or `NULL`.
 #' @return A data frame with `attribute`, `direction`, `ratio` (mean
@@ -153,20 +165,21 @@ attribute_table <- function(object, sub, scores = NULL) {
   out
 }
 
-#' Print and plot an inspection
+#' Print and plot a funnel inspection
 #'
-#' @param x An `hsps_inspection` object from [inspect()].
+#' @param x An `hsps_funnel_inspection` object from [inspect()].
 #' @param top_patients,top_visits,top_attributes Number of rows to show.
 #' @param ... Unused.
 #' @return `print()` returns `x` invisibly; `plot()` returns a `ggplot` of
 #'   the attribute shares, coloured by attribute flag.
-#' @name hsps_inspection
+#' @name hsps_funnel_inspection
 NULL
 
-#' @rdname hsps_inspection
+#' @rdname hsps_funnel_inspection
 #' @export
-print.hsps_inspection <- function(x, top_patients = 5L, top_visits = 5L,
-                                  top_attributes = 10L, ...) {
+print.hsps_funnel_inspection <- function(x, top_patients = 5L,
+                                         top_visits = 5L,
+                                         top_attributes = 10L, ...) {
   s <- x$summary
   unit <- if (x$level == "site") "Site" else "Patient"
   cat("Inspection of ", tolower(unit), " '", x$id, "'",
@@ -199,9 +212,9 @@ print.hsps_inspection <- function(x, top_patients = 5L, top_visits = 5L,
   invisible(x)
 }
 
-#' @rdname hsps_inspection
+#' @rdname hsps_funnel_inspection
 #' @export
-plot.hsps_inspection <- function(x, top_attributes = 10L, ...) {
+plot.hsps_funnel_inspection <- function(x, top_attributes = 10L, ...) {
   attr <- utils::head(x$attributes, top_attributes)
   attr$attribute <- factor(attr$attribute,
                            levels = attr$attribute[order(attr$share)])

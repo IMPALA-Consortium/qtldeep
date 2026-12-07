@@ -1,34 +1,31 @@
 #' Hierarchical study prediction scores (hsps)
 #'
 #' Model-agnostic scoring layer: takes observed values and predictions from
-#' any model (LSTM autoencoder, GLM, PCA reconstruction, ...) and computes
-#' visit-level deviation scores, site-level scores and flags, plus signed
-#' per-attribute site z-scores for [inspect()]. [monitor()] calls this after
-#' fitting the LSTM autoencoder.
+#' any model (LSTM autoencoder, GLM, PCA reconstruction, ...), computes
+#' standardized signed residuals and visit-level deviation scores, and scores
+#' sites and patients with the selected `method`. [score()] does the same for
+#' a fitted [autoencoder()].
 #'
-#' Visit deviation scores are transformed (default `log1p`) and averaged per
-#' site; the site mean is standardized against its exposure with
-#' [funnel_score()], so small sites are not over-flagged. Both sides are
-#' flagged: high means the model fits the site worse than expected, low means
-#' unusually well, e.g. too little variability, copied or imputed values. Low
-#' flags need mid-size or large sites, because transformed deviation scores
-#' are bounded at 0. The paper's empirical quantile scoring is available from
-#' the result with [ecdfcal()].
+#' * `"funnel"` (class `hsps_funnel`): visit deviation scores are transformed
+#'   (default `log1p`) and averaged per site; the site mean is standardized
+#'   against its exposure with [funnel_score()], so small sites are not
+#'   over-flagged. Both sides are flagged: high means the model fits the site
+#'   worse than expected, low means unusually well, e.g. too little
+#'   variability, copied or imputed values. `attribute_scores` and
+#'   `patient_attribute_scores` hold signed funnel z-scores per site or
+#'   patient and attribute, flagged on the side(s) given by `directions`.
+#'   See ADR-0003.
+#' * `"ecdf"` (class `hsps_ecdf`): the paper's empirical quantile scoring.
+#'   Visit scores are aggregated to patients with `g1` and to sites with
+#'   `g2`, and sites above the empirical quantile threshold from
+#'   [calibrate_threshold()] are flagged. See ADR-0007.
 #'
-#' `attribute_scores` always holds signed funnel z-scores per site and
-#' attribute; the attribute's `directions` entry decides which side is
-#' flagged. `patient_funnel` holds the same deviation-score funnel at patient
-#' level, with each patient's visits as units, so patients with few visits
-#' need a larger mean deviation to be flagged. `patient_attribute_scores`
-#' holds signed funnel z-scores per patient and attribute.
-#'
-#' The result keeps summaries, the parameters learned while scoring
-#' (attribute standard deviations, residual covariance for Mahalanobis
-#' weighting) and the
-#' signed standardized residuals per visit, so [visit_scores()] and
-#' [inspect()] need neither data nor predictions. The observed data is
-#' referenced by name, see [hsps_dataref], for plots of raw values; pass the
-#' predictions to [plot.hsps()] where a plot shows them.
+#' Both classes inherit from `hsps` and keep summaries, the parameters
+#' learned while scoring (attribute standard deviations, residual covariance
+#' for Mahalanobis weighting) and the signed standardized residuals per
+#' visit, so [as.data.frame.hsps()] and [inspect()] need neither data nor
+#' predictions. The observed data is referenced by name, see [hsps_dataref];
+#' pass predictions to [plot.hsps_funnel()] where a plot shows them.
 #'
 #' Flags are per site and per attribute without multiplicity adjustment.
 #'
@@ -48,21 +45,49 @@
 #'   uncorrelated. Its per-attribute contributions include cross terms and
 #'   can be negative, so [inspect()] ratios and shares are approximate. See
 #'   [deviation_scores_visit()] and ADR-0003.
-#' @param thresholds Funnel z-score cut-offs, see [flag_z()].
-#' @param exposure Funnel unit: `"visits"` (each visit is a unit) or
-#'   `"patients"` (patient means are the units).
-#' @param transform Transformation of visit deviation scores before the
-#'   funnel: `"log1p"`, `"log"` or `"none"`. Deviation scores are right-skewed;
-#'   `log1p` tolerates the zero scores produced by direction masks.
 #' @param standardize Divide observations and predictions by the pooled
 #'   standard deviation of each observed attribute so attributes measured in
 #'   different units are comparable.
+#' @param method Scoring method: `"funnel"` or `"ecdf"`.
+#' @param ... Options of the selected method.
 #'
-#' @return An object of class `hsps` with `site_funnel`,
-#'   `patient_funnel`, `attribute_scores`, `patient_attribute_scores`,
-#'   `flags` (site funnel flags), the learned `params`, `residuals` (one row
-#'   per visit), the data reference `data_ref`, `counts` and the scoring
-#'   settings.
+#'   `"funnel"`:
+#'   * `thresholds`: funnel z-score cut-offs, see [flag_z()]; default
+#'     `c(-3, -2, 2, 3)`.
+#'   * `exposure`: funnel unit, `"visits"` (default; each visit is a unit) or
+#'     `"patients"` (patient means are the units).
+#'   * `transform`: transformation of visit deviation scores before the
+#'     funnel, `"log1p"` (default), `"log"` or `"none"`. Deviation scores are
+#'     right-skewed; `log1p` tolerates the zero scores of direction masks.
+#'
+#'   `"ecdf"`:
+#'   * `top_k`: optional mean-of-top-k visit scoring; the visit score is the
+#'     mean of the `top_k` largest attribute contributions, so one strongly
+#'     deviating attribute is not diluted by many others. Needs
+#'     `weight = "identity"`; [inspect()] shares still describe all
+#'     attributes.
+#'   * `g1`: patient-level aggregation (Equation 4), `"mean"` (default),
+#'     `"median"`, `"sum"` or `"max"`, see [aggregate_patient()].
+#'   * `g2`: site-level aggregation (Equation 5), `"mean"`, `"trimmed"` or
+#'     `"median"`; if `NULL` (default), chosen from site sizes via
+#'     [recommend_g2()].
+#'   * `trim`: trim fraction when `g2 = "trimmed"`; default 0.10.
+#'   * `q`: target upper-tail probability for the threshold; tuned by
+#'     cross-validation when `labels` are supplied and `q = NULL`.
+#'   * `labels`: optional named logical/0-1 vector of true site labels.
+#'   * `metric`: criterion for tuning `q`, `"f1"` (default), `"precision"`
+#'     or `"recall"`.
+#'   * `folds`: cross-validation folds; default 5.
+#'
+#'   The threshold `alpha` is in deviation-score units and can be applied to
+#'   new data scored with the same model, see [recalibrate_rolling()].
+#'
+#' @return An object of class `c("hsps_funnel", "hsps")` with `site_funnel`,
+#'   `patient_funnel`, `attribute_scores`, `patient_attribute_scores` and
+#'   `flags`, or `c("hsps_ecdf", "hsps")` with `patient_scores`,
+#'   `site_scores`, `threshold` and `flags`; both with the learned `params`,
+#'   `residuals` (one row per visit), the data reference `data_ref`,
+#'   `counts`, `method` and the scoring settings.
 #' @export
 hsps <- function(data,
                  predictions,
@@ -72,19 +97,52 @@ hsps <- function(data,
                  visit = "visit",
                  directions = "two-sided",
                  weight = c("identity", "mahalanobis"),
-                 thresholds = c(-3, -2, 2, 3),
-                 exposure = c("visits", "patients"),
-                 transform = c("log1p", "log", "none"),
-                 standardize = TRUE) {
+                 standardize = TRUE,
+                 method = c("funnel", "ecdf"),
+                 ...) {
+  keys <- c(site_id = site_id, subject_id = subject_id, visit = visit)
+  ref <- data_ref(data, substitute(data), c(unname(keys), attributes))
+  hsps_build(data, predictions, attributes, keys, ref,
+             directions = directions, weight = weight,
+             standardize = standardize, method = method, ...)
+}
+
+#' Score data and predictions with a given data reference
+#'
+#' Shared by [hsps()] and [score()], which record the data reference
+#' differently.
+#'
+#' @inheritParams hsps
+#' @param keys Named identifier columns: `site_id`, `subject_id`, `visit`.
+#' @param ref An `hsps_dataref` for `data`.
+#' @return An `hsps_funnel` or `hsps_ecdf` object.
+#' @keywords internal
+hsps_build <- function(data, predictions, attributes, keys, ref,
+                       directions = "two-sided",
+                       weight = c("identity", "mahalanobis"),
+                       standardize = TRUE,
+                       method = c("funnel", "ecdf"),
+                       ...) {
   weight <- match.arg(weight)
-  exposure <- match.arg(exposure)
-  transform <- match.arg(transform)
-  check_thresholds(thresholds)
+  method <- match.arg(method)
+  base <- hsps_base(data, predictions, attributes, keys, ref, directions,
+                    weight, standardize)
+  switch(method,
+    funnel = hsps_funnel(base, ...),
+    ecdf = hsps_ecdf(base, ...)
+  )
+}
+
+#' Residuals and parameters shared by all scoring methods
+#'
+#' @inheritParams hsps_build
+#' @return A list with `residuals`, `params`, `directions`, `attributes`,
+#'   `data_ref` and `counts`.
+#' @keywords internal
+hsps_base <- function(data, predictions, attributes, keys, ref, directions,
+                      weight, standardize) {
   directions <- check_directions(directions, length(attributes))
   names(directions) <- attributes
-
-  keys <- c(site_id = site_id, subject_id = subject_id, visit = visit)
-  ref_data <- data_ref(data, substitute(data), c(unname(keys), attributes))
   m <- merge_predictions(data, predictions, keys, attributes)
   params <- learn_scoring_params(m$obs, m$pred, directions, weight,
                                  standardize)
@@ -98,6 +156,34 @@ hsps <- function(data,
   params$contrib_mean <- stats::setNames(
     colMeans(visit_df[paste0("contrib_", attributes)]), attributes
   )
+  list(
+    residuals = residuals,
+    params = params,
+    directions = directions,
+    attributes = attributes,
+    data_ref = ref,
+    counts = c(sites = length(unique(residuals$site_id)),
+               patients = length(unique(residuals$patient_id)),
+               visits = nrow(residuals))
+  )
+}
+
+#' Funnel scoring of hsps residuals
+#'
+#' @param base Output of [hsps_base()].
+#' @param thresholds,exposure,transform See `...` in [hsps()].
+#' @return An `hsps_funnel` object.
+#' @keywords internal
+hsps_funnel <- function(base,
+                        thresholds = c(-3, -2, 2, 3),
+                        exposure = c("visits", "patients"),
+                        transform = c("log1p", "log", "none")) {
+  exposure <- match.arg(exposure)
+  transform <- match.arg(transform)
+  check_thresholds(thresholds)
+  attributes <- base$attributes
+  directions <- base$directions
+  visit_df <- score_residuals(base$residuals, base$params, directions)
 
   unit_value <- transform_scores(visit_df$score, transform)
   site_funnel <- funnel_by_unit(unit_value, visit_df, exposure)
@@ -161,24 +247,17 @@ hsps <- function(data,
     stringsAsFactors = FALSE
   )))
 
-  validate_hsps(new_hsps(list(
+  validate_hsps_funnel(new_hsps(c(base, list(
+    method = "funnel",
     site_funnel = site_funnel,
     patient_funnel = patient_funnel,
     attribute_scores = attribute_scores,
     patient_attribute_scores = patient_attribute_scores,
     flags = flags,
-    directions = directions,
-    attributes = attributes,
     thresholds = thresholds,
     exposure = exposure,
-    transform = transform,
-    params = params,
-    residuals = residuals,
-    data_ref = ref_data,
-    counts = c(sites = length(unique(visit_df$site_id)),
-               patients = length(unique(visit_df$patient_id)),
-               visits = nrow(visit_df))
-  )))
+    transform = transform
+  )), class = "hsps_funnel"))
 }
 
 #' Match observations and predictions by identifier columns
@@ -327,14 +406,26 @@ funnel_by_unit <- function(value, visit_df, exposure) {
   out
 }
 
-#' @export
-print.hsps <- function(x, ...) {
+#' Print the shared header of hsps objects
+#'
+#' @param x An `hsps` object.
+#' @param settings One line describing the scoring method.
+#' @return `x`, invisibly.
+#' @keywords internal
+print_hsps_header <- function(x, settings) {
   cat("hsps: hierarchical study prediction scores\n")
-  cat("  funnel (exposure: ", x$exposure, ", transform: ", x$transform,
-      ", thresholds: ", paste(x$thresholds, collapse = "/"), ")\n",
-      sep = "")
+  cat("  ", settings, "\n", sep = "")
   cat("  sites:", x$counts[["sites"]], "| patients:",
       x$counts[["patients"]], "| visits:", x$counts[["visits"]], "\n")
+  invisible(x)
+}
+
+#' @export
+print.hsps_funnel <- function(x, ...) {
+  print_hsps_header(x, paste0(
+    "funnel (exposure: ", x$exposure, ", transform: ", x$transform,
+    ", thresholds: ", paste(x$thresholds, collapse = "/"), ")"
+  ))
   n_flag <- sum(x$flags$flagged)
   cat("  flagged sites:", n_flag, "\n")
   if (n_flag > 0) {

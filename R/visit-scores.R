@@ -1,11 +1,15 @@
-#' Visit-level scores
+#' Visit-level scores as a data frame
 #'
 #' Recomputes the visit deviation scores and per-attribute contributions from
 #' the residuals and parameters stored in an `hsps` object; neither data nor
-#' predictions are needed and nothing is re-learned.
+#' predictions are needed and nothing is re-learned. With Mahalanobis
+#' weighting, contributions include cross terms and can be negative; with
+#' ECDF `top_k` scoring, `score` is the mean of the largest contributions,
+#' not their sum.
 #'
-#' @param x An `hsps` object from [hsps()] or [monitor()].
-#' @param ... Passed to methods.
+#' @param x An `hsps` object from [hsps()] or [score()].
+#' @param row.names,optional Unused; part of the [as.data.frame()] generic.
+#' @param ... Unused.
 #' @param site_id,patient_id Optional site or patient identifier(s) to
 #'   restrict the result to.
 #'
@@ -13,13 +17,17 @@
 #'   `visit`, `score` and per attribute `contrib_*` and `resid_*`
 #'   (standardized signed residual).
 #' @export
-visit_scores <- function(x, ...) {
-  UseMethod("visit_scores")
+as.data.frame.hsps <- function(x, row.names = NULL, optional = FALSE, ...,
+                               site_id = NULL, patient_id = NULL) {
+  visit_scores(x, site_id = site_id, patient_id = patient_id)
 }
 
-#' @rdname visit_scores
-#' @export
-visit_scores.hsps <- function(x, site_id = NULL, patient_id = NULL, ...) {
+#' Visit-level scores of selected sites or patients
+#'
+#' @inheritParams as.data.frame.hsps
+#' @return See [as.data.frame.hsps()].
+#' @keywords internal
+visit_scores <- function(x, site_id = NULL, patient_id = NULL) {
   res <- x$residuals
   if (!is.null(site_id)) {
     check_site_id(site_id, unique(res$site_id))

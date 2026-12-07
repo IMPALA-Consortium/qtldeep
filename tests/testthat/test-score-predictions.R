@@ -59,40 +59,50 @@ test_that("signed attribute z-scores detect under-reporting (#1)", {
   expect_true("site01" %in% res$flags$site_id[res$flags$flagged])
 })
 
-test_that("ecdfcal scores the stored residuals with the paper's ECDF", {
+test_that("hsps method selects funnel or ecdf scoring of the same residuals", {
   sd <- make_scoring_data()
   f <- hsps(sd$data, sd$pred, c("lab", "ae"))
-  e <- ecdfcal(f, q = 0.9)
-  expect_s3_class(e, "hsps_ecdf")
+  e <- hsps(sd$data, sd$pred, c("lab", "ae"), method = "ecdf", q = 0.9)
+  expect_s3_class(f, c("hsps_funnel", "hsps"), exact = TRUE)
+  expect_s3_class(e, c("hsps_ecdf", "hsps"), exact = TRUE)
+  expect_equal(f$residuals, e$residuals)
+  expect_equal(as.data.frame(f), as.data.frame(e))
   expect_true("flag" %in% names(f$flags))
   expect_equal(e$flags$threshold[1], e$threshold$alpha)
   expect_equal(nrow(e$site_scores), nrow(f$site_funnel))
   expect_null(f$site_scores)
+  expect_null(e$site_funnel)
   expect_output(print(f), "funnel \\(exposure")
-  expect_output(print(e), "empirical quantile")
+  expect_output(print(e), "ecdf \\(g1: mean")
   expect_s3_class(plot(e), "ggplot")
+  expect_error(hsps(sd$data, sd$pred, c("lab", "ae"), g1 = "max"),
+               "unused argument")
+  expect_error(hsps(sd$data, sd$pred, c("lab", "ae"), method = "ecdf",
+                    exposure = "patients"), "unused argument")
 })
 
-test_that("ecdfcal supports top-k visit scoring for identity weighting", {
+test_that("ecdf scoring supports top-k visit scoring for identity weighting", {
   sd <- make_scoring_data()
   f <- hsps(sd$data, sd$pred, c("lab", "ae"))
-  e <- ecdfcal(f, top_k = 1, q = 0.9)
-  vs <- visit_scores(f)
+  e <- hsps(sd$data, sd$pred, c("lab", "ae"), method = "ecdf", top_k = 1,
+            q = 0.9)
+  vs <- as.data.frame(f)
   top1 <- pmax(vs$contrib_lab, vs$contrib_ae)
   pat <- tapply(top1, vs$patient_id, mean)
   expect_equal(e$patient_scores$E_patient,
                as.numeric(pat[e$patient_scores$patient_id]))
   expect_output(print(e), "top_k: 1")
   expect_s3_class(inspect(e, site_id = "site01"), "hsps_ecdf_inspection")
-  m <- hsps(sd$data, sd$pred, c("lab", "ae"), weight = "mahalanobis")
-  expect_error(ecdfcal(m, top_k = 1, q = 0.9), "identity")
+  expect_error(hsps(sd$data, sd$pred, c("lab", "ae"), weight = "mahalanobis",
+                    method = "ecdf", top_k = 1, q = 0.9), "identity")
 })
 
-test_that("inspect works on ecdfcal results at site and patient level", {
+test_that("inspect works on ecdf results at site and patient level", {
   sd <- make_scoring_data()
-  e <- ecdfcal(hsps(sd$data, sd$pred, c("lab", "ae")), q = 0.9)
+  e <- hsps(sd$data, sd$pred, c("lab", "ae"), method = "ecdf", q = 0.9)
   s <- inspect(e, site_id = "site01")
-  expect_s3_class(s, "hsps_ecdf_inspection")
+  expect_s3_class(s, c("hsps_ecdf_inspection", "hsps_inspection"),
+                  exact = TRUE)
   expect_equal(s$summary$score, e$flags$score[e$flags$site_id == "site01"])
   expect_true(all(s$patients$site_id == "site01"))
   expect_equal(sum(s$attributes$share), 100)
@@ -230,18 +240,18 @@ test_that("hsps stores residuals and recomputes visit level without data", {
   ref <- sd$data[match(key, paste(sd$data$subject_id, sd$data$visit)), ]
   expect_equal(res$residuals$resid_lab,
                (ref$lab - 100) / stats::sd(sd$data$lab))
-  vd <- visit_scores(res)
+  vd <- as.data.frame(res)
   expect_equal(nrow(vd), nrow(sd$data))
   expect_true(all(c("score", "contrib_lab", "resid_ae") %in% names(vd)))
-  expect_equal(unique(visit_scores(res, site_id = "site01")$site_id),
+  expect_equal(unique(as.data.frame(res, site_id = "site01")$site_id),
                "site01")
-  expect_equal(unique(visit_scores(res, patient_id = "p001")$patient_id),
+  expect_equal(unique(as.data.frame(res, patient_id = "p001")$patient_id),
                "p001")
-  expect_error(visit_scores(res, patient_id = "nope"), "Unknown patients")
+  expect_error(as.data.frame(res, patient_id = "nope"), "Unknown patients")
 
   for (w in c("identity", "mahalanobis")) {
     rw <- hsps(sd$data, sd$pred, c("lab", "ae"), weight = w)
-    vw <- visit_scores(rw)
+    vw <- as.data.frame(rw)
     metric <- tapply(log1p(vw$score), vw$site_id, mean)
     expect_equal(as.numeric(metric[rw$site_funnel$site_id]),
                  rw$site_funnel$metric)

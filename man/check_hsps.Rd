@@ -2,7 +2,7 @@
 % Please edit documentation in R/plot-funnel.R
 \name{check_hsps}
 \alias{check_hsps}
-\title{Check for a scored object}
+\title{Check for a funnel scoring result}
 \usage{
 check_hsps(x)
 }
@@ -10,9 +10,9 @@ check_hsps(x)
 \item{x}{Object to check.}
 }
 \value{
-\code{x}, invisibly; errors unless it is an \code{hsps} object.
+\code{x}, invisibly; errors unless it is an \code{hsps_funnel} object.
 }
 \description{
-Check for a scored object
+Check for a funnel scoring result
 }
 \keyword{internal}

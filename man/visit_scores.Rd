@@ -2,28 +2,20 @@
 % Please edit documentation in R/visit-scores.R
 \name{visit_scores}
 \alias{visit_scores}
-\alias{visit_scores.hsps}
-\title{Visit-level scores}
+\title{Visit-level scores of selected sites or patients}
 \usage{
-visit_scores(x, ...)
-
-\method{visit_scores}{hsps}(x, site_id = NULL, patient_id = NULL, ...)
+visit_scores(x, site_id = NULL, patient_id = NULL)
 }
 \arguments{
-\item{x}{An \code{hsps} object from \code{\link[=hsps]{hsps()}} or \code{\link[=monitor]{monitor()}}.}
-
-\item{...}{Passed to methods.}
+\item{x}{An \code{hsps} object from \code{\link[=hsps]{hsps()}} or \code{\link[=score]{score()}}.}
 
 \item{site_id, patient_id}{Optional site or patient identifier(s) to
 restrict the result to.}
 }
 \value{
-A data frame with one row per visit: \code{site_id}, \code{patient_id},
-\code{visit}, \code{score} and per attribute \verb{contrib_*} and \verb{resid_*}
-(standardized signed residual).
+See \code{\link[=as.data.frame.hsps]{as.data.frame.hsps()}}.
 }
 \description{
-Recomputes the visit deviation scores and per-attribute contributions from
-the residuals and parameters stored in an \code{hsps} object; neither data nor
-predictions are needed and nothing is re-learned.
+Visit-level scores of selected sites or patients
 }
+\keyword{internal}

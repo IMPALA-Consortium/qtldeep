@@ -26,9 +26,10 @@ levels.
 
 By default, site scores are funnel z-scores that account for site exposure
 and are flagged at fixed cut-offs (-3, -2, 2, 3); the paper's empirical
-quantile scoring remains available with `ecdfcal()`. The scoring layer,
-`hsps()` (hierarchical study prediction scores), accepts predictions from any
-model; see `vignette("funnel-scoring")`.
+quantile scoring is available with `method = "ecdf"`. Model fitting and
+scoring are separate: `autoencoder()` fits the model and `score()` scores
+it. The scoring layer, `hsps()` (hierarchical study prediction scores),
+accepts predictions from any model; see `vignette("funnel-scoring")`.
 
 ## Installation
 
@@ -48,33 +49,36 @@ library(qtldeep)
 sim <- simulate_trial(n_sites = 24, subjects_per_site = 25, n_visits = 6,
                       anomaly = "under", seed = 42)
 
-# end-to-end monitoring with the LSTM autoencoder (3-run ensemble)
-# results keep summaries only; `trial` is referenced by name, not copied
+# fit the LSTM autoencoder (3-run ensemble), then score its predictions;
+# scores keep summaries only; `trial` is referenced by name, not copied
 trial <- sim$data
-mon <- monitor(trial,
-               attributes = sim$attributes$name,
-               directions = c(rep("two-sided", 4), "under", "under"),
-               n_runs = 3, seed = 123,
-               model_args = list(epochs = 15))
-mon
-plot(mon)
+m <- autoencoder(trial,
+                 attributes = sim$attributes$name,
+                 n_runs = 3, seed = 123,
+                 model_args = list(epochs = 15))
+scr <- score(m, directions = c(rep("two-sided", 4), "under", "under"))
+scr
+plot(scr)
 
 # per-attribute signed z-scores
-plot(mon, "site_attribute_funnel")
+plot(scr, "site_attribute_funnel")
 
-# trajectories of flagged sites and cumulative counts; monitor objects
-# predict the expected values themselves
-flagged <- mon$flags$site_id[mon$flags$flagged]
-plot(mon, "spaghetti", flags_from = "count1", site_id = flagged)
-plot(mon, "cumcounts", attribute = "count1")
+# trajectories of flagged sites and cumulative counts with expected values
+flagged <- scr$flags$site_id[scr$flags$flagged]
+pred <- predict(m, trial)
+plot(scr, "spaghetti", flags_from = "count1", site_id = flagged)
+plot(scr, "cumcounts", attribute = "count1", predictions = pred)
 
 # inspect a flagged site (patients, attributes), then its top patient
-dd <- inspect(mon, site_id = flagged[1])
+dd <- inspect(scr, site_id = flagged[1])
 print(dd, top_patients = 3)
-inspect(mon, patient_id = dd$patients$patient_id[1])
+inspect(scr, patient_id = dd$patients$patient_id[1])
 
 # visit-level scores from the stored residuals
-visit_scores(mon, site_id = flagged[1])
+as.data.frame(scr, site_id = flagged[1])
+
+# the paper's empirical quantile scoring of the same model
+plot(score(m, method = "ecdf", q = 0.9))
 ```
 
 ## Package map
@@ -85,16 +89,16 @@ visit_scores(mon, site_id = flagged[1])
 | `ae_fit()` / `lstm_ae_fit()` | train autoencoders (torch) |
 | `reconstruct()` | per-visit reconstructions |
 | `deviation_scores_visit()` | Eq. 1-3: masked, weighted visit scores |
-| `hsps()` | hierarchical study prediction scores for predictions from any model |
-| `visit_scores()` / `predict()` | visit-level scores from stored residuals; monitor predictions |
+| `autoencoder()` | fit a feed-forward or LSTM autoencoder (ensemble); `predict()` |
+| `score()` | score a fitted model with `hsps()` |
+| `hsps()` | hierarchical study prediction scores for predictions from any model; `method = "funnel"` or `"ecdf"` |
+| `as.data.frame()` | visit-level scores, contributions and residuals from a scoring result |
 | `funnel_score()` / `flag_z()` | site z-scores corrected for site exposure; fixed cut-offs |
-| `plot()` | `what =` site/patient (attribute) funnels, spaghetti, cumulative counts |
-| `ecdfcal()` | paper's empirical quantile scoring (Eq. 4-8) from stored residuals |
+| `plot()` | funnel scores: `what =` site/patient (attribute) funnels, spaghetti, cumulative counts; ECDF scores: sorted site scores |
 | `aggregate_patient()` / `aggregate_site()` | Eq. 4-5: hierarchical aggregation |
 | `calibrate_threshold()` / `flag_sites()` | Eq. 6-8: ECDF thresholding and flagging |
 | `recalibrate_rolling()` | rolling-window threshold updates |
 | `inspect()` | site or patient alert -> patients or visits, attributes |
-| `monitor()` | end-to-end pipeline |
 | `simulate_trial()` / `benchmark()` | simulation-based evaluation (Section 3) |
 
 ## Contributing

@@ -27,9 +27,11 @@ We will separate scoring from modelling.
   model, matched by site, participant and visit.
 - Predictions are on the scale of the observations. Residuals are
   observed minus predicted values, standardized per attribute.
-- The deep autoencoder is one producer of predictions among others. Fitting
-  it and scoring its predictions remains available as one end-to-end
-  workflow.
+- The deep autoencoder is one producer of predictions among others.
+- Fitting a model and scoring its predictions are separate steps with
+  separate results. A fitted model can be scored on its training data or on
+  new data, as often as needed; scoring returns scores only and never
+  carries the model.
 
 ## Consequences
 
@@ -38,6 +40,9 @@ We will separate scoring from modelling.
 - Scoring can be developed, tested and validated without the deep learning
   backend.
 - The scoring layer could later become a separate package.
+- Scoring with other settings or another method does not refit the model.
+- Views of expected values need the predictions passed explicitly, since
+  scores do not carry the model.
 - Prediction quality is the responsibility of the model. Models that see the
   value they predict, such as reconstruction models, react to an anomaly
   only where it breaks the relation to other attributes. Models that do not

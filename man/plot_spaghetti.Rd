@@ -17,7 +17,7 @@ plot_spaghetti(
 )
 }
 \arguments{
-\item{x}{An \code{hsps} object from \code{\link[=hsps]{hsps()}} or \code{\link[=monitor]{monitor()}}.}
+\item{x}{An \code{hsps_funnel} object from \code{\link[=hsps]{hsps()}} or \code{\link[=score]{score()}}.}
 
 \item{values_from}{Column of the data to plot; defaults to \code{flags_from}.}
 

@@ -2,15 +2,15 @@
 % Please edit documentation in R/drilldown.R
 \name{inspect}
 \alias{inspect}
-\alias{inspect.hsps}
+\alias{inspect.hsps_funnel}
 \title{Inspect a site or patient (Section 2.1.5)}
 \usage{
 inspect(x, ...)
 
-\method{inspect}{hsps}(x, site_id = NULL, patient_id = NULL, ...)
+\method{inspect}{hsps_funnel}(x, site_id = NULL, patient_id = NULL, ...)
 }
 \arguments{
-\item{x}{An \code{hsps} object from \code{\link[=hsps]{hsps()}} or \code{\link[=monitor]{monitor()}}.}
+\item{x}{A scoring result from \code{\link[=hsps]{hsps()}} or \code{\link[=score]{score()}}.}
 
 \item{...}{Passed to methods.}
 
@@ -20,10 +20,12 @@ inspect(x, ...)
 \code{patient_id}.}
 }
 \value{
-An object of class \code{hsps_inspection}: a list with \code{level}
+For funnel scores, an object of class
+\code{c("hsps_funnel_inspection", "hsps_inspection")}: a list with \code{level}
 (\code{"site"} or \code{"patient"}), \code{id}, \code{summary}, \code{attributes} and either
 \code{patients} (site level) or \code{visits} (patient level, with the attribute
-of largest study-normalized contribution per visit).
+of largest study-normalized contribution per visit). For ECDF scores, see
+\code{\link[=inspect.hsps_ecdf]{inspect.hsps_ecdf()}}.
 }
 \description{
 Traces an alert back to where it comes from. For a site: its patients,

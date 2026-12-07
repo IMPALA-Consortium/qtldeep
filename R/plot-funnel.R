@@ -1,7 +1,8 @@
-#' Plot hierarchical study prediction scores
+#' Plot funnel scores
 #'
-#' One entry point for all plots of an `hsps` object. Returns the `ggplot`
-#' (a patchwork object for `"cumcounts"`), so it can be extended with `+`.
+#' One entry point for all plots of an `hsps_funnel` object. Returns the
+#' `ggplot` (a patchwork object for `"cumcounts"`), so it can be extended with
+#' `+`.
 #'
 #' * `"site_funnel"`, `"patient_funnel"`: mean (transformed) visit deviation
 #'   score per site or patient against its exposure, with two-sided control
@@ -17,10 +18,10 @@
 #'
 #' Plots of raw values (`"spaghetti"`, `"cumcounts"`) read the data used for
 #' scoring through its [hsps_dataref]. Predictions are not stored; pass them
-#' as `predictions` to draw expected values. For [monitor()] objects they are
-#' computed with [predict()].
+#' as `predictions` to draw expected values, e.g. `predict(fit, data)` for an
+#' [autoencoder()].
 #'
-#' @param x An `hsps` object from [hsps()] or [monitor()].
+#' @param x An `hsps_funnel` object from [hsps()] or [score()].
 #' @param what Plot type, see Details.
 #' @param data Data used for scoring; looked up by name in `env` when `NULL`.
 #' @param predictions Optional predictions with the identifier and attribute
@@ -36,7 +37,7 @@
 #' @return A `ggplot` object, or a patchwork object for `"cumcounts"`.
 #' @importFrom ggplot2 .data
 #' @export
-plot.hsps <- function(x,
+plot.hsps_funnel <- function(x,
                       what = c("site_funnel", "patient_funnel",
                                "site_attribute_funnel",
                                "patient_attribute_funnel", "spaghetti",
@@ -56,28 +57,11 @@ plot.hsps <- function(x,
   )
 }
 
-#' @rdname plot.hsps
-#' @export
-plot.qtldeep_monitor <- function(x,
-                                 what = c("site_funnel", "patient_funnel",
-                                          "site_attribute_funnel",
-                                          "patient_attribute_funnel",
-                                          "spaghetti", "cumcounts"),
-                                 data = NULL, predictions = NULL,
-                                 env = parent.frame(), ...) {
-  what <- match.arg(what)
-  if (is.null(predictions) && what %in% c("spaghetti", "cumcounts")) {
-    data <- as.data.frame(x$data_ref, data = data, env = env)
-    predictions <- stats::predict(x, newdata = data)
-  }
-  NextMethod(what = what, data = data, predictions = predictions)
-}
-
 #' Funnel plots of site and patient scores
 #'
-#' Internal implementations of the funnel types of [plot.hsps()].
+#' Internal implementations of the funnel types of [plot.hsps_funnel()].
 #'
-#' @param x An `hsps` object.
+#' @param x An `hsps_funnel` object.
 #' @param attributes Optional subset of attributes to plot.
 #' @param site_id Optional site identifier(s); these sites' patients are
 #'   highlighted and all other patients are drawn in grey.
@@ -292,14 +276,14 @@ resolve_log_x <- function(log_x, exposure) {
   log_x
 }
 
-#' Check for a scored object
+#' Check for a funnel scoring result
 #'
 #' @param x Object to check.
-#' @return `x`, invisibly; errors unless it is an `hsps` object.
+#' @return `x`, invisibly; errors unless it is an `hsps_funnel` object.
 #' @keywords internal
 check_hsps <- function(x) {
-  if (!inherits(x, "hsps")) {
-    stop("`x` must come from hsps() or monitor().",
+  if (!inherits(x, "hsps_funnel")) {
+    stop("`x` must come from hsps() or score() with method = \"funnel\".",
          call. = FALSE)
   }
   invisible(x)

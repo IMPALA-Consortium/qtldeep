@@ -45,8 +45,9 @@ data instead of copying it.
   from site to visit and attribute therefore needs neither the data nor
   the predictions, and does not rerun a model.
 - Results do not store raw data or predictions.
-- Results of an end-to-end model run also store every fitted model and the
-  preprocessing parameters, so predictions can be reproduced on demand.
+- Scoring results never store fitted models. A fitted model stores its
+  models, the preprocessing parameters and a reference to its training
+  data, so predictions can be reproduced on demand.
 - The input data is referenced as simaerep does: by the name of the input
   object plus a fingerprint of its dimensions, columns and column sums.
   When a view needs raw values, the data is looked up by name in the
@@ -69,8 +70,8 @@ data instead of copying it.
 - Looking up data by name is a hidden input, which design guides warn
   against. It fails inside user functions unless the data is passed
   explicitly; the explicit override and clear errors keep this manageable.
-- Views that need raw values or predictions from models other than the
-  package's own require users to pass them.
+- Views that need raw values or predictions require users to pass them,
+  or the referenced data to be available.
 
 ## References
 

@@ -7,7 +7,7 @@
 attribute_table(object, sub, scores = NULL)
 }
 \arguments{
-\item{object}{An \code{hsps} or \code{hsps_ecdf} object.}
+\item{object}{An \code{hsps_funnel} or \code{hsps_ecdf} object.}
 
 \item{sub}{Visit-level scores of the site or patient.}
 

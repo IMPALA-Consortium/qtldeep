@@ -28,7 +28,7 @@ plot_patient_attribute_funnel(
 )
 }
 \arguments{
-\item{x}{An \code{hsps} object.}
+\item{x}{An \code{hsps_funnel} object.}
 
 \item{log_x}{Use a log10 exposure axis: \code{TRUE}, \code{FALSE} or \code{"auto"}.}
 
@@ -43,6 +43,6 @@ highlighted and all other patients are drawn in grey.}
 A \code{ggplot} object.
 }
 \description{
-Internal implementations of the funnel types of \code{\link[=plot.hsps]{plot.hsps()}}.
+Internal implementations of the funnel types of \code{\link[=plot.hsps_funnel]{plot.hsps_funnel()}}.
 }
 \keyword{internal}

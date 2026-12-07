@@ -5,7 +5,7 @@
 #' both: [prep_sequences()], [ae_fit()], [lstm_ae_fit()],
 #' [calibrate_threshold()], [recalibrate_rolling()], [flag_sites()],
 #' [simulate_trial()], [deviation_scores_visit()], [inspect()], [hsps()],
-#' [ecdfcal()] and [monitor()].
+#' [score()] and [autoencoder()].
 #'
 #' @param x A list with the class fields (a data frame for flags).
 #' @param class Subclasses to prepend.
@@ -140,9 +140,9 @@ validate_hsps_visitscores <- function(x) {
 }
 
 #' @rdname qtldeep-classes
-new_hsps_inspection <- function(x) {
+new_hsps_inspection <- function(x, class = character()) {
   stopifnot(is.list(x))
-  structure(x, class = "hsps_inspection")
+  structure(x, class = c(class, "hsps_inspection"))
 }
 
 #' @rdname qtldeep-classes
@@ -161,10 +161,8 @@ new_hsps <- function(x, class = character()) {
 
 #' @rdname qtldeep-classes
 validate_hsps <- function(x) {
-  check_fields(x, c("site_funnel", "patient_funnel", "attribute_scores",
-                    "patient_attribute_scores", "flags", "directions",
-                    "attributes", "params", "residuals",
-                    "data_ref", "counts"), "hsps")
+  check_fields(x, c("method", "flags", "directions", "attributes", "params",
+                    "residuals", "data_ref", "counts"), "hsps")
   if (!inherits(x$data_ref, "hsps_dataref")) {
     stop("Invalid `hsps`: `data_ref` must be an hsps_dataref.",
          call. = FALSE)
@@ -173,13 +171,40 @@ validate_hsps <- function(x) {
 }
 
 #' @rdname qtldeep-classes
-new_qtldeep_monitor <- function(x) {
-  new_hsps(x, class = "qtldeep_monitor")
+validate_hsps_funnel <- function(x) {
+  validate_hsps(x)
+  check_fields(x, c("site_funnel", "patient_funnel", "attribute_scores",
+                    "patient_attribute_scores", "thresholds", "exposure",
+                    "transform"), "hsps_funnel")
+  x
 }
 
 #' @rdname qtldeep-classes
-validate_qtldeep_monitor <- function(x) {
+validate_hsps_ecdf <- function(x) {
   validate_hsps(x)
-  check_fields(x, c("model_type", "models", "prep"), "qtldeep_monitor")
+  check_fields(x, c("patient_scores", "site_scores", "threshold", "g1",
+                    "g2", "trim"), "hsps_ecdf")
+  if (!inherits(x$threshold, "hsps_threshold") ||
+      !inherits(x$flags, "hsps_flags")) {
+    stop("Invalid `hsps_ecdf`: `threshold` and `flags` must be ",
+         "hsps_threshold and hsps_flags objects.", call. = FALSE)
+  }
+  x
+}
+
+#' @rdname qtldeep-classes
+new_qtldeep_autoencoder <- function(x) {
+  stopifnot(is.list(x))
+  structure(x, class = "qtldeep_autoencoder")
+}
+
+#' @rdname qtldeep-classes
+validate_qtldeep_autoencoder <- function(x) {
+  check_fields(x, c("model_type", "models", "n_runs", "prep", "attributes",
+                    "keys", "data_ref"), "qtldeep_autoencoder")
+  if (!inherits(x$data_ref, "hsps_dataref")) {
+    stop("Invalid `qtldeep_autoencoder`: `data_ref` must be an ",
+         "hsps_dataref.", call. = FALSE)
+  }
   x
 }
