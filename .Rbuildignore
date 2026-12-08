@@ -14,3 +14,5 @@
 ^\.quarto$
 ^adr$
 ^\.covrignore$
+^AGENTS\.md$
+^CLAUDE\.md$
