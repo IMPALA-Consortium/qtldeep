@@ -4,20 +4,19 @@
 \alias{reconstruct}
 \title{Reconstruct observations with a trained autoencoder}
 \usage{
-reconstruct(object, newdata, ...)
+reconstruct(object, prepared, ...)
 }
 \arguments{
 \item{object}{A trained model (\code{qtldeep_ae} or \code{qtldeep_lstm_ae}).}
 
-\item{newdata}{For \code{qtldeep_ae}, a numeric matrix of visits; for
-\code{qtldeep_lstm_ae}, an N x T x p array padded at the end, with the
-number of visits per sequence as \code{lengths}.}
+\item{prepared}{Prepared data from \code{\link[=prep_apply]{prep_apply()}}.}
 
-\item{...}{For \code{qtldeep_lstm_ae}, \code{lengths}.}
+\item{...}{Unused.}
 }
 \value{
-Reconstructions in the input (standardized) space: a matrix for
-\code{qtldeep_ae}, a list of per-subject matrices for \code{qtldeep_lstm_ae}.
+Reconstructions in the standardized space: a matrix with one row
+per visit for \code{qtldeep_ae}, a list of per-participant matrices for
+\code{qtldeep_lstm_ae}.
 }
 \description{
 Reconstruct observations with a trained autoencoder

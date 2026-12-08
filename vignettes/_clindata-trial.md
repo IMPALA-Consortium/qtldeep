@@ -17,14 +17,14 @@ week_of <- function(x) {
 weeks <- seq(0, 48, by = 4)
 tests <- c(alt = "ALT (SGPT)", ast = "AST (SGOT)", alb = "Albumin-QT")
 
-# Labs: one value per participant, visit and test.
+# Labs: one value per participant, visit and test. Visits with some labs
+# missing stay in; the missing labs are left missing.
 lab <- clindata::rawplus_lb |>
   filter(lbtstnam %in% tests, is.finite(siresn)) |>
   mutate(week = week_of(visnam), test = names(tests)[match(lbtstnam, tests)]) |>
   filter(week %in% weeks) |>
   summarise(value = mean(siresn), .by = c(subjid, week, test)) |>
-  pivot_wider(names_from = test, values_from = value) |>
-  drop_na()
+  pivot_wider(names_from = test, values_from = value)
 
 visits <- clindata::rawplus_visdt |>
   mutate(week = week_of(foldername), visit_dt = as.Date(visit_dt)) |>

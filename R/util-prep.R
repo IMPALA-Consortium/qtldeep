@@ -65,6 +65,9 @@ prep_fit <- function(data, keys, time, attributes, types = NULL) {
 #' @return A list with
 #'   * `data`: `data` ordered by participant and time;
 #'   * `rows`: standardized values, one row per visit of `data`;
+#'   * `rows_mask`: 1 where a value of `rows` was observed;
+#'   * `rows_time`: days since the first visit per row, divided by the
+#'     training time scale;
 #'   * `ids`: site and participant per sequence;
 #'   * `x`: values, an N x T x p array padded with 0, with T at least the
 #'     longest training sequence;
@@ -108,6 +111,8 @@ prep_apply <- function(prep, data) {
   list(
     data = data,
     rows = x,
+    rows_mask = 1 * observed,
+    rows_time = time[, 1L, drop = FALSE],
     ids = data.frame(
       site_id = as.character(data[[keys[["site_id"]]]][first_rows]),
       subject_id = names(groups),

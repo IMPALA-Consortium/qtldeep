@@ -16,6 +16,9 @@ A list with
 \itemize{
 \item \code{data}: \code{data} ordered by participant and time;
 \item \code{rows}: standardized values, one row per visit of \code{data};
+\item \code{rows_mask}: 1 where a value of \code{rows} was observed;
+\item \code{rows_time}: days since the first visit per row, divided by the
+training time scale;
 \item \code{ids}: site and participant per sequence;
 \item \code{x}: values, an N x T x p array padded with 0, with T at least the
 longest training sequence;

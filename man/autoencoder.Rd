@@ -64,5 +64,7 @@ the visit date or study day in \code{time} (see ADR-0009). Visits are ordered by
 \code{time}; the visit identifier does not have to encode order. Attributes of
 type \code{"skewed"} are log-transformed, and all attributes are standardized
 with parameters learned from \code{data} and reused for new data (see
-ADR-0011). Missing values are filled with the training mean.
+ADR-0011). Missing values are filled with the training mean; the models
+also receive which values were observed and the time since the first and
+the previous visit, and learn only from observed values (see ADR-0012).
 }

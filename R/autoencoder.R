@@ -10,7 +10,9 @@
 #' `time`; the visit identifier does not have to encode order. Attributes of
 #' type `"skewed"` are log-transformed, and all attributes are standardized
 #' with parameters learned from `data` and reused for new data (see
-#' ADR-0011). Missing values are filled with the training mean.
+#' ADR-0011). Missing values are filled with the training mean; the models
+#' also receive which values were observed and the time since the first and
+#' the previous visit, and learn only from observed values (see ADR-0012).
 #'
 #' @param data Data frame with one row per participant and visit.
 #' @inheritParams shared-params
@@ -51,10 +53,6 @@ autoencoder <- function(data,
          call. = FALSE)
   }
   model <- match.arg(model)
-  if (!is.null(model_args$loss) && any(model_args$loss != "mse")) {
-    warning("Non-MSE losses return link-scale reconstructions; residuals ",
-            "are not on the data scale.", call. = FALSE)
-  }
 
   keys <- c(site_id = site_id, subject_id = subject_id, visit = visit)
   if (is.null(attributes)) {
@@ -63,7 +61,6 @@ autoencoder <- function(data,
   }
   prep <- prep_fit(data, keys, time, attributes, types)
   prepared <- prep_apply(prep, data)
-  colnames(prepared$rows) <- attributes
 
   n_runs <- max(1L, as.integer(n_runs))
   fits <- vector("list", n_runs)
@@ -73,17 +70,11 @@ autoencoder <- function(data,
     if (!is.null(seed) && is.null(run_args$seed)) {
       run_args$seed <- seed + r - 1L
     }
-    fits[[r]] <- if (model == "ae") {
-      do.call(ae_fit, utils::modifyList(
-        list(x = prepared$rows, verbose = verbose), run_args
-      ))
-    } else {
-      do.call(lstm_ae_fit, utils::modifyList(
-        list(x = prepared$x, lengths = prepared$lengths,
-             attributes = attributes, verbose = verbose),
-        run_args
-      ))
-    }
+    fitter <- if (model == "ae") ae_fit else lstm_ae_fit
+    fits[[r]] <- do.call(fitter, utils::modifyList(
+      list(prepared = prepared, attributes = attributes, verbose = verbose),
+      run_args
+    ))
   }
 
   validate_qtldeep_autoencoder(new_qtldeep_autoencoder(list(
@@ -124,9 +115,9 @@ predict.qtldeep_autoencoder <- function(object, newdata, ...) {
   pred <- 0
   for (fit in object$models) {
     pred_r <- if (object$model_type == "ae") {
-      reconstruct(fit, prepared$rows)
+      reconstruct(fit, prepared)
     } else {
-      do.call(rbind, reconstruct(fit, prepared$x, lengths = prepared$lengths))
+      do.call(rbind, reconstruct(fit, prepared))
     }
     pred <- pred + pred_r / length(object$models)
   }

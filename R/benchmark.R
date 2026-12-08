@@ -42,25 +42,25 @@ benchmark <- function(sim,
       vs <- deviation_scores_visit(obs, pred, directions = directions)
       site_scores[[m]] <- simulate_site_scores(vs, prepared)
     } else if (m == "ae") {
-      x <- prepared$rows
       args <- utils::modifyList(
-        list(x = x, latent_dim = 8L, hidden = c(32L, 16L), epochs = 30L,
-             verbose = verbose),
+        list(prepared = prepared, attributes = attributes, latent_dim = 8L,
+             hidden = c(32L, 16L), epochs = 30L, verbose = verbose),
         model_args$ae %||% list()
       )
       fit <- do.call(ae_fit, args)
-      pred <- reconstruct(fit, x)
-      vs <- deviation_scores_visit(x, pred, directions = directions)
+      pred <- reconstruct(fit, prepared)
+      vs <- deviation_scores_visit(prepared$rows, pred,
+                                   directions = directions)
       site_scores[[m]] <- simulate_site_scores(vs, prepared)
     } else if (m == "lstm_ae") {
       args <- utils::modifyList(
-        list(x = prepared$x, lengths = prepared$lengths,
-             attributes = attributes, latent_dim = 12L, hidden_dim = 24L,
-             epochs = 30L, verbose = verbose),
+        list(prepared = prepared, attributes = attributes,
+             latent_dim = 12L, hidden_dim = 24L, epochs = 30L,
+             verbose = verbose),
         model_args$lstm_ae %||% list()
       )
       fit <- do.call(lstm_ae_fit, args)
-      recon <- reconstruct(fit, prepared$x, lengths = prepared$lengths)
+      recon <- reconstruct(fit, prepared)
       obs <- prepared$rows
       pred <- do.call(rbind, recon)
       vs <- deviation_scores_visit(obs, pred, directions = directions)
