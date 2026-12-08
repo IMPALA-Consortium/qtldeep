@@ -31,7 +31,6 @@ plot_spaghetti <- function(x, values_from = NULL, flags_from = NULL,
                            site_id = NULL, colour_by = c("patient", "site"),
                            show_predicted = FALSE, data = NULL,
                            predictions = NULL, env = parent.frame()) {
-  check_hsps(x)
   colour_by <- match.arg(colour_by)
   if (is.null(flags_from)) {
     if (!is.null(values_from) || show_predicted) {
@@ -150,7 +149,6 @@ plot_spaghetti <- function(x, values_from = NULL, flags_from = NULL,
 plot_cumcounts <- function(x, attribute, site_id = NULL, n_sites = 16L,
                            data = NULL, predictions = NULL,
                            env = parent.frame()) {
-  check_hsps(x)
   check_single_attribute(attribute, x$attributes)
   data <- as.data.frame(x$data_ref, data = data, env = env)
   obs <- key_frame(data, x$params$keys)
@@ -253,10 +251,13 @@ plot_cumcounts <- function(x, attribute, site_id = NULL, n_sites = 16L,
     ggplot2::labs(x = "Visit index", y = paste("Cumulative", attribute),
                   title = "Selected sites")
 
+  # nocov start
+  # Only reachable without patchwork installed.
   if (!requireNamespace("patchwork", quietly = TRUE)) {
     message("Install patchwork to combine the panels; returning a list.")
     return(list(study = left, sites = right))
   }
+  # nocov end
   patchwork::wrap_plots(left, right, widths = c(1, 2))
 }
 

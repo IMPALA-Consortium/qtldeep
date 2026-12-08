@@ -7,8 +7,8 @@
 flag_sites(site_scores, alpha)
 }
 \arguments{
-\item{site_scores}{Numeric vector of site-level scores, or a data frame
-with columns \code{site_id} and \code{E_site} as returned by \code{\link[=aggregate_site]{aggregate_site()}}.}
+\item{site_scores}{Data frame with columns \code{site_id} and \code{E_site} as
+returned by \code{\link[=aggregate_site]{aggregate_site()}}.}
 
 \item{alpha}{Numeric threshold, or a \code{hsps_threshold} object returned by
 \code{\link[=calibrate_threshold]{calibrate_threshold()}}.}

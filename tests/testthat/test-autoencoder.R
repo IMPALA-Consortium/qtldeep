@@ -53,3 +53,47 @@ test_that("score() supports funnel and ecdf scoring with averaged runs", {
     "link-scale"
   )
 })
+
+test_that("feed-forward autoencoder fits, reports runs and predicts", {
+  skip_if_not_installed("torch")
+  skip_if(!torch::torch_is_installed(), "torch backend not installed")
+  sim <- simulate_trial(n_sites = 4L, subjects_per_site = 5L, n_visits = 3L,
+                        seed = 5)
+  trial <- sim$data
+  capture.output(expect_message(
+    fit_ae <- autoencoder(trial, attributes = sim$attributes$name,
+                          model = "ae", n_runs = 2L, seed = 1,
+                          model_args = list(epochs = 2L), verbose = TRUE),
+    "ensemble run 1/2"
+  ))
+  predicted <- predict(fit_ae, newdata = trial)
+  expect_equal(nrow(predicted), nrow(trial))
+})
+
+test_that("predict() rejects new data the model cannot handle", {
+  skip_if_not_installed("torch")
+  skip_if(!torch::torch_is_installed(), "torch backend not installed")
+  sim <- simulate_trial(n_sites = 4L, subjects_per_site = 5L, n_visits = 3L,
+                        seed = 6)
+  trial <- sim$data
+  fit <- autoencoder(trial, attributes = sim$attributes$name,
+                     model_args = list(epochs = 2L, latent_dim = 2L,
+                                       hidden_dim = 4L),
+                     seed = 1, verbose = FALSE)
+  first_attribute <- sim$attributes$name[1]
+  expect_error(predict(fit, newdata = select(trial, -all_of(first_attribute))),
+               "missing columns")
+  first_subject_id <- trial %>% slice(1) %>% pull(subject_id)
+  extra_visit <- trial %>%
+    filter(subject_id == first_subject_id) %>%
+    slice_max(visit, n = 1) %>%
+    mutate(visit = visit + 1L)
+  expect_error(predict(fit, newdata = bind_rows(trial, extra_visit)),
+               "more visits")
+})
+
+test_that("autoencoder validator requires a data reference", {
+  model <- list(model_type = "ae", models = list(), n_runs = 1L, prep = list(),
+                attributes = "x", keys = c(), data_ref = list())
+  expect_error(validate_qtldeep_autoencoder(model), "hsps_dataref")
+})

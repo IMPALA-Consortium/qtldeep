@@ -14,6 +14,9 @@ Description: Implements an assumption-agnostic, non-parametric, hierarchical
     monitoring across all numeric data types without distributional
     assumptions, following the risk-based monitoring paradigm of ICH E6(R3).
 License: MIT + file LICENSE
+URL: https://github.com/IMPALA-Consortium/qtldeep,
+    https://impala-consortium.github.io/qtldeep/
+BugReports: https://github.com/IMPALA-Consortium/qtldeep/issues
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Imports:

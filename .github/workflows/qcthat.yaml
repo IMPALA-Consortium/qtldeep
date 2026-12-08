@@ -1,13 +1,11 @@
 # name: qcthat.yaml
 # version: 0.2.2
-# Description: Generate qcthat quality control reports for pull requests and releases and manage user acceptance testing.
+# Description: Generate qcthat quality control reports (issue test matrix) for pull requests and releases.
 on:
   pull_request:
     types: [opened, edited, reopened, synchronize, milestoned]
   release:
     types: [released]
-  issues:
-    types: [closed]
   workflow_dispatch:
     inputs:
       pr-number:
@@ -17,9 +15,7 @@ on:
       tag:
         description: Release tag to which the report should be attached (leave blank for none).
       qcthat-ref:
-        description: A specific qcthat GitHub reference, such as a tag ("@v1.0.0"), branch ("@dev"), commit ("@480c247"), or pull request number ("#312") to use for reports and UAT management. Defaults to the latest release, "@*release".
-      issue-number:
-        description: The closed issue number to process to update user acceptance testing information.
+        description: A specific qcthat GitHub reference, such as a tag ("@v1.0.0"), branch ("@dev"), commit ("@480c247"), or pull request number ("#312") to use for reports. Defaults to the latest release, "@*release".
 
 name: qcthat
 
@@ -37,28 +33,20 @@ permissions:
 
 jobs:
   qcthat:
-    if: >-
-      (github.event_name == 'issues' && contains(github.event.issue.labels.*.name, 'qcthat-uat')) ||
-      github.event_name != 'issues'
     uses: gilead-public/qcthat/.github/workflows/qcthat-core.yaml@actions
     secrets:
       token: ${{ secrets.GITHUB_TOKEN }}
-      qcthat-app-id: ${{ secrets.CM_BOT_APP_ID }}
-      qcthat-app-private-key: ${{ secrets.CM_BOT_PRIVATE_KEY }}
     with:
       # Configuration variables for controlling workflow behavior
-      manage-uat: true
+      manage-uat: false
       generate-pr-report: true
       generate-completed-report: true
       generate-milestone-report: true
       generate-release-report: true
       fail-for-test-failures: true
       fail-for-missing-tests: true
-      uat-assignees: ${{ (github.event_name == 'pull_request' && github.base_ref == 'main' && 'jwildfire') || (github.event_name == 'pull_request' && github.base_ref != 'main' && 'lauramaxwell,nandriychuk') || '' }}
       # Event context passed through to the core workflow
-      has-uat-label: ${{ contains(github.event.issue.labels.*.name, 'qcthat-uat') }}
       pr-number: ${{ github.event.pull_request.number || inputs.pr-number || '' }}
       milestone: ${{ github.event.pull_request.milestone.title || inputs.milestone || '' }}
       tag: ${{ github.event.release.tag_name || inputs.tag || '' }}
-      issue-number: ${{ github.event.issue.number || inputs.issue-number || '' }}
       qcthat-ref: ${{ inputs.qcthat-ref || '@*release' }}

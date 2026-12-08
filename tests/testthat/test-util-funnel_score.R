@@ -130,3 +130,7 @@ test_that("flag_z maps thresholds and sides", {
                c(-1L, 0L, 0L, 0L, 1L))
   expect_error(flag_z(z, thresholds = c(2, 3)), "4 increasing")
 })
+
+test_that("funnel_score needs at least two values", {
+  expect_error(funnel_score(1, "a"), "at least two values")
+})

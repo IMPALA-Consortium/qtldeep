@@ -40,9 +40,6 @@ deviation_scores_visit <- function(obs,
   weight <- match.arg(weight)
   obs <- as.matrix(obs)
   pred <- as.matrix(pred)
-  if (!all(dim(obs) == dim(pred))) {
-    stop("`obs` and `pred` must have the same dimensions.")
-  }
   p <- ncol(obs)
   if (is.null(colnames(obs))) colnames(obs) <- paste0("x", seq_len(p))
   directions <- check_directions(directions, p)
@@ -123,21 +120,6 @@ direction_mask <- function(r, directions) {
     }
   }
   r
-}
-
-#' @export
-print.hsps_visit_deviation_scores <- function(x, ...) {
-  cat("Visit-level deviation scores (qtldeep)\n")
-  cat("  visits:", length(x$score), "\n")
-  cat("  attributes:", ncol(x$masked_residuals), "\n")
-  cat("  weight:", x$weight, if (!is.null(x$top_k)) {
-    paste0(" | top_k: ", x$top_k)
-  } else {
-    ""
-  }, "\n")
-  cat("  score range: [", signif(min(x$score), 3), ", ",
-      signif(max(x$score), 3), "]\n", sep = "")
-  invisible(x)
 }
 
 #' @rdname qtldeep-classes

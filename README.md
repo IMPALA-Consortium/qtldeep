@@ -1,5 +1,11 @@
 # qtldeep
 
+<!-- badges: start -->
+[![R-CMD-check](https://github.com/IMPALA-Consortium/qtldeep/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/IMPALA-Consortium/qtldeep/actions/workflows/R-CMD-check.yaml)
+[![test-coverage](https://github.com/IMPALA-Consortium/qtldeep/actions/workflows/test-coverage.yaml/badge.svg)](https://github.com/IMPALA-Consortium/qtldeep/actions/workflows/test-coverage.yaml)
+[![pkgdown](https://github.com/IMPALA-Consortium/qtldeep/actions/workflows/pkgdown.yaml/badge.svg)](https://github.com/IMPALA-Consortium/qtldeep/actions/workflows/pkgdown.yaml)
+<!-- badges: end -->
+
 **Assumption-Agnostic Deep Learning Framework for Holistic Clinical Trial Monitoring**
 
 `qtldeep` implements a non-parametric, hierarchical anomaly-detection

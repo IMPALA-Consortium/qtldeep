@@ -8,9 +8,15 @@ vignette: >
 ---
 
 ```{r setup, include = FALSE}
+run <- torch::torch_is_installed()
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
-                      fig.height = 6)
+                      fig.height = 6, eval = run)
 library(qtldeep)
+```
+
+```{r not-run, eval = !run, echo = FALSE, results = "asis"}
+cat("> This vignette needs the torch backend (`torch::install_torch()`);",
+    "code is shown but not run.\n")
 ```
 
 This vignette reproduces a simulated case study: a trial with an injected

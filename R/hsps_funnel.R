@@ -164,15 +164,11 @@ print.hsps_funnel <- function(x, ...) {
   }
   n_attr <- sum(x$attribute_scores$flag != 0L)
   cat("  flagged site x attribute combinations:", n_attr, "\n")
-  if (!is.null(x$patient_funnel)) {
-    pf <- x$patient_funnel$flag
-    cat("  flagged patients:", sum(pf != 0L), paste0("(", sum(pf > 0L),
-        " higher, ", sum(pf < 0L), " lower than expected)"), "\n")
-  }
-  if (!is.null(x$patient_attribute_scores)) {
-    cat("  flagged patient x attribute combinations:",
-        sum(x$patient_attribute_scores$flag != 0L), "\n")
-  }
+  pf <- x$patient_funnel$flag
+  cat("  flagged patients:", sum(pf != 0L), paste0("(", sum(pf > 0L),
+      " higher, ", sum(pf < 0L), " lower than expected)"), "\n")
+  cat("  flagged patient x attribute combinations:",
+      sum(x$patient_attribute_scores$flag != 0L), "\n")
   invisible(x)
 }
 

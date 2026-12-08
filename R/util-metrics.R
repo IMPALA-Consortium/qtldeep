@@ -22,6 +22,8 @@ weighted_quantile <- function(x, w, q) {
 #' @param labels 0/1 or logical true labels.
 #' @return AUC, or `NA` without both classes.
 #' @keywords internal
+# nocov start
+# Only used by benchmark(), which is excluded from coverage.
 compute_auc <- function(scores, labels) {
   labels <- as.integer(labels)
   pos <- scores[labels == 1L]
@@ -31,6 +33,7 @@ compute_auc <- function(scores, labels) {
   (sum(r[seq_along(pos)]) - length(pos) * (length(pos) + 1) / 2) /
     (length(pos) * length(neg))
 }
+# nocov end
 
 #' Precision, recall and F1
 #'

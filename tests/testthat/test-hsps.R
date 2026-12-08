@@ -160,3 +160,10 @@ test_that("hsps stores residuals and recomputes visit level without data", {
     left_join(site_means, by = "site_id")
   expect_equal(check$metric, check$mean_log1p)
 })
+
+test_that("hsps validator requires a data reference", {
+  simulated <- make_scoring_data()
+  scr <- hsps(simulated$data, simulated$pred, c("lab", "ae"))
+  scr$data_ref <- list()
+  expect_error(validate_hsps(scr), "hsps_dataref")
+})

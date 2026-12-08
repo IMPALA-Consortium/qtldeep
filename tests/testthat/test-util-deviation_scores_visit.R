@@ -112,3 +112,12 @@ test_that("signed residuals keep their sign and are not masked (#4)", {
   expect_equal(scores$masked_residuals, matrix(c(0, -1, 2, 0), nrow = 2),
                ignore_attr = TRUE)
 })
+
+test_that("visit deviation score validator checks lengths", {
+  observed <- matrix(c(1, 2, 3, 4), nrow = 2)
+  predicted <- matrix(0, nrow = 2, ncol = 2)
+  scores <- deviation_scores_visit(observed, predicted, weight = "identity")
+  scores$score <- scores$score[-1]
+  expect_error(validate_hsps_visit_deviation_scores(scores),
+               "differ in length")
+})

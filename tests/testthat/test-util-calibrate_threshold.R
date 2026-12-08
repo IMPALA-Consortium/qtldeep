@@ -58,3 +58,25 @@ test_that("flag_sites flags scores above alpha", {
   flags2 <- flag_sites(site, thr)
   expect_equal(flags2$flagged, site$E_site > thr$alpha)
 })
+
+test_that("calibrate_threshold defaults to q = 0.95", {
+  expect_message(thr <- calibrate_threshold(1:20), "default q = 0.95")
+  expect_equal(thr$q, 0.95)
+})
+
+test_that("thresholds and flags print and validate", {
+  thr <- calibrate_threshold(1:10, q = 0.9)
+  expect_output(print(thr), "alpha: 9")
+  flags <- flag_sites(data.frame(site_id = c("a", "b"), E_site = c(1, 10)),
+                      thr)
+  expect_output(print(flags), "1 of 2 sites flagged")
+  no_flags <- flag_sites(data.frame(site_id = c("a", "b"), E_site = c(1, 2)),
+                         thr)
+  expect_output(print(no_flags), "0 of 2 sites flagged")
+  bad_threshold <- new_hsps_threshold(list(alpha = 1, q = 2, metric = "f1",
+                                           cv = NULL, n_sites = 1L))
+  expect_error(validate_hsps_threshold(bad_threshold), "in \\(0, 1\\)")
+  bad_flags <- new_hsps_flags(data.frame(site_id = "a", score = 1,
+                                         threshold = 0, flagged = "yes"))
+  expect_error(validate_hsps_flags(bad_flags), "must be logical")
+})

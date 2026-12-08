@@ -24,3 +24,11 @@ test_that("data references are looked up by name and checked", {
   expect_error(plot(scr_unnamed, "cumcounts", attribute = "ae"),
                "pass it with `data =`")
 })
+
+test_that("data references notice removed columns", {
+  simulated <- make_scoring_data()
+  data <- simulated$data
+  scr <- hsps(data, simulated$pred, attributes = c("lab", "ae"))
+  data <- data %>% select(-lab)
+  expect_error(as.data.frame(scr$data_ref), "missing columns: lab")
+})

@@ -27,6 +27,8 @@ check_fields <- function(x, fields, class) {
 #' @return `TRUE`, invisibly; errors otherwise.
 #' @keywords internal
 check_torch_backend <- function() {
+  # nocov start
+  # Only reachable without torch or its backend, which tests cannot set up.
   if (!requireNamespace("torch", quietly = TRUE)) {
     stop("Package 'torch' is required; install it with ",
          "install.packages('torch').", call. = FALSE)
@@ -41,6 +43,7 @@ check_torch_backend <- function() {
          "  torch::install_torch()",
          call. = FALSE)
   }
+  # nocov end
   invisible(TRUE)
 }
 
@@ -85,17 +88,4 @@ check_site_id <- function(site_id, available) {
     stop("Unknown sites: ", paste(unknown, collapse = ", "), call. = FALSE)
   }
   invisible(site_id)
-}
-
-#' Check for a funnel scoring result
-#'
-#' @param x Object to check.
-#' @return `x`, invisibly; errors unless it is an `hsps_funnel` object.
-#' @keywords internal
-check_hsps <- function(x) {
-  if (!inherits(x, "hsps_funnel")) {
-    stop("`x` must come from hsps() or score() with method = \"funnel\".",
-         call. = FALSE)
-  }
-  invisible(x)
 }

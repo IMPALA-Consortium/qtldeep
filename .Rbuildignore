@@ -13,3 +13,4 @@
 ^\.Rhistory$
 ^\.quarto$
 ^adr$
+^\.covrignore$

@@ -211,3 +211,11 @@ test_that("inspect works on ecdf results at site and patient level", {
   expect_error(inspect(scr_ecdf, site_id = "site01", patient_id = "x"),
                "exactly one")
 })
+
+test_that("ecdf validator requires threshold and flag objects", {
+  simulated <- make_scoring_data()
+  scr_ecdf <- hsps(simulated$data, simulated$pred, c("lab", "ae"),
+                   method = "ecdf", q = 0.9)
+  scr_ecdf$threshold <- unclass(scr_ecdf$threshold)
+  expect_error(validate_hsps_ecdf(scr_ecdf), "hsps_threshold")
+})

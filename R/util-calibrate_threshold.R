@@ -30,10 +30,7 @@ calibrate_threshold <- function(site_scores,
                                 q_grid = seq(0.50, 0.995, by = 0.005)) {
   metric <- match.arg(metric)
   if (!is.null(labels)) labels <- align_labels(labels, site_scores)
-  keep <- is.finite(as.numeric(site_scores))
-  site_scores <- as.numeric(site_scores)[keep]
-  if (!is.null(labels)) labels <- labels[keep]
-  if (length(site_scores) == 0L) stop("`site_scores` is empty.")
+  site_scores <- as.numeric(site_scores)
 
   cv <- NULL
   if (is.null(q)) {
@@ -117,8 +114,8 @@ tune_q <- function(scores, labels, metric, folds, q_grid) {
 #' Compares each site-level deviation score against the calibrated threshold
 #' and flags sites whose score exceeds it.
 #'
-#' @param site_scores Numeric vector of site-level scores, or a data frame
-#'   with columns `site_id` and `E_site` as returned by [aggregate_site()].
+#' @param site_scores Data frame with columns `site_id` and `E_site` as
+#'   returned by [aggregate_site()].
 #' @param alpha Numeric threshold, or a `hsps_threshold` object returned by
 #'   [calibrate_threshold()].
 #'
@@ -126,19 +123,12 @@ tune_q <- function(scores, labels, metric, folds, q_grid) {
 #'   `score`, `threshold` and `flagged`.
 #' @keywords internal
 flag_sites <- function(site_scores, alpha) {
-  if (is.data.frame(site_scores)) {
-    site_id <- site_scores[["site_id"]]
-    score <- site_scores[["E_site"]]
-  } else {
-    score <- as.numeric(site_scores)
-    site_id <- names(site_scores) %||% paste0("site_", seq_along(score))
-  }
   if (inherits(alpha, "hsps_threshold")) alpha <- alpha$alpha
   validate_hsps_flags(new_hsps_flags(data.frame(
-    site_id = site_id,
-    score = score,
+    site_id = site_scores$site_id,
+    score = site_scores$E_site,
     threshold = alpha,
-    flagged = score > alpha,
+    flagged = site_scores$E_site > alpha,
     row.names = NULL,
     stringsAsFactors = FALSE
   )))

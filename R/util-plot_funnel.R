@@ -16,7 +16,6 @@ NULL
 
 #' @rdname plot_funnel
 plot_site_funnel <- function(x, log_x = "auto", label_flagged = TRUE) {
-  check_hsps(x)
   df <- x$site_funnel
   params <- attr(df, "params")
   lim <- bound_limits(funnel_limits(params, df$exposure, x$thresholds),
@@ -31,11 +30,6 @@ plot_site_funnel <- function(x, log_x = "auto", label_flagged = TRUE) {
 #' @rdname plot_funnel
 plot_patient_funnel <- function(x, site_id = NULL, log_x = "auto",
                                 label_flagged = TRUE) {
-  check_hsps(x)
-  if (is.null(x$patient_funnel)) {
-    stop("`x` has no patient funnel; re-score with hsps().",
-         call. = FALSE)
-  }
   df <- x$patient_funnel
   params <- attr(df, "params")
   lim <- bound_limits(funnel_limits(params, df$exposure, x$thresholds),
@@ -58,7 +52,6 @@ plot_patient_funnel <- function(x, site_id = NULL, log_x = "auto",
 #' @rdname plot_funnel
 plot_site_attribute_funnel <- function(x, attributes = NULL, log_x = "auto",
                                        label_flagged = TRUE) {
-  check_hsps(x)
   attributes <- check_attributes(attributes, x$attributes)
   az <- x$attribute_scores
   df <- az[az$attribute %in% attributes, , drop = FALSE]
@@ -72,11 +65,6 @@ plot_site_attribute_funnel <- function(x, attributes = NULL, log_x = "auto",
 plot_patient_attribute_funnel <- function(x, attributes = NULL,
                                           site_id = NULL, log_x = "auto",
                                           label_flagged = TRUE) {
-  check_hsps(x)
-  if (is.null(x$patient_attribute_scores)) {
-    stop("`x` has no patient attribute scores; re-score with ",
-         "hsps().", call. = FALSE)
-  }
   attributes <- check_attributes(attributes, x$attributes)
   pa <- x$patient_attribute_scores
   df <- pa[pa$attribute %in% attributes, , drop = FALSE]

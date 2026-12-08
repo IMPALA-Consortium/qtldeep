@@ -344,3 +344,15 @@ test_that("patient attribute scores are printed and plotted", {
   expect_error(plot(scr, "patient_attribute_funnel", site_id = "nope"),
                "Unknown sites")
 })
+
+test_that("log and untransformed deviation scores are scored and plotted", {
+  simulated <- make_scoring_data()
+  data <- simulated$data
+  pred <- simulated$pred
+  scr_log <- hsps(data, pred, c("lab", "ae"), transform = "log")
+  expect_equal(scr_log$transform, "log")
+  expect_plot_builds(plot(scr_log))
+  scr_none <- hsps(data, pred, c("lab", "ae"), transform = "none")
+  expect_equal(scr_none$transform, "none")
+  expect_plot_builds(plot(scr_none))
+})
