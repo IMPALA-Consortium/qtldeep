@@ -1,0 +1,468 @@
+# Empirical quantile (ECDF) scoring
+
+``` r
+
+library(qtldeep)
+library(dplyr)
+#> 
+#> Attaching package: 'dplyr'
+#> The following objects are masked from 'package:stats':
+#> 
+#>     filter, lag
+#> The following objects are masked from 'package:base':
+#> 
+#>     intersect, setdiff, setequal, union
+library(tidyr)
+library(purrr)
+library(ggplot2)
+```
+
+Empirical quantile scoring is the reference method of Yin, Wu and Lin
+(2026). It rolls visit deviation scores up the trial hierarchy and flags
+the sites with the highest scores:
+
+1.  **Participant score:** the visit deviation scores of each
+    participant are combined with $`g_1`$ (mean, median, sum or
+    maximum).
+2.  **Site score:** the participant scores of each site are combined
+    with $`g_2`$ (mean, trimmed mean or median).
+3.  **Threshold:** $`\alpha`$ is the empirical $`q`$-quantile of all
+    site scores, the smallest score with a share $`q`$ of sites at or
+    below it. $`q`$ is set by the user or tuned by cross-validation
+    against known site labels.
+4.  **Flags:** sites scoring above $`\alpha`$ are flagged.
+
+Use it to reproduce and benchmark the reference method. Funnel scoring,
+shown in
+[`vignette("funnel-scoring")`](https://impala-consortium.github.io/qtldeep/articles/funnel-scoring.md),
+is the default because it corrects for site size; section 9 shows why
+that matters.
+
+## 1. Data: clindata
+
+`clindata` holds anonymized trial data in the gsm “rawplus” format:
+1,301 participants at 176 sites. We use three labs (ALT, AST, albumin)
+and the number of treatment-emergent adverse events (AEs) between
+scheduled visits, from baseline to week 48, where visits are every 4
+weeks.
+
+``` r
+
+week_of <- function(x) {
+  case_when(
+    x %in% c("Baseline/Day 1", "Day 1") ~ 0,
+    grepl("^Week ", x) ~ suppressWarnings(as.numeric(sub("^Week ", "", x))),
+    .default = NA_real_
+  )
+}
+# LSTM runtime grows with sequence length; later visits are 8-weekly.
+weeks <- seq(0, 48, by = 4)
+tests <- c(alt = "ALT (SGPT)", ast = "AST (SGOT)", alb = "Albumin-QT")
+
+# Labs: one value per participant, visit and test.
+lab <- clindata::rawplus_lb |>
+  filter(lbtstnam %in% tests, is.finite(siresn)) |>
+  mutate(week = week_of(visnam), test = names(tests)[match(lbtstnam, tests)]) |>
+  filter(week %in% weeks) |>
+  summarise(value = mean(siresn), .by = c(subjid, week, test)) |>
+  pivot_wider(names_from = test, values_from = value) |>
+  drop_na()
+
+visits <- clindata::rawplus_visdt |>
+  mutate(week = week_of(foldername), visit_dt = as.Date(visit_dt)) |>
+  filter(week %in% weeks, !is.na(visit_dt)) |>
+  select(subjid, week, visit_dt) |>
+  arrange(subjid, visit_dt)
+
+ae_starts <- clindata::rawplus_ae |>
+  filter(treatmentemergent == "Y", !is.na(aest_dt)) |>
+  transmute(subjid, aest_dt = as.Date(aest_dt))
+
+# AEs starting after the previous visit and up to this visit count here.
+ae_counts <- visits |>
+  nest(.by = subjid, .key = "visit_tbl") |>
+  inner_join(nest(ae_starts, .by = subjid, .key = "ae_tbl"), by = "subjid") |>
+  mutate(n_ae = map2(visit_tbl, ae_tbl, \(v, a) {
+    bins <- findInterval(a$aest_dt, v$visit_dt, left.open = TRUE)
+    tabulate(bins + 1L, nbins = nrow(v))
+  })) |>
+  select(subjid, visit_tbl, n_ae) |>
+  unnest(c(visit_tbl, n_ae)) |>
+  select(subjid, week, n_ae)
+
+trial <- lab |>
+  inner_join(select(visits, subjid, week), by = c("subjid", "week")) |>
+  left_join(ae_counts, by = c("subjid", "week")) |>
+  inner_join(
+    select(clindata::rawplus_dm, subjid, siteid, agerep, sex),
+    by = "subjid"
+  ) |>
+  transmute(
+    site_id = as.character(siteid),
+    subject_id = subjid,
+    visit = week,
+    age = as.numeric(agerep),
+    sex,
+    alt,
+    log_ast = log(ast),
+    alb,
+    n_ae = coalesce(n_ae, 0L)
+  )
+attrs <- c("log_alt", "log_ast", "alb", "n_ae")
+glimpse(trial)
+#> Rows: 16,343
+#> Columns: 9
+#> $ site_id    <chr> "5", "5", "5", "5", "5", "5", "5", "5", "5", "5", "5", "5",…
+#> $ subject_id <chr> "0496", "0496", "0496", "0496", "0496", "0496", "0496", "04…
+#> $ visit      <dbl> 0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 0, 4, 8, 1…
+#> $ age        <dbl> 38, 38, 38, 38, 38, 38, 38, 38, 38, 38, 38, 38, 38, 33, 33,…
+#> $ sex        <chr> "M", "M", "M", "M", "M", "M", "M", "M", "M", "M", "M", "M",…
+#> $ alt        <dbl> 128.0, 143.0, 116.0, 85.0, 66.0, 64.0, 80.0, 77.0, 66.0, 66…
+#> $ log_ast    <dbl> 3.761200, 4.025352, 3.784190, 3.663562, 3.258097, 3.401197,…
+#> $ alb        <dbl> 48.0, 50.0, 50.0, 47.0, 44.0, 49.0, 47.0, 48.0, 48.0, 49.0,…
+#> $ n_ae       <int> 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0,…
+```
+
+Site sizes are very uneven, from a handful of participants to dozens:
+
+``` r
+
+site_sizes <- trial |>
+  distinct(site_id, subject_id) |>
+  count(site_id, name = "n_patients")
+summary(site_sizes$n_patients)
+#>    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
+#>   1.000   2.000   4.000   7.375   8.000  69.000
+ggplot(site_sizes, aes(n_patients)) +
+  geom_histogram(binwidth = 2) +
+  labs(x = "Participants per site", y = "Sites") +
+  theme_minimal()
+```
+
+![](ecdf-scoring_files/figure-html/site-sizes-1.png)
+
+## 2. Inject known anomalies
+
+We add two kinds of site-level anomalies, so we know what should be
+found:
+
+- **ALT shift:** ALT doubles at three sites. AST is left alone, so the
+  usual ALT/AST correlation breaks.
+- **AE under-reporting:** three larger sites report only 10% of their
+  AEs.
+
+The shift is applied to raw ALT; the models use log ALT, where doubling
+is a shift of +0.69.
+
+``` r
+
+set.seed(2024)
+lab_sites <- site_sizes |>
+  filter(between(n_patients, 8, 30)) |>
+  pull(site_id) |>
+  sample(3)
+ae_sites <- site_sizes |>
+  filter(between(n_patients, 30, 70), !site_id %in% lab_sites) |>
+  pull(site_id) |>
+  sample(3)
+
+trial <- trial |>
+  mutate(
+    alt = if_else(site_id %in% lab_sites, alt * 2, alt),
+    log_alt = log(alt),
+    n_ae = if_else(site_id %in% ae_sites, rbinom(n(), n_ae, 0.1), n_ae)
+  )
+
+truth <- tibble(
+  site_id = c(lab_sites, ae_sites),
+  anomaly = rep(c("ALT shift", "AE under-reporting"), each = 3),
+  attribute = rep(c("log_alt", "n_ae"), each = 3)
+) |>
+  left_join(site_sizes, by = "site_id")
+truth
+#> # A tibble: 6 × 4
+#>   site_id anomaly            attribute n_patients
+#>   <chr>   <chr>              <chr>          <int>
+#> 1 104     ALT shift          log_alt            9
+#> 2 8       ALT shift          log_alt           23
+#> 3 172     ALT shift          log_alt           28
+#> 4 62      AE under-reporting n_ae              33
+#> 5 139     AE under-reporting n_ae              58
+#> 6 140     AE under-reporting n_ae              69
+```
+
+AEs are a reporting risk only on the low side, so the AE attribute gets
+`direction = "under"`; labs are two-sided.
+
+``` r
+
+directions <- c("two-sided", "two-sided", "two-sided", "under")
+```
+
+## 3. LSTM autoencoder
+
+[`autoencoder()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
+fits the LSTM autoencoder and returns the model.
+[`score()`](https://impala-consortium.github.io/qtldeep/reference/score.md)
+predicts with it and scores the reconstructions; `method = "ecdf"`
+selects empirical quantile scoring.
+
+``` r
+
+m <- autoencoder(
+  trial, attributes = attrs,
+  model_args = list(epochs = 20L, latent_dim = 4L, hidden_dim = 16L),
+  seed = 1, verbose = FALSE
+)
+```
+
+## 4. Score and flag sites
+
+With $`q = 0.95`$, the threshold is the 95% quantile of all site scores,
+so about 5% of sites are flagged.
+
+``` r
+
+scr_ecdf <- score(m, method = "ecdf", directions = directions, q = 0.95)
+scr_ecdf
+#> hsps: hierarchical study prediction scores
+#>   ecdf (g1: mean, g2: median, alpha: 1.319, q: 0.95)
+#>   sites: 176 | patients: 1298 | visits: 16343 
+#>   flagged sites: 8 of 176 
+#>    - 28 (score 2.781)
+#>    - 52 (score 2.182)
+#>    - 145 (score 1.969)
+#>    - 165 (score 1.941)
+#>    - 25 (score 1.782)
+#>    - 9 (score 1.771)
+#>    - 132 (score 1.589)
+#>    - 8 (score 1.339)
+```
+
+The plot sorts the site scores and draws the threshold:
+
+``` r
+
+plot(scr_ecdf)
+```
+
+![](ecdf-scoring_files/figure-html/ecdf-plot-1.png)
+
+## 5. Aggregation
+
+Without a choice of $`g_2`$, the site aggregation follows the reference
+method’s site-size guideline: median below 5 participants, trimmed mean
+for 5 to 9 and mean from 10. One aggregation is used for all sites, so
+their scores stay comparable; it is the most common recommendation:
+
+``` r
+
+site_sizes |>
+  mutate(recommended_g2 = case_when(n_patients >= 10 ~ "mean",
+                                    n_patients >= 5 ~ "trimmed",
+                                    .default = "median")) |>
+  count(recommended_g2)
+#> # A tibble: 3 × 2
+#>   recommended_g2     n
+#>   <chr>          <int>
+#> 1 mean              35
+#> 2 median            93
+#> 3 trimmed           48
+scr_ecdf$g2
+#> [1] "median"
+```
+
+Other aggregations need no refit; scoring the same model again is
+enough. The maximum per participant reacts to a single extreme visit,
+the median per site is robust to a single extreme participant:
+
+``` r
+
+scr_max_median <- score(m, method = "ecdf", directions = directions,
+                        q = 0.95, g1 = "max", g2 = "median")
+scr_max_median
+#> hsps: hierarchical study prediction scores
+#>   ecdf (g1: max, g2: median, alpha: 4.804, q: 0.95)
+#>   sites: 176 | patients: 1298 | visits: 16343 
+#>   flagged sites: 8 of 176 
+#>    - 9 (score 9.25)
+#>    - 52 (score 7.149)
+#>    - 25 (score 7.014)
+#>    - 66 (score 6.093)
+#>    - 48 (score 5.742)
+#>    - 8 (score 5.53)
+#>    - 28 (score 5.388)
+#>    - 186 (score 5.221)
+```
+
+## 6. Top-k visit deviation scores
+
+A visit deviation score sums the contributions of all attributes, so one
+strongly deviating attribute can be diluted by many unremarkable ones.
+With `top_k`, the visit deviation score is the mean of the $`k`$ largest
+contributions instead. It needs equal weighting of attributes.
+
+``` r
+
+scr_top1 <- score(m, method = "ecdf", directions = directions, q = 0.95,
+                  top_k = 1)
+scr_top1
+#> hsps: hierarchical study prediction scores
+#>   ecdf (g1: mean, g2: median, top_k: 1, alpha: 0.879, q: 0.95)
+#>   sites: 176 | patients: 1298 | visits: 16343 
+#>   flagged sites: 8 of 176 
+#>    - 28 (score 1.922)
+#>    - 145 (score 1.702)
+#>    - 165 (score 1.469)
+#>    - 52 (score 1.382)
+#>    - 9 (score 1.181)
+#>    - 25 (score 1.15)
+#>    - 132 (score 0.9941)
+#>    - 8 (score 0.9459)
+```
+
+## 7. Threshold tuned by cross-validation
+
+When some sites are known to be anomalous, $`q`$ can be tuned instead of
+set: each candidate $`q`$ is evaluated on held-out sites, and the one
+with the best F1 score (or precision, or recall) is used. Here the
+injected anomalies serve as labels; in a real trial, labels come from
+adjudicated findings.
+
+``` r
+
+site_labels <- scr_ecdf$site_scores |>
+  mutate(anomalous = site_id %in% truth$site_id) |>
+  pull(anomalous, name = site_id)
+set.seed(1)
+scr_tuned <- score(m, method = "ecdf", directions = directions,
+                   labels = site_labels, metric = "f1")
+scr_tuned$threshold$q
+#> [1] 0.945
+```
+
+``` r
+
+ggplot(scr_tuned$threshold$cv, aes(q, value)) +
+  geom_line() +
+  geom_vline(xintercept = scr_tuned$threshold$q, linetype = 2) +
+  labs(x = "Quantile q", y = "Cross-validated F1") +
+  theme_minimal()
+```
+
+![](ecdf-scoring_files/figure-html/cv-curve-1.png)
+
+## 8. Inspect a flagged site
+
+[`inspect()`](https://impala-consortium.github.io/qtldeep/reference/inspect.md)
+traces a site to its participants and attributes. ECDF scoring has no
+per-attribute z-scores; attributes are ranked by their share of the
+site’s deviation relative to the study.
+
+``` r
+
+top_site_id <- scr_ecdf$flags |>
+  slice_max(score, n = 1, with_ties = FALSE) |>
+  pull(site_id)
+dd <- inspect(scr_ecdf, site_id = top_site_id)
+dd
+#> Inspection of site '28' (hsps_ecdf)
+#>   Site score (g2 = median): 2.78, threshold 1.32 (flagged) 
+#> 
+#> Top patients:
+#>  patient_id E_patient n_visits site_id
+#>        1311    15.344        3      28
+#>        1024     4.143       13      28
+#>        0008     2.781        7      28
+#>        0490     0.544       13      28
+#>        0626     0.455       13      28
+#> 
+#> Top attributes (ratio to study mean contribution; share, %):
+#>  attribute direction ratio share
+#>        alb two-sided 6.369 58.29
+#>    log_ast two-sided 2.093 19.16
+#>       n_ae     under 1.473 13.48
+#>    log_alt two-sided 0.991  9.07
+plot(dd)
+```
+
+![](ecdf-scoring_files/figure-html/inspect-1.png)
+
+## 9. Which injected anomalies are found?
+
+Flag status of each injected site under each setting:
+
+``` r
+
+variants <- list(default = scr_ecdf, max_median = scr_max_median,
+                 top1 = scr_top1, tuned = scr_tuned)
+
+flag_status <- function(scr) {
+  truth |>
+    left_join(select(as_tibble(scr$flags), site_id, flagged),
+              by = "site_id") |>
+    pull(flagged)
+}
+
+truth |>
+  select(site_id, anomaly, n_patients) |>
+  bind_cols(map(variants, flag_status)) |>
+  knitr::kable()
+```
+
+| site_id | anomaly            | n_patients | default | max_median | top1  | tuned |
+|:--------|:-------------------|-----------:|:--------|:-----------|:------|:------|
+| 104     | ALT shift          |          9 | FALSE   | FALSE      | FALSE | FALSE |
+| 8       | ALT shift          |         23 | TRUE    | TRUE       | TRUE  | TRUE  |
+| 172     | ALT shift          |         28 | FALSE   | FALSE      | FALSE | FALSE |
+| 62      | AE under-reporting |         33 | FALSE   | FALSE      | FALSE | FALSE |
+| 139     | AE under-reporting |         58 | FALSE   | FALSE      | FALSE | FALSE |
+| 140     | AE under-reporting |         69 | FALSE   | FALSE      | FALSE | FALSE |
+
+Flagged sites without an injected anomaly:
+
+``` r
+
+variants |>
+  map_int(\(scr) sum(scr$flags$flagged &
+                       !scr$flags$site_id %in% truth$site_id))
+#>    default max_median       top1      tuned 
+#>          7          7          7          8
+```
+
+The spread of site scores is much larger for small sites, so a single
+quantile threshold mostly catches small sites, and large sites with a
+real anomaly can stay below it:
+
+``` r
+
+scr_ecdf$site_scores |>
+  left_join(select(as_tibble(scr_ecdf$flags), site_id, flagged),
+            by = "site_id") |>
+  ggplot(aes(n_patients, E_site, colour = flagged)) +
+  geom_point() +
+  geom_hline(yintercept = scr_ecdf$threshold$alpha, linetype = 2) +
+  scale_x_log10() +
+  scale_colour_manual(values = c(`FALSE` = "steelblue",
+                                 `TRUE` = "firebrick")) +
+  labs(x = "Participants per site", y = "Site deviation score",
+       colour = "Flagged") +
+  theme_minimal()
+```
+
+![](ecdf-scoring_files/figure-html/small-sites-1.png)
+
+## Assumptions
+
+- Site scores are comparable across sites. This holds best when all
+  sites use one aggregation and have similar sizes; small sites are
+  over-flagged.
+- The threshold is relative: about a share $`1 - q`$ of sites is
+  flagged, even in a trial without anomalies.
+- Tuning $`q`$ needs labelled sites and enough of them for
+  cross-validation.
+- The threshold is in deviation-score units and can be applied to new
+  data scored with the same model; see
+  [`recalibrate_rolling()`](https://impala-consortium.github.io/qtldeep/reference/recalibrate_rolling.md)
+  in
+  [`vignette("qtldeep-workflow")`](https://impala-consortium.github.io/qtldeep/articles/qtldeep-workflow.md).
