@@ -21,6 +21,7 @@ test_that("data references are looked up by name and checked", {
 
   scr_unnamed <- hsps(simulated$data, pred, attributes = c("lab", "ae"))
   expect_null(scr_unnamed$data_ref$name)
+  expect_output(print(scr_unnamed$data_ref), "unnamed data")
   expect_error(plot(scr_unnamed, "cumcounts", attribute = "ae"),
                "pass it with `data =`")
 })

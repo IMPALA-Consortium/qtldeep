@@ -206,6 +206,7 @@ test_that("inspection checks its arguments and works per participant", {
   expect_null(dp$patients)
   expect_equal(sum(dp$attributes$share), 100)
   expect_output(print(dp, top_visits = 2), "Top visits")
+  expect_plot_builds(plot(dp))
 
   expect_error(inspect(scr), "exactly one")
   expect_error(inspect(scr, site_id = "site01", patient_id = first_patient_id),
@@ -355,4 +356,6 @@ test_that("log and untransformed deviation scores are scored and plotted", {
   scr_none <- hsps(data, pred, c("lab", "ae"), transform = "none")
   expect_equal(scr_none$transform, "none")
   expect_plot_builds(plot(scr_none))
+  scr_over <- hsps(data, pred, c("lab", "ae"), directions = c("over", "under"))
+  expect_plot_builds(plot(scr_over, "site_attribute_funnel"))
 })

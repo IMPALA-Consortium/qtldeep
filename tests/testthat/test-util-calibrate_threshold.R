@@ -67,6 +67,11 @@ test_that("calibrate_threshold defaults to q = 0.95", {
 test_that("thresholds and flags print and validate", {
   thr <- calibrate_threshold(1:10, q = 0.9)
   expect_output(print(thr), "alpha: 9")
+  set.seed(42)
+  thr_tuned <- calibrate_threshold(c(1:18, 50, 60),
+                                   labels = c(rep(0L, 18), 1L, 1L),
+                                   folds = 4)
+  expect_output(print(thr_tuned), "CV-tuned")
   flags <- flag_sites(data.frame(site_id = c("a", "b"), E_site = c(1, 10)),
                       thr)
   expect_output(print(flags), "1 of 2 sites flagged")

@@ -208,6 +208,19 @@ test_that("inspect works on ecdf results at site and patient level", {
   p <- inspect(scr_ecdf, patient_id = first_patient_id)
   expect_equal(nrow(p$visits), p$summary$n_visits)
   expect_output(print(p), "Top visits")
+  expect_plot_builds(plot(p))
+  unflagged_site_id <- scr_ecdf$flags %>%
+    filter(!flagged) %>%
+    slice(1) %>%
+    pull(site_id)
+  expect_output(print(inspect(scr_ecdf, site_id = unflagged_site_id)),
+                "not flagged")
+  flagged_site_id <- scr_ecdf$flags %>%
+    filter(flagged) %>%
+    slice(1) %>%
+    pull(site_id)
+  expect_output(print(inspect(scr_ecdf, site_id = flagged_site_id)),
+                "\\(flagged\\)")
   expect_error(inspect(scr_ecdf, site_id = "site01", patient_id = "x"),
                "exactly one")
 })
