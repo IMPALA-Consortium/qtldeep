@@ -1,0 +1,319 @@
+---
+title: "Funnel scoring with any prediction model"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Funnel scoring with any prediction model}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+run <- requireNamespace("clindata", quietly = TRUE) &&
+  all(vapply(c("dplyr", "tidyr", "purrr"), requireNamespace, logical(1),
+             quietly = TRUE)) &&
+  torch::torch_is_installed()
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
+                      fig.height = 4.5, eval = run)
+```
+
+```{r not-run, eval = !run, echo = FALSE, results = "asis"}
+cat("> This vignette needs the `clindata` package",
+    "(`pak::pak(\"Gilead-BioStats/clindata\")`), dplyr, tidyr, purrr and the",
+    "torch backend (`torch::install_torch()`); code is shown but not run.\n")
+```
+
+```{r library}
+library(qtldeep)
+library(dplyr)
+library(tidyr)
+library(purrr)
+library(ggplot2)
+```
+
+Sites in a clinical trial differ in size. A small site's average is noisy, so
+ranking sites by their average deviation, or flagging them above a single
+empirical quantile, over-flags small sites. A funnel plot fixes this: the
+standard error of a site mean shrinks with $\sqrt{n}$, so the site mean is
+turned into a z-score
+
+$$z_s = \frac{\bar x_s - \mu}{\sqrt{\phi}\,\sigma / \sqrt{n_s}},$$
+
+where $\phi$ absorbs overdispersion across sites. z-scores can be flagged at
+fixed cut-offs ($\pm 2$, $\pm 3$) without train/validation calibration.
+
+qtldeep scores predictions from **any** model this way:
+
+* the multivariate deviation score per visit (squared, direction-masked
+  residuals) gives one site z-score per site, flagged on both sides: high
+  means the model fits the site worse than expected, low means unusually
+  well (too little variability, copied or imputed values);
+* signed residuals per attribute give a z-score per site and attribute, so a
+  drill-down can tell under- from over-reporting.
+
+```{r clindata-trial, child = "_clindata-trial.md"}
+```
+
+Uneven site sizes are exactly where a funnel helps. Site exposure is the
+number of visits (the default); `exposure = "patients"` uses participant
+means instead.
+
+```{r settings}
+exposure <- "visits"
+```
+
+## 3. LSTM autoencoder
+
+`autoencoder()` fits the LSTM autoencoder and returns the model.
+`score()` predicts with it and scores the reconstructions with `hsps()`,
+the hierarchical study prediction scorer. The result is an `hsps_funnel`
+object; it holds scores only, not the model.
+
+```{r lstm, results = "hide"}
+m <- autoencoder(
+  trial, attributes = attrs,
+  model_args = list(epochs = 20L, latent_dim = 4L, hidden_dim = 16L),
+  seed = 1, verbose = FALSE
+)
+```
+
+```{r lstm-score}
+scr <- score(m, directions = directions, exposure = exposure)
+scr
+```
+
+The site funnel plots each site's mean log deviation score against its
+exposure. Limits are wide for small sites and narrow for large ones. Visit
+counts per site span more than an order of magnitude, so the exposure axis is
+log10 by default (`log_x = "auto"`). All plots go through `plot()`, with
+`what` choosing the plot type:
+
+```{r lstm-site-funnel}
+plot(scr, "site_funnel")
+```
+
+Per-attribute funnels use the signed residuals; only the side matching each
+attribute's direction is flagged.
+
+```{r lstm-attribute-funnel, fig.height = 6}
+plot(scr, "site_attribute_funnel")
+```
+
+Inspect the ALT-shift site with the highest site z-score. `scr` stores the
+signed residuals per visit, so `inspect()` needs neither data nor
+predictions:
+
+```{r lstm-drilldown}
+top_lab_site <- scr$site_funnel |>
+  filter(site_id %in% lab_sites) |>
+  slice_max(z, n = 1) |>
+  pull(site_id)
+inspect(scr, site_id = top_lab_site) |>
+  print(top_patients = 3)
+```
+
+Attribute `ratio` compares the site's mean contribution with the study
+mean, so an attribute the model fits poorly everywhere stays near 1;
+`share` expresses the ratios as percentages. Here all ratios are about 2:
+the site fits worse than average on every attribute, and the signed z-score
+shows that only ALT is shifted. The same inspection works for a single
+participant, listing their visits with the attribute that deviates most
+relative to the study:
+
+```{r lstm-drilldown-patient}
+top_patient <- scr$patient_funnel |>
+  filter(site_id == top_lab_site) |>
+  slice_max(z, n = 1) |>
+  pull(patient_id)
+inspect(scr, patient_id = top_patient)
+```
+
+The same funnel at patient level uses each participant's visits as exposure.
+The site's participants are highlighted; all other participants are grey:
+
+```{r lstm-patient-funnel}
+plot(scr, "patient_funnel", site_id = top_lab_site)
+```
+
+Per attribute, the same site's participants stand out on ALT only:
+
+```{r lstm-patient-attribute-funnel, fig.height = 6}
+plot(scr, "patient_attribute_funnel", site_id = top_lab_site)
+```
+
+Trajectories show the shift directly. Each injected site gets a facet with
+its participants coloured by their ALT flag, all other participants in grey
+and the study mean in gold. Raw values are read from `trial`, which `scr`
+references by name and checks for changes (pass `data =` inside functions
+or when the name differs), so raw ALT in U/L can be plotted with the flags
+of the scored log ALT:
+
+```{r lstm-spaghetti, fig.height = 3.5}
+plot(scr, "spaghetti", values_from = "alt", flags_from = "log_alt",
+     site_id = lab_sites) +
+  labs(y = "ALT (U/L)")
+```
+
+`show_predicted = TRUE` adds the predictions as dashed lines, passed with
+`predictions = predict(m, trial)`. For the LSTM
+these follow the observed values closely: an autoencoder sees each value it
+reconstructs, so a shift shows up only where it breaks the relation to the
+other attributes (here ALT vs AST), not as a visible gap per participant.
+
+AE counts behave differently. In the cumulative AE counts, the LSTM's
+expected count (dashed) stays near the study mean while the observed count
+(solid) of under-reporting sites falls far behind. The right panel shows the
+sites flagged for AEs. z-scores stay moderate because AE counts vary widely
+between sites, which widens the funnel limits; one injected site is not
+flagged:
+
+```{r lstm-cumcounts, fig.width = 9, fig.height = 5}
+pred_lstm <- predict(m, trial)
+plot(scr, "cumcounts", attribute = "n_ae", predictions = pred_lstm)
+```
+
+## 4. Why not a single empirical quantile?
+
+The paper's scoring aggregates scores to sites and flags sites above an
+empirical quantile of all site scores. The spread of site scores is much
+larger for small sites, so a fixed quantile mostly catches small sites:
+
+```{r ecdf-bias}
+scr_ecdf <- score(m, method = "ecdf", directions = directions, q = 0.95)
+q95 <- scr_ecdf$threshold$alpha
+scr_ecdf$site_scores |>
+  mutate(above_q95 = E_site > q95) |>
+  ggplot(aes(n_patients, E_site, colour = above_q95)) +
+  geom_point() +
+  geom_hline(yintercept = q95, linetype = 2) +
+  scale_x_log10() +
+  scale_colour_manual(values = c(`FALSE` = "steelblue", `TRUE` = "firebrick")) +
+  labs(x = "Participants per site", y = "Site deviation score (mean)",
+       colour = "Above 95% quantile") +
+  theme_minimal()
+```
+
+`method = "ecdf"` selects the paper's empirical quantile scoring in
+`score()` and `hsps()`; see `vignette("ecdf-scoring")`.
+
+## 5. Bring your own model
+
+`hsps()` takes observed data and predictions from any model,
+matched by site, participant and visit. Predictions must be on the
+observation scale.
+
+### Regression, y ~ X
+
+Each attribute gets its own model from visit, age and sex: linear models for
+the labs and a Poisson GLM for the AE count. The model never sees the value it
+predicts, so a site that reports fewer AEs than expected for its participants
+leaves a negative residual.
+
+```{r glm}
+lab_attrs <- c("log_alt", "log_ast", "alb")
+lab_fits <- lab_attrs |>
+  set_names() |>
+  map(\(a) lm(reformulate(c("factor(visit)", "age", "sex"), a), data = trial))
+fit_ae <- glm(n_ae ~ factor(visit) + age + sex, family = poisson,
+              data = trial)
+
+pred_glm <- trial |>
+  mutate(
+    across(all_of(lab_attrs), \(x) predict(lab_fits[[cur_column()]], trial)),
+    n_ae = predict(fit_ae, newdata = trial, type = "response")
+  )
+
+scr_glm <- hsps(trial, pred_glm, attributes = attrs,
+                directions = directions, exposure = exposure)
+scr_glm
+```
+
+```{r glm-attribute-funnel, fig.height = 6}
+plot(scr_glm, "site_attribute_funnel", log_x = TRUE)
+```
+
+Cumulative AE counts, as in `{simaerep}`, show under-reporting as sites whose
+observed mean (solid, coloured by site flag) falls behind their expected
+count from the model (dashed). The expected count is close to the study mean
+(gold), since the sites' participants are similar to the study population;
+the signal is the gap between solid and dashed. The right panel shows the
+sites flagged for AEs, with participants coloured by their own AE flag. `hsps` objects
+do not keep predictions, so they are passed for the expected count:
+
+```{r glm-cumcounts, fig.width = 9, fig.height = 5}
+plot(scr_glm, "cumcounts", attribute = "n_ae", predictions = pred_glm)
+```
+
+### PCA reconstruction
+
+Keeping the first two principal components and projecting back is a linear
+autoencoder; it predicts each attribute from the others.
+
+```{r pca}
+x <- scale(as.matrix(select(trial, all_of(attrs))))
+pc <- prcomp(x)
+k <- 2
+rec <- pc$x[, seq_len(k)] %*% t(pc$rotation[, seq_len(k)])
+rec <- sweep(rec, 2, attr(x, "scaled:scale"), `*`)
+rec <- sweep(rec, 2, attr(x, "scaled:center"), `+`)
+pred_pca <- trial |>
+  select(-all_of(attrs)) |>
+  bind_cols(as_tibble(rec))
+
+scr_pca <- hsps(trial, pred_pca, attributes = attrs,
+                directions = directions, exposure = exposure)
+plot(scr_pca, "site_funnel")
+```
+
+## 6. Comparison
+
+For each injected site: was the site flagged, and what is the signed
+z-score and flag of the injected attribute? The last row counts flagged
+sites that had nothing injected; real trial data has its own unusual sites.
+
+```{r compare}
+scores <- list(lstm = scr, glm = scr_glm, pca = scr_pca)
+
+detect <- function(scr) {
+  truth |>
+    left_join(scr$attribute_scores, by = c("site_id", "attribute")) |>
+    left_join(select(as_tibble(scr$flags), site_id, flagged), by = "site_id") |>
+    mutate(result = sprintf("%s | z = %5.1f (%+d)",
+                            if_else(flagged, "site flagged", "-"), z, flag)) |>
+    pull(result)
+}
+
+truth |>
+  select(site_id, anomaly) |>
+  bind_cols(map(scores, detect)) |>
+  knitr::kable()
+
+scores |>
+  map_int(\(scr) sum(scr$flags$flagged &
+                       !scr$flags$site_id %in% truth$site_id))
+```
+
+What to take from this:
+
+* The **ALT shift** breaks the ALT/AST correlation. The reconstruction models
+  (LSTM and PCA) see the mismatch between the two labs, so the anomaly shows
+  up in the site deviation score and in the attribute z-scores. A small
+  injected site can stay inside the limits: the funnel asks for more evidence
+  from sites with few participants.
+* **AE under-reporting** is a level shift of one attribute. The regression
+  model predicts AEs without seeing them, so the residual is negative.
+  Reconstruction models can partly reconstruct each participant's own low
+  counts; here the LSTM still expects counts near the study mean, so its AE
+  signal is similar to the regression's. Wide variation in AE counts between
+  sites keeps all z-scores moderate; more visits per site (longer follow-up)
+  helps.
+* The scoring, funnels, flags and drill-down are the same for every model;
+  only the predictions differ.
+
+## Assumptions
+
+* Flags are per site and per attribute, without multiplicity adjustment.
+* $\phi$ is estimated from all sites, including anomalous ones, as in
+  `{gsm}`; strong anomalies inflate it slightly and shrink all z-scores.
+* Deviation scores are right-skewed and are `log1p`-transformed before the
+  funnel; the normal approximation is weakest for very small sites.
+```

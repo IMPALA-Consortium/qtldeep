@@ -1,5 +1,11 @@
 # qtldeep
 
+<!-- badges: start -->
+[![R-CMD-check](https://github.com/IMPALA-Consortium/qtldeep/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/IMPALA-Consortium/qtldeep/actions/workflows/R-CMD-check.yaml)
+[![test-coverage](https://github.com/IMPALA-Consortium/qtldeep/actions/workflows/test-coverage.yaml/badge.svg)](https://github.com/IMPALA-Consortium/qtldeep/actions/workflows/test-coverage.yaml)
+[![pkgdown](https://github.com/IMPALA-Consortium/qtldeep/actions/workflows/pkgdown.yaml/badge.svg)](https://github.com/IMPALA-Consortium/qtldeep/actions/workflows/pkgdown.yaml)
+<!-- badges: end -->
+
 **Assumption-Agnostic Deep Learning Framework for Holistic Clinical Trial Monitoring**
 
 `qtldeep` implements a non-parametric, hierarchical anomaly-detection
@@ -24,6 +30,14 @@ attribute. The framework covers QTL surveillance, KRI monitoring and
 statistical data monitoring across program, study, site and participant
 levels.
 
+By default, site scores are funnel z-scores that account for site exposure
+and are flagged at fixed cut-offs (-3, -2, 2, 3); the paper's empirical
+quantile scoring is available with `method = "ecdf"`. Model fitting and
+scoring are separate: `autoencoder()` fits the model and `score()` scores
+it. The scoring layer, `hsps()` (hierarchical study prediction scores),
+accepts predictions from any model; see `vignette("funnel-scoring")` and
+`vignette("ecdf-scoring")`.
+
 ## Installation
 
 ```r
@@ -42,33 +56,53 @@ library(qtldeep)
 sim <- simulate_trial(n_sites = 24, subjects_per_site = 25, n_visits = 6,
                       anomaly = "under", seed = 42)
 
-# end-to-end monitoring with the LSTM autoencoder (3-run ensemble)
-mon <- monitor(sim$data,
-               attributes = sim$attributes$name,
-               directions = c(rep("two-sided", 4), "under", "under"),
-               weight = "variance",
-               labels = sim$site_labels,
-               n_runs = 3, seed = 123,
-               model_args = list(epochs = 15))
-mon
-plot(mon)
+# fit the LSTM autoencoder (3-run ensemble), then score its predictions;
+# scores keep summaries only; `trial` is referenced by name, not copied
+trial <- sim$data
+m <- autoencoder(trial,
+                 attributes = sim$attributes$name,
+                 n_runs = 3, seed = 123,
+                 model_args = list(epochs = 15))
+scr <- score(m, directions = c(rep("two-sided", 4), "under", "under"))
+scr
+plot(scr)
 
-# drill down on a flagged site: patients -> visits -> attributes
-dd <- drill_down(mon, site_id = mon$flags$site_id[mon$flags$flagged][1])
-dd
+# per-attribute signed z-scores
+plot(scr, "site_attribute_funnel")
+
+# trajectories of flagged sites and cumulative counts with expected values
+flagged <- scr$flags$site_id[scr$flags$flagged]
+pred <- predict(m, trial)
+plot(scr, "spaghetti", flags_from = "count1", site_id = flagged)
+plot(scr, "cumcounts", attribute = "count1", predictions = pred)
+
+# inspect a flagged site (patients, attributes), then its top patient
+dd <- inspect(scr, site_id = flagged[1])
+print(dd, top_patients = 3)
+inspect(scr, patient_id = dd$patients$patient_id[1])
+
+# visit-level scores from the stored residuals
+as.data.frame(scr, site_id = flagged[1])
+
+# the paper's empirical quantile scoring of the same model
+plot(score(m, method = "ecdf", q = 0.9))
 ```
 
 ## Package map
 
 | Function | Purpose |
 |---|---|
-| `prep_sequences()` | long-format data -> normalized, padded per-subject sequences |
-| `ae_fit()` / `lstm_ae_fit()` | train autoencoders (torch) |
-| `reconstruct()` | per-visit reconstructions |
-| `deviation_scores_visit()` | Eq. 1-3: masked, weighted visit scores |
-| `aggregate_patient()` / `aggregate_site()` | Eq. 4-5: hierarchical aggregation |
-| `calibrate_threshold()` / `flag_sites()` | Eq. 6-8: ECDF thresholding and flagging |
-| `recalibrate_rolling()` | rolling-window threshold updates |
-| `drill_down()` | site alert -> patients, visits, attributes |
-| `monitor()` | end-to-end pipeline |
+| `autoencoder()` | fit a feed-forward or LSTM autoencoder (ensemble); `predict()` |
+| `score()` | score a fitted model with `hsps()` |
+| `hsps()` | hierarchical study prediction scores for predictions from any model; `method = "funnel"` or `"ecdf"` |
+| `plot()` | funnel scores: `what =` site/patient (attribute) funnels, spaghetti, cumulative counts; ECDF scores: sorted site scores |
+| `inspect()` | site or patient alert -> patients or visits, attributes |
+| `as.data.frame()` | visit-level scores, contributions and residuals from a scoring result |
+| `recalibrate_rolling()` | rolling-window updates of the ECDF threshold |
 | `simulate_trial()` / `benchmark()` | simulation-based evaluation (Section 3) |
+
+## Contributing
+
+See [ADR-0001: Quality control and way of working](adr/0001-quality-control-and-way-of-working.md)
+for branching, required checks, qcthat test linking, code style and test
+coverage.

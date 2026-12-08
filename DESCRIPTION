@@ -14,21 +14,32 @@ Description: Implements an assumption-agnostic, non-parametric, hierarchical
     monitoring across all numeric data types without distributional
     assumptions, following the risk-based monitoring paradigm of ICH E6(R3).
 License: MIT + file LICENSE
+URL: https://github.com/IMPALA-Consortium/qtldeep,
+    https://impala-consortium.github.io/qtldeep/
+BugReports: https://github.com/IMPALA-Consortium/qtldeep/issues
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.3
 Imports:
-    graphics,
+    ggplot2,
     stats,
     torch,
     utils
 Suggests:
-    ggplot2,
+    clindata,
+    dplyr,
+    gsm.core,
     knitr,
+    patchwork,
+    purrr,
     rmarkdown,
-    testthat (>= 3.0.0)
+    testthat (>= 3.0.0),
+    tidyr
+Remotes:
+    Gilead-BioStats/clindata,
+    Gilead-Public/gsm.core
 VignetteBuilder: knitr
 Config/testthat/edition: 3
 Depends: 
-    R (>= 3.5)
+    R (>= 4.1.0)
 LazyData: true
+Config/roxygen2/version: 8.0.0

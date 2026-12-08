@@ -1,0 +1,219 @@
+---
+title: "Empirical quantile (ECDF) scoring"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Empirical quantile (ECDF) scoring}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+run <- requireNamespace("clindata", quietly = TRUE) &&
+  all(vapply(c("dplyr", "tidyr", "purrr"), requireNamespace, logical(1),
+             quietly = TRUE)) &&
+  torch::torch_is_installed()
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
+                      fig.height = 4.5, eval = run)
+```
+
+```{r not-run, eval = !run, echo = FALSE, results = "asis"}
+cat("> This vignette needs the `clindata` package",
+    "(`pak::pak(\"Gilead-BioStats/clindata\")`), dplyr, tidyr, purrr and the",
+    "torch backend (`torch::install_torch()`); code is shown but not run.\n")
+```
+
+```{r library}
+library(qtldeep)
+library(dplyr)
+library(tidyr)
+library(purrr)
+library(ggplot2)
+```
+
+Empirical quantile scoring is the reference method of Yin, Wu and Lin
+(2026). It rolls visit deviation scores up the trial hierarchy and flags the
+sites with the highest scores:
+
+1. **Participant score:** the visit deviation scores of each participant are
+   combined with $g_1$ (mean, median, sum or maximum).
+2. **Site score:** the participant scores of each site are combined with
+   $g_2$ (mean, trimmed mean or median).
+3. **Threshold:** $\alpha$ is the empirical $q$-quantile of all site scores,
+   the smallest score with a share $q$ of sites at or below it. $q$ is set by
+   the user or tuned by cross-validation against known site labels.
+4. **Flags:** sites scoring above $\alpha$ are flagged.
+
+Use it to reproduce and benchmark the reference method. Funnel scoring,
+shown in `vignette("funnel-scoring")`, is the default because it corrects
+for site size; section 9 shows why that matters.
+
+```{r clindata-trial, child = "_clindata-trial.md"}
+```
+
+## 3. LSTM autoencoder
+
+`autoencoder()` fits the LSTM autoencoder and returns the model. `score()`
+predicts with it and scores the reconstructions; `method = "ecdf"` selects
+empirical quantile scoring.
+
+```{r lstm, results = "hide"}
+m <- autoencoder(
+  trial, attributes = attrs,
+  model_args = list(epochs = 20L, latent_dim = 4L, hidden_dim = 16L),
+  seed = 1, verbose = FALSE
+)
+```
+
+## 4. Score and flag sites
+
+With $q = 0.95$, the threshold is the 95% quantile of all site scores, so
+about 5% of sites are flagged.
+
+```{r ecdf-score}
+scr_ecdf <- score(m, method = "ecdf", directions = directions, q = 0.95)
+scr_ecdf
+```
+
+The plot sorts the site scores and draws the threshold:
+
+```{r ecdf-plot, fig.height = 9}
+plot(scr_ecdf)
+```
+
+## 5. Aggregation
+
+Without a choice of $g_2$, the site aggregation follows the reference
+method's site-size guideline: median below 5 participants, trimmed mean for 5
+to 9 and mean from 10. One aggregation is used for all sites, so their
+scores stay comparable; it is the most common recommendation:
+
+```{r guideline}
+site_sizes |>
+  mutate(recommended_g2 = case_when(n_patients >= 10 ~ "mean",
+                                    n_patients >= 5 ~ "trimmed",
+                                    .default = "median")) |>
+  count(recommended_g2)
+scr_ecdf$g2
+```
+
+Other aggregations need no refit; scoring the same model again is enough.
+The maximum per participant reacts to a single extreme visit, the median per
+site is robust to a single extreme participant:
+
+```{r ecdf-max-median}
+scr_max_median <- score(m, method = "ecdf", directions = directions,
+                        q = 0.95, g1 = "max", g2 = "median")
+scr_max_median
+```
+
+## 6. Top-k visit deviation scores
+
+A visit deviation score sums the contributions of all attributes, so one
+strongly deviating attribute can be diluted by many unremarkable ones. With
+`top_k`, the visit deviation score is the mean of the $k$ largest
+contributions instead. It needs equal weighting of attributes.
+
+```{r ecdf-top1}
+scr_top1 <- score(m, method = "ecdf", directions = directions, q = 0.95,
+                  top_k = 1)
+scr_top1
+```
+
+## 7. Threshold tuned by cross-validation
+
+When some sites are known to be anomalous, $q$ can be tuned instead of set:
+each candidate $q$ is evaluated on held-out sites, and the one with the best
+F1 score (or precision, or recall) is used. Here the injected anomalies serve
+as labels; in a real trial, labels come from adjudicated findings.
+
+```{r ecdf-tuned}
+site_labels <- scr_ecdf$site_scores |>
+  mutate(anomalous = site_id %in% truth$site_id) |>
+  pull(anomalous, name = site_id)
+set.seed(1)
+scr_tuned <- score(m, method = "ecdf", directions = directions,
+                   labels = site_labels, metric = "f1")
+scr_tuned$threshold$q
+```
+
+```{r cv-curve}
+ggplot(scr_tuned$threshold$cv, aes(q, value)) +
+  geom_line() +
+  geom_vline(xintercept = scr_tuned$threshold$q, linetype = 2) +
+  labs(x = "Quantile q", y = "Cross-validated F1") +
+  theme_minimal()
+```
+
+## 8. Inspect a flagged site
+
+`inspect()` traces a site to its participants and attributes. ECDF scoring
+has no per-attribute z-scores; attributes are ranked by their share of the
+site's deviation relative to the study.
+
+```{r inspect, fig.height = 3.5}
+top_site_id <- scr_ecdf$flags |>
+  slice_max(score, n = 1, with_ties = FALSE) |>
+  pull(site_id)
+dd <- inspect(scr_ecdf, site_id = top_site_id)
+dd
+plot(dd)
+```
+
+## 9. Which injected anomalies are found?
+
+Flag status of each injected site under each setting:
+
+```{r compare}
+variants <- list(default = scr_ecdf, max_median = scr_max_median,
+                 top1 = scr_top1, tuned = scr_tuned)
+
+flag_status <- function(scr) {
+  truth |>
+    left_join(select(as_tibble(scr$flags), site_id, flagged),
+              by = "site_id") |>
+    pull(flagged)
+}
+
+truth |>
+  select(site_id, anomaly, n_patients) |>
+  bind_cols(map(variants, flag_status)) |>
+  knitr::kable()
+```
+
+Flagged sites without an injected anomaly:
+
+```{r false-flags}
+variants |>
+  map_int(\(scr) sum(scr$flags$flagged &
+                       !scr$flags$site_id %in% truth$site_id))
+```
+
+The spread of site scores is much larger for small sites, so a single
+quantile threshold mostly catches small sites, and large sites with a real
+anomaly can stay below it:
+
+```{r small-sites}
+scr_ecdf$site_scores |>
+  left_join(select(as_tibble(scr_ecdf$flags), site_id, flagged),
+            by = "site_id") |>
+  ggplot(aes(n_patients, E_site, colour = flagged)) +
+  geom_point() +
+  geom_hline(yintercept = scr_ecdf$threshold$alpha, linetype = 2) +
+  scale_x_log10() +
+  scale_colour_manual(values = c(`FALSE` = "steelblue",
+                                 `TRUE` = "firebrick")) +
+  labs(x = "Participants per site", y = "Site deviation score",
+       colour = "Flagged") +
+  theme_minimal()
+```
+
+## Assumptions
+
+* Site scores are comparable across sites. This holds best when all sites
+  use one aggregation and have similar sizes; small sites are over-flagged.
+* The threshold is relative: about a share $1 - q$ of sites is flagged,
+  even in a trial without anomalies.
+* Tuning $q$ needs labelled sites and enough of them for cross-validation.
+* The threshold is in deviation-score units and can be applied to new data
+  scored with the same model; see `recalibrate_rolling()` in
+  `vignette("qtldeep-workflow")`.
