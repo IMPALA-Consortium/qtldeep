@@ -60,6 +60,7 @@ sim <- simulate_trial(n_sites = 24, subjects_per_site = 25, n_visits = 6,
 # scores keep summaries only; `trial` is referenced by name, not copied
 trial <- sim$data
 m <- autoencoder(trial,
+                 time = "day",
                  attributes = sim$attributes$name,
                  n_runs = 3, seed = 123,
                  model_args = list(epochs = 15))

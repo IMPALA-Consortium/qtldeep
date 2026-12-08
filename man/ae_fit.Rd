@@ -20,8 +20,8 @@ ae_fit(
 )
 }
 \arguments{
-\item{x}{Numeric matrix with one row per visit (use normalized values, e.g.
-from \code{\link[=prep_sequences]{prep_sequences()}}).}
+\item{x}{Numeric matrix with one row per visit (use standardized values,
+e.g. \code{rows} from \code{\link[=prep_apply]{prep_apply()}}).}
 
 \item{latent_dim}{Size of the latent code \code{z}.}
 

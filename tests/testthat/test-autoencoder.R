@@ -4,7 +4,7 @@ test_that("score() supports funnel and ecdf scoring with averaged runs", {
   sim <- simulate_trial(n_sites = 10L, subjects_per_site = 6L, n_visits = 4L,
                         anomaly = "under", seed = 4)
   args <- list(epochs = 2L, latent_dim = 4L, hidden_dim = 8L)
-  fit <- autoencoder(sim$data, attributes = sim$attributes$name,
+  fit <- autoencoder(sim$data, time = "day", attributes = sim$attributes$name,
                      n_runs = 2L, seed = 1, model_args = args,
                      verbose = FALSE)
   scr_funnel <- score(fit, sim$data,
@@ -47,11 +47,13 @@ test_that("score() supports funnel and ecdf scoring with averaged runs", {
   expect_equal(nrow(scr_funnel$patient_attribute_scores),
                length(unique(sim$data$subject_id)) * 6L)
   expect_warning(
-    autoencoder(sim$data, attributes = sim$attributes$name, seed = 1,
-                model_args = c(args, list(loss = "poisson")),
+    autoencoder(sim$data, time = "day", attributes = sim$attributes$name,
+                seed = 1, model_args = c(args, list(loss = "poisson")),
                 verbose = FALSE),
     "link-scale"
   )
+  expect_error(autoencoder(sim$data, attributes = sim$attributes$name),
+               "`time` is required")
 })
 
 test_that("feed-forward autoencoder fits, reports runs and predicts", {
@@ -61,13 +63,17 @@ test_that("feed-forward autoencoder fits, reports runs and predicts", {
                         seed = 5)
   trial <- sim$data
   capture.output(expect_message(
-    fit_ae <- autoencoder(trial, attributes = sim$attributes$name,
+    fit_ae <- autoencoder(trial, time = "day",
+                          attributes = sim$attributes$name,
                           model = "ae", n_runs = 2L, seed = 1,
                           model_args = list(epochs = 2L), verbose = TRUE),
     "ensemble run 1/2"
   ))
   predicted <- predict(fit_ae, newdata = trial)
   expect_equal(nrow(predicted), nrow(trial))
+  fit_default <- autoencoder(trial, time = "day", model = "ae",
+                             model_args = list(epochs = 1L), verbose = FALSE)
+  expect_equal(fit_default$attributes, sim$attributes$name)
 })
 
 test_that("predict() rejects new data the model cannot handle", {
@@ -76,7 +82,7 @@ test_that("predict() rejects new data the model cannot handle", {
   sim <- simulate_trial(n_sites = 4L, subjects_per_site = 5L, n_visits = 3L,
                         seed = 6)
   trial <- sim$data
-  fit <- autoencoder(trial, attributes = sim$attributes$name,
+  fit <- autoencoder(trial, time = "day", attributes = sim$attributes$name,
                      model_args = list(epochs = 2L, latent_dim = 2L,
                                        hidden_dim = 4L),
                      seed = 1, verbose = FALSE)
@@ -87,13 +93,13 @@ test_that("predict() rejects new data the model cannot handle", {
   extra_visit <- trial %>%
     filter(subject_id == first_subject_id) %>%
     slice_max(visit, n = 1) %>%
-    mutate(visit = visit + 1L)
+    mutate(visit = visit + 1L, day = day + 14L)
   expect_error(predict(fit, newdata = bind_rows(trial, extra_visit)),
                "more visits")
 })
 
 test_that("autoencoder validator requires a data reference", {
   model <- list(model_type = "ae", models = list(), n_runs = 1L, prep = list(),
-                attributes = "x", keys = c(), data_ref = list())
+                attributes = "x", keys = c(), time = "day", data_ref = list())
   expect_error(validate_qtldeep_autoencoder(model), "hsps_dataref")
 })

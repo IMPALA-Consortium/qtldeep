@@ -42,8 +42,9 @@ continuous attributes) or \code{"none"}.}
 \item{seed}{Optional random seed.}
 }
 \value{
-An object of class \code{qtldeep_sim}: a list with \code{data} (long-format
-data frame: \code{site_id}, \code{subject_id}, \code{visit}, then attribute columns),
+An object of class \code{qtldeep_sim}: a list with \code{data} (data frame:
+\code{site_id}, \code{subject_id}, \code{visit}, \code{day} (study day, visits every 14
+days), then attribute columns),
 \code{site_labels} (named logical vector, \code{TRUE} = anomalous site),
 \code{attributes} (data frame of attribute names and types) and simulation
 parameters.

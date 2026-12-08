@@ -70,7 +70,7 @@ object; it holds scores only, not the model.
 
 ```{r lstm, results = "hide"}
 m <- autoencoder(
-  trial, attributes = attrs,
+  trial, time = "day", attributes = attrs,
   model_args = list(epochs = 20L, latent_dim = 4L, hidden_dim = 16L),
   seed = 1, verbose = FALSE
 )

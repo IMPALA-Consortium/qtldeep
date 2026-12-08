@@ -20,6 +20,7 @@ make_scoring_data <- function(seed = 21, n_sites = 20L) {
     subject_id = sprintf("p%03d", seq_len(sum(sizes)))
   )
   d <- merge(subj, data.frame(visit = 1:4))
+  d$day <- (d$visit - 1L) * 7L
   d$lab <- rnorm(nrow(d), 100, 10)
   d$ae <- rpois(nrow(d), 0.5)
   pred <- d

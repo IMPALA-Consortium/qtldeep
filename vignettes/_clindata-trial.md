@@ -49,16 +49,19 @@ ae_counts <- visits |>
   select(subjid, week, n_ae)
 
 trial <- lab |>
-  inner_join(select(visits, subjid, week), by = c("subjid", "week")) |>
+  inner_join(select(visits, subjid, week, visit_dt),
+             by = c("subjid", "week")) |>
   left_join(ae_counts, by = c("subjid", "week")) |>
   inner_join(
     select(clindata::rawplus_dm, subjid, siteid, agerep, sex),
     by = "subjid"
   ) |>
+  mutate(day = as.numeric(visit_dt - min(visit_dt)), .by = subjid) |>
   transmute(
     site_id = as.character(siteid),
     subject_id = subjid,
     visit = week,
+    day,
     age = as.numeric(agerep),
     sex,
     alt,

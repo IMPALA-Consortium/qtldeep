@@ -2,8 +2,7 @@
 % Please edit documentation in R/aaa-shared.R, R/autoencoder.R, R/hsps.R,
 %   R/hsps_ecdf.R, R/hsps_funnel.R, R/inspect.R, R/simulate_trial.R,
 %   R/util-ae_fit.R, R/util-calibrate_threshold.R, R/util-data_ref.R,
-%   R/util-deviation_scores_visit.R, R/util-lstm_ae_fit.R,
-%   R/util-prep_sequences.R
+%   R/util-deviation_scores_visit.R, R/util-lstm_ae_fit.R, R/util-prep.R
 \name{qtldeep-classes}
 \alias{qtldeep-classes}
 \alias{new_qtldeep_autoencoder}
@@ -28,8 +27,8 @@
 \alias{validate_hsps_visit_deviation_scores}
 \alias{new_qtldeep_lstm_ae}
 \alias{validate_qtldeep_lstm_ae}
-\alias{new_qtldeep_seqs}
-\alias{validate_qtldeep_seqs}
+\alias{new_qtldeep_prep}
+\alias{validate_qtldeep_prep}
 \title{Constructors and validators for qtldeep and hsps S3 classes}
 \usage{
 new_qtldeep_autoencoder(x)
@@ -76,9 +75,9 @@ new_qtldeep_lstm_ae(x)
 
 validate_qtldeep_lstm_ae(x)
 
-new_qtldeep_seqs(x)
+new_qtldeep_prep(x)
 
-validate_qtldeep_seqs(x)
+validate_qtldeep_prep(x)
 }
 \arguments{
 \item{x}{A list with the class fields (a data frame for flags).}
@@ -97,7 +96,7 @@ checking (validators).
 \description{
 Following the Advanced R pattern, \verb{new_*()} constructors only set the class
 and \verb{validate_*()} functions check the structure. User-facing helpers call
-both: \code{\link[=prep_sequences]{prep_sequences()}}, \code{\link[=ae_fit]{ae_fit()}}, \code{\link[=lstm_ae_fit]{lstm_ae_fit()}},
+both: \code{\link[=prep_fit]{prep_fit()}}, \code{\link[=ae_fit]{ae_fit()}}, \code{\link[=lstm_ae_fit]{lstm_ae_fit()}},
 \code{\link[=calibrate_threshold]{calibrate_threshold()}}, \code{\link[=recalibrate_rolling]{recalibrate_rolling()}}, \code{\link[=flag_sites]{flag_sites()}},
 \code{\link[=simulate_trial]{simulate_trial()}}, \code{\link[=deviation_scores_visit]{deviation_scores_visit()}}, \code{\link[=inspect]{inspect()}}, \code{\link[=hsps]{hsps()}},
 \code{\link[=score]{score()}} and \code{\link[=autoencoder]{autoencoder()}}.

@@ -30,18 +30,19 @@ benchmark <- function(sim,
   labels <- sim$site_labels
   attributes <- sim$attributes$name
 
-  seqs <- prep_sequences(data, attributes = attributes)
+  keys <- c(site_id = "site_id", subject_id = "subject_id", visit = "visit")
+  prepared <- prep_apply(prep_fit(data, keys, "day", attributes), data)
   site_scores <- list()
 
   for (m in methods) {
     if (verbose) message("--- method: ", m)
     if (m == "zscore") {
-      obs <- do.call(rbind, seqs$x)
+      obs <- prepared$rows
       pred <- matrix(0, nrow = nrow(obs), ncol = ncol(obs))
       vs <- deviation_scores_visit(obs, pred, directions = directions)
-      site_scores[[m]] <- simulate_site_scores(vs, seqs)
+      site_scores[[m]] <- simulate_site_scores(vs, prepared)
     } else if (m == "ae") {
-      x <- do.call(rbind, seqs$x)
+      x <- prepared$rows
       args <- utils::modifyList(
         list(x = x, latent_dim = 8L, hidden = c(32L, 16L), epochs = 30L,
              verbose = verbose),
@@ -50,19 +51,20 @@ benchmark <- function(sim,
       fit <- do.call(ae_fit, args)
       pred <- reconstruct(fit, x)
       vs <- deviation_scores_visit(x, pred, directions = directions)
-      site_scores[[m]] <- simulate_site_scores(vs, seqs)
+      site_scores[[m]] <- simulate_site_scores(vs, prepared)
     } else if (m == "lstm_ae") {
       args <- utils::modifyList(
-        list(seqs = seqs, latent_dim = 12L, hidden_dim = 24L, epochs = 30L,
-             verbose = verbose),
+        list(x = prepared$x, lengths = prepared$lengths,
+             attributes = attributes, latent_dim = 12L, hidden_dim = 24L,
+             epochs = 30L, verbose = verbose),
         model_args$lstm_ae %||% list()
       )
       fit <- do.call(lstm_ae_fit, args)
-      recon <- reconstruct(fit, seqs)
-      obs <- do.call(rbind, seqs$x)
+      recon <- reconstruct(fit, prepared$x, lengths = prepared$lengths)
+      obs <- prepared$rows
       pred <- do.call(rbind, recon)
       vs <- deviation_scores_visit(obs, pred, directions = directions)
-      site_scores[[m]] <- simulate_site_scores(vs, seqs)
+      site_scores[[m]] <- simulate_site_scores(vs, prepared)
     } else {
       stop("Unknown method '", m, "'.")
     }
@@ -93,7 +95,8 @@ benchmark <- function(sim,
 #' so benchmarks compare scoring quality rather than aggregation tuning.
 #'
 #' @param vs A `hsps_visit_deviation_scores` object.
-#' @param seqs The `qtldeep_seqs` object the scores were computed from.
+#' @param seqs Prepared data from [prep_apply()] the scores were computed
+#'   from.
 #' @return Site-level scores from [aggregate_site()].
 #' @keywords internal
 simulate_site_scores <- function(vs, seqs) {

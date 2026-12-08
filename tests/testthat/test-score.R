@@ -4,7 +4,7 @@ test_that("autoencoder fits a model that score() scores without attaching it", {
   sim <- simulate_trial(n_sites = 10L, subjects_per_site = 6L, n_visits = 4L,
                         seed = 3)
   trial <- sim$data
-  fit <- autoencoder(trial, attributes = sim$attributes$name,
+  fit <- autoencoder(trial, time = "day", attributes = sim$attributes$name,
                      model = "lstm_ae",
                      model_args = list(epochs = 2L, latent_dim = 4L,
                                        hidden_dim = 8L),

@@ -15,7 +15,7 @@ score(x, ...)
 \item{...}{Passed to \code{\link[=hsps]{hsps()}}: \code{directions}, \code{weight}, \code{standardize},
 \code{method} and the options of the selected method.}
 
-\item{data}{Long-format data to score; if \code{NULL}, the model's training
+\item{data}{Data to score; if \code{NULL}, the model's training
 data, looked up by name in \code{env} (see \link{hsps_dataref}).}
 
 \item{env}{Environment to look up the training data in.}

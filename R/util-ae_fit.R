@@ -96,8 +96,8 @@ ae_net <- torch::nn_module(
 #' variables, binary cross-entropy for binary outcomes, or Poisson /
 #' negative-binomial negative log-likelihood for counts.
 #'
-#' @param x Numeric matrix with one row per visit (use normalized values, e.g.
-#'   from [prep_sequences()]).
+#' @param x Numeric matrix with one row per visit (use standardized values,
+#'   e.g. `rows` from [prep_apply()]).
 #' @param latent_dim Size of the latent code `z`.
 #' @param hidden Integer vector of hidden layer widths for the encoder; the
 #'   decoder mirrors it.
@@ -185,10 +185,10 @@ ae_fit <- function(x,
 #'
 #' @param object A trained model (`qtldeep_ae` or `qtldeep_lstm_ae`).
 #' @param newdata For `qtldeep_ae`, a numeric matrix of visits; for
-#'   `qtldeep_lstm_ae`, a `qtldeep_seqs` object or list of per-subject
-#'   matrices.
-#' @param ... Unused.
-#' @return Reconstructions in the input (e.g. normalized) space: a matrix for
+#'   `qtldeep_lstm_ae`, an N x T x p array padded at the end, with the
+#'   number of visits per sequence as `lengths`.
+#' @param ... For `qtldeep_lstm_ae`, `lengths`.
+#' @return Reconstructions in the input (standardized) space: a matrix for
 #'   `qtldeep_ae`, a list of per-subject matrices for `qtldeep_lstm_ae`.
 #' @keywords internal
 reconstruct <- function(object, newdata, ...) {

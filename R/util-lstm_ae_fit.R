@@ -86,8 +86,10 @@ masked_group_loss <- function(yhat, y, mask, type, nb_theta) {
 #' such as trends and abrupt shifts. An optional auxiliary head can
 #' simultaneously predict an outcome (e.g. a QTL metric) from the latent code.
 #'
-#' @param seqs A `qtldeep_seqs` object from [prep_sequences()], or a list of
-#'   per-subject numeric matrices (visits x attributes).
+#' @param x Prepared values, an N x T x p array padded at the end, e.g.
+#'   from [prep_apply()].
+#' @param lengths Number of visits per sequence; all `T` if `NULL`.
+#' @param attributes Attribute names; `x1`, `x2`, ... if `NULL`.
 #' @param latent_dim Size of the latent code `z`.
 #' @param hidden_dim Width of the LSTM hidden state.
 #' @param n_layers Number of stacked LSTM layers.
@@ -107,7 +109,9 @@ masked_group_loss <- function(yhat, y, mask, type, nb_theta) {
 #' @return An object of class `qtldeep_lstm_ae` containing the trained network
 #'   and training configuration.
 #' @keywords internal
-lstm_ae_fit <- function(seqs,
+lstm_ae_fit <- function(x,
+                        lengths = NULL,
+                        attributes = NULL,
                         latent_dim = 16L,
                         hidden_dim = 32L,
                         n_layers = 1L,
@@ -124,19 +128,10 @@ lstm_ae_fit <- function(seqs,
                         seed = NULL,
                         verbose = TRUE) {
   check_torch_backend()
-  if (inherits(seqs, "qtldeep_seqs")) {
-    arr <- seqs$array
-    mask <- seqs$mask
-    attributes <- seqs$attributes
-  } else if (is.list(seqs)) {
-    padded <- pad_list(seqs)
-    arr <- padded$array
-    mask <- padded$mask
-    attributes <- colnames(seqs[[1L]])
-    if (is.null(attributes)) attributes <- paste0("x", seq_len(dim(arr)[3L]))
-  } else {
-    stop("`seqs` must be a qtldeep_seqs object or a list of matrices.")
-  }
+  arr <- x
+  mask <- step_mask(lengths %||% rep(dim(arr)[2L], dim(arr)[1L]),
+                    dim(arr)[2L])
+  attributes <- attributes %||% paste0("x", seq_len(dim(arr)[3L]))
   p <- dim(arr)[3L]
   loss_map <- build_loss_map(loss, attributes)
   groups <- split(seq_len(p), loss_map)
@@ -202,30 +197,25 @@ lstm_ae_fit <- function(seqs,
          latent_dim = latent_dim, hidden_dim = hidden_dim,
          n_layers = n_layers, reverse = reverse, loss_map = loss_map,
          nb_theta = nb_theta, history = history, device = device,
-         max_len = dim(arr)[2L],
-         center = if (inherits(seqs, "qtldeep_seqs")) seqs$center,
-         scale = if (inherits(seqs, "qtldeep_seqs")) seqs$scale)
+         max_len = dim(arr)[2L])
   ))
 }
 
+#' Step mask of sequences padded at the end
+#'
+#' @param lengths Number of visits per sequence.
+#' @param max_len Number of time steps.
+#' @return An N x T matrix, 1 for visits and 0 for padding.
+#' @keywords internal
+step_mask <- function(lengths, max_len) {
+  1 * outer(lengths, seq_len(max_len), `>=`)
+}
+
 #' @export
-reconstruct.qtldeep_lstm_ae <- function(object, newdata, ...) {
-  if (inherits(newdata, "qtldeep_seqs")) {
-    arr <- newdata$array
-    lengths <- newdata$lengths
-  } else if (is.list(newdata)) {
-    if (!is.null(object$center) && !is.null(object$scale)) {
-      newdata <- lapply(newdata, function(m) {
-        sweep(sweep(as.matrix(m), 2L, object$center, `-`), 2L,
-              object$scale, `/`)
-      })
-    }
-    padded <- pad_list(newdata, max_len = object$max_len)
-    arr <- padded$array
-    lengths <- padded$lengths
-  } else {
-    stop("`newdata` must be a qtldeep_seqs object or a list of matrices.")
-  }
+reconstruct.qtldeep_lstm_ae <- function(object, newdata, lengths = NULL,
+                                        ...) {
+  arr <- newdata
+  lengths <- lengths %||% rep(dim(arr)[2L], dim(arr)[1L])
   object$model$eval()
   xt <- torch::torch_tensor(arr, dtype = torch::torch_float(),
                             device = object$device)

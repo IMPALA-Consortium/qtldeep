@@ -10,13 +10,13 @@ reconstruct(object, newdata, ...)
 \item{object}{A trained model (\code{qtldeep_ae} or \code{qtldeep_lstm_ae}).}
 
 \item{newdata}{For \code{qtldeep_ae}, a numeric matrix of visits; for
-\code{qtldeep_lstm_ae}, a \code{qtldeep_seqs} object or list of per-subject
-matrices.}
+\code{qtldeep_lstm_ae}, an N x T x p array padded at the end, with the
+number of visits per sequence as \code{lengths}.}
 
-\item{...}{Unused.}
+\item{...}{For \code{qtldeep_lstm_ae}, \code{lengths}.}
 }
 \value{
-Reconstructions in the input (e.g. normalized) space: a matrix for
+Reconstructions in the input (standardized) space: a matrix for
 \code{qtldeep_ae}, a list of per-subject matrices for \code{qtldeep_lstm_ae}.
 }
 \description{

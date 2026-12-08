@@ -20,8 +20,9 @@
 #' @param rho Within-subject temporal correlation of continuous attributes.
 #' @param seed Optional random seed.
 #'
-#' @return An object of class `qtldeep_sim`: a list with `data` (long-format
-#'   data frame: `site_id`, `subject_id`, `visit`, then attribute columns),
+#' @return An object of class `qtldeep_sim`: a list with `data` (data frame:
+#'   `site_id`, `subject_id`, `visit`, `day` (study day, visits every 14
+#'   days), then attribute columns),
 #'   `site_labels` (named logical vector, `TRUE` = anomalous site),
 #'   `attributes` (data frame of attribute names and types) and simulation
 #'   parameters.
@@ -124,10 +125,11 @@ simulate_trial <- function(n_sites = 20L,
         site_id = s,
         subject_id = sprintf("%s-%03d", s, subj),
         visit = seq_len(n_visits),
+        day = (seq_len(n_visits) - 1L) * 14L,
         x_cont, x_count, x_bin,
         stringsAsFactors = FALSE
       )
-      names(df) <- c("site_id", "subject_id", "visit",
+      names(df) <- c("site_id", "subject_id", "visit", "day",
                      cont_names, count_names, bin_names)
       rows[[k]] <- df
     }

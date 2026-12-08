@@ -5,7 +5,9 @@
 \title{Fit an LSTM autoencoder for sequential visit data (Section 2.2.2)}
 \usage{
 lstm_ae_fit(
-  seqs,
+  x,
+  lengths = NULL,
+  attributes = NULL,
   latent_dim = 16L,
   hidden_dim = 32L,
   n_layers = 1L,
@@ -24,8 +26,12 @@ lstm_ae_fit(
 )
 }
 \arguments{
-\item{seqs}{A \code{qtldeep_seqs} object from \code{\link[=prep_sequences]{prep_sequences()}}, or a list of
-per-subject numeric matrices (visits x attributes).}
+\item{x}{Prepared values, an N x T x p array padded at the end, e.g.
+from \code{\link[=prep_apply]{prep_apply()}}.}
+
+\item{lengths}{Number of visits per sequence; all \code{T} if \code{NULL}.}
+
+\item{attributes}{Attribute names; \code{x1}, \code{x2}, ... if \code{NULL}.}
 
 \item{latent_dim}{Size of the latent code \code{z}.}
 

@@ -9,7 +9,8 @@ simulate_site_scores(vs, seqs)
 \arguments{
 \item{vs}{A \code{hsps_visit_deviation_scores} object.}
 
-\item{seqs}{The \code{qtldeep_seqs} object the scores were computed from.}
+\item{seqs}{Prepared data from \code{\link[=prep_apply]{prep_apply()}} the scores were computed
+from.}
 }
 \value{
 Site-level scores from \code{\link[=aggregate_site]{aggregate_site()}}.
