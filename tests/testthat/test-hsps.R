@@ -167,3 +167,84 @@ test_that("hsps validator requires a data reference", {
   scr$data_ref <- list()
   expect_error(validate_hsps(scr), "hsps_dataref")
 })
+
+test_that("a visit with a missing value is scored on its observed attributes (#9)", {
+  # Strategy: remove the lab value of one visit. Its lab residual and
+  # contribution must be missing, the visit must count one observed
+  # attribute, and its score must be the adverse event contribution
+  # rescaled to both attributes, i.e. doubled.
+
+  # Simulated study: lab values and adverse event (ae) counts
+  simulated <- make_scoring_data()
+  # Observed data and model predictions
+  data <- simulated$data
+  pred <- simulated$pred
+
+  # Remove the lab value of participant p001 at visit 1
+  data <- data %>%
+    mutate(lab = if_else(subject_id == "p001" & visit == 1L, NA_real_, lab))
+
+  # Score both attributes
+  scr <- hsps(data, pred, attributes = c("lab", "ae"))
+
+  # Visit deviation score of p001 at visit 1
+  p001_visit1 <- as.data.frame(scr, patient_id = "p001") %>%
+    filter(visit == 1L)
+  # The lab residual is missing
+  expect_true(is.na(p001_visit1$resid_lab))
+  # The lab contribution is missing
+  expect_true(is.na(p001_visit1$contrib_lab))
+  # Only one attribute (ae) is observed
+  expect_equal(p001_visit1$n_observed, 1L)
+  # The score is the ae contribution rescaled from 1 to 2 attributes
+  expect_equal(p001_visit1$score, p001_visit1$contrib_ae * 2)
+})
+
+test_that("a visit without any observed value is not scored or counted (#9)", {
+  # Strategy: remove all values of one visit of participant p001 at site01.
+  # The visit must keep a missing score; the funnel exposure of site01 and
+  # the number of visits of p001 in the empirical quantile scoring must
+  # both drop by one.
+
+  # Simulated study: lab values and adverse event (ae) counts
+  simulated <- make_scoring_data()
+  # Observed data and model predictions
+  data <- simulated$data
+  pred <- simulated$pred
+
+  # Number of visits of site01
+  site01_n_visits <- data %>%
+    filter(site_id == "site01") %>%
+    nrow()
+  # p001 (site01) has no lab value at visit 1
+  data <- data %>%
+    mutate(lab = if_else(subject_id == "p001" & visit == 1L, NA_real_, lab))
+  # and no adverse event count at visit 1
+  data <- data %>%
+    mutate(ae = if_else(subject_id == "p001" & visit == 1L, NA_integer_, ae))
+
+  # Score with funnels and with empirical quantiles
+  scr_funnel <- hsps(data, pred, attributes = c("lab", "ae"))
+  scr_ecdf <- hsps(data, pred, attributes = c("lab", "ae"), method = "ecdf")
+
+  # Visit deviation score of p001 at visit 1
+  p001_visit1_score <- as.data.frame(scr_funnel, patient_id = "p001") %>%
+    filter(visit == 1L) %>%
+    pull(score)
+  # The visit has no score
+  expect_true(is.na(p001_visit1_score))
+
+  # Funnel exposure of site01
+  site01_exposure <- scr_funnel$site_funnel %>%
+    filter(site_id == "site01") %>%
+    pull(exposure)
+  # The unscored visit is not counted
+  expect_equal(site01_exposure, site01_n_visits - 1L)
+
+  # Number of visits of p001 in the empirical quantile scoring
+  p001_n_visits <- scr_ecdf$patient_scores %>%
+    filter(patient_id == "p001") %>%
+    pull(n_visits)
+  # 3 of its 4 visits are scored
+  expect_equal(p001_n_visits, 3L)
+})

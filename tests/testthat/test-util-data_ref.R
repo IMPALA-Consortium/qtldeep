@@ -33,3 +33,13 @@ test_that("data references notice removed columns", {
   data <- data %>% select(-lab)
   expect_error(as.data.frame(scr$data_ref), "missing columns: lab")
 })
+
+test_that("data references with missing values notice filled-in values", {
+  simulated <- make_scoring_data()
+  data <- simulated$data %>%
+    mutate(lab = if_else(row_number() == 1L, NA_real_, lab))
+  scr <- hsps(data, simulated$pred, attributes = c("lab", "ae"))
+  expect_equal(nrow(as.data.frame(scr$data_ref)), nrow(data))
+  data <- data %>% mutate(lab = if_else(is.na(lab), 0, lab))
+  expect_error(as.data.frame(scr$data_ref), "changed since scoring")
+})

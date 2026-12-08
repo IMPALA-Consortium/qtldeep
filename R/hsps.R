@@ -29,6 +29,12 @@
 #'
 #' Flags are per site and per attribute without multiplicity adjustment.
 #'
+#' Observations may be missing; predictions may not be missing where a value
+#' is observed. A missing observation gives a missing residual. Visit
+#' deviation scores use the observed attributes, rescaled to all attributes;
+#' visits without any observed attribute are not scored. Funnel exposure
+#' counts observed values only. See ADR-0010.
+#'
 #' @param data Long-format data frame of observed values, one row per visit.
 #' @param predictions Data frame with the same identifier columns and one
 #'   column per attribute holding predictions on the observation scale.
@@ -153,7 +159,8 @@ hsps_base <- function(data, predictions, attributes, keys, ref, directions,
   rownames(residuals) <- NULL
   visit_df <- score_residuals(residuals, params, directions)
   params$contrib_mean <- stats::setNames(
-    colMeans(visit_df[paste0("contrib_", attributes)]), attributes
+    colMeans(visit_df[paste0("contrib_", attributes)], na.rm = TRUE),
+    attributes
   )
   list(
     residuals = residuals,
@@ -183,8 +190,8 @@ hsps_base <- function(data, predictions, attributes, keys, ref, directions,
 #'   restrict the result to.
 #'
 #' @return A data frame with one row per visit: `site_id`, `patient_id`,
-#'   `visit`, `score` and per attribute `contrib_*` and `resid_*`
-#'   (standardized signed residual).
+#'   `visit`, `score`, `n_observed` (number of observed attributes) and per
+#'   attribute `contrib_*` and `resid_*` (standardized signed residual).
 #' @export
 as.data.frame.hsps <- function(x, row.names = NULL, optional = FALSE, ...,
                                site_id = NULL, patient_id = NULL) {

@@ -55,14 +55,17 @@ data_ref <- function(data, expr, columns) {
 #'
 #' @param data A data frame.
 #' @param columns Columns to include.
-#' @return A list with `nrow`, `columns` and the sums of numeric columns.
+#' @return A list with `nrow`, `columns` and the sums and missing-value
+#'   counts of numeric columns.
 #' @keywords internal
 data_fingerprint <- function(data, columns) {
   num <- columns[vapply(data[columns], is.numeric, logical(1L))]
   list(
     nrow = nrow(data),
     columns = columns,
-    sums = vapply(data[num], function(v) sum(as.numeric(v)), numeric(1L))
+    sums = vapply(data[num], function(v) sum(as.numeric(v), na.rm = TRUE),
+                  numeric(1L)),
+    missing = vapply(data[num], function(v) sum(is.na(v)), integer(1L))
   )
 }
 
@@ -91,7 +94,8 @@ as.data.frame.hsps_dataref <- function(x, row.names = NULL,
          call. = FALSE)
   }
   now <- data_fingerprint(data, fp$columns)
-  if (now$nrow != fp$nrow || !isTRUE(all.equal(now$sums, fp$sums))) {
+  if (now$nrow != fp$nrow || !isTRUE(all.equal(now$sums, fp$sums)) ||
+      !identical(now$missing, fp$missing)) {
     stop(label, " has changed since scoring; pass the data used for ",
          "scoring with `data =`.", call. = FALSE)
   }

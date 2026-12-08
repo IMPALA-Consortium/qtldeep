@@ -121,3 +121,79 @@ test_that("visit deviation score validator checks lengths", {
   expect_error(validate_hsps_visit_deviation_scores(scores),
                "differ in length")
 })
+
+test_that("Mahalanobis scores use only the observed attributes of a visit (#9)", {
+  # Strategy: three attributes with correlated residuals; the third value of
+  # the first visit is missing. Its score must be the Mahalanobis distance of
+  # the two observed residuals, using their block of the covariance,
+  # rescaled to three attributes. The complete second visit uses the full
+  # covariance.
+
+  # Residual covariance of the three attributes
+  covariance <- matrix(c(1.0, 0.5, 0.2,
+                         0.5, 1.0, 0.3,
+                         0.2, 0.3, 1.0), nrow = 3)
+  # Observed values of two visits; the first visit lacks attribute 3
+  observed <- matrix(c(1.0, -1.0, NA,
+                       0.5, 0.2, -0.3), nrow = 2, byrow = TRUE)
+  # Every prediction is 0, so the residuals equal the observed values
+  predicted <- matrix(0, nrow = 2, ncol = 3)
+  # Score with Mahalanobis weighting
+  scores <- deviation_scores_visit(observed, predicted,
+                                   weight = "mahalanobis",
+                                   Sigma = covariance)
+
+  # Observed residuals of the first visit (attributes 1 and 2)
+  first_residuals <- c(1.0, -1.0)
+  # Covariance block of attributes 1 and 2
+  first_covariance <- covariance[1:2, 1:2]
+  # Mahalanobis distance of the observed residuals
+  first_distance <- drop(t(first_residuals) %*% solve(first_covariance) %*%
+                           first_residuals)
+  # The first visit score rescales this distance from 2 to 3 attributes
+  expect_equal(scores$score[1], first_distance * 3 / 2, tolerance = 1e-6)
+  # The first visit has 2 observed attributes
+  expect_equal(scores$n_observed[1], 2L)
+
+  # Residuals of the complete second visit
+  second_residuals <- c(0.5, 0.2, -0.3)
+  # Mahalanobis distance with the full covariance
+  second_distance <- drop(t(second_residuals) %*% solve(covariance) %*%
+                            second_residuals)
+  # The second visit score is this distance, unchanged
+  expect_equal(scores$score[2], second_distance, tolerance = 1e-6)
+})
+
+test_that("top-k scoring picks among observed attributes only (#9)", {
+  # Strategy: with top_k = 2, a visit with two observed attributes averages
+  # both, and a visit with one observed attribute uses that one alone.
+  # Missing attributes are never picked.
+
+  # Observed values of two visits; the first lacks attribute 2, the second
+  # lacks attributes 1 and 2
+  observed <- matrix(c(3, NA, 1,
+                       NA, NA, 2), nrow = 2, byrow = TRUE)
+  # Every prediction is 0, so the contributions are the squared values
+  predicted <- matrix(0, nrow = 2, ncol = 3)
+  # Score the mean of the two largest contributions per visit
+  scores <- deviation_scores_visit(observed, predicted, weight = "identity",
+                                   top_k = 2)
+  # First visit: mean of 9 and 1
+  expect_equal(scores$score[1], mean(c(9, 1)))
+  # Second visit: only 4 is observed
+  expect_equal(scores$score[2], 4)
+})
+
+test_that("visits without observed attributes get no score", {
+  observed <- matrix(c(1, 2, NA, NA, 0.5, -1), nrow = 3, byrow = TRUE)
+  predicted <- matrix(0, nrow = 3, ncol = 2)
+  covariance <- matrix(c(1, 0.3, 0.3, 1), nrow = 2)
+  scores_identity <- deviation_scores_visit(observed, predicted)
+  scores_mahalanobis <- deviation_scores_visit(observed, predicted,
+                                               weight = "mahalanobis",
+                                               Sigma = covariance)
+  expect_equal(scores_identity$n_observed, c(2L, 0L, 2L))
+  expect_true(is.na(scores_identity$score[2]))
+  expect_true(is.na(scores_mahalanobis$score[2]))
+  expect_false(anyNA(scores_mahalanobis$score[c(1, 3)]))
+})

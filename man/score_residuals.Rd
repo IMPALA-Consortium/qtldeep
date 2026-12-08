@@ -16,7 +16,8 @@ standardized signed residuals \verb{resid_*}.}
 \item{directions}{Risk direction per attribute.}
 }
 \value{
-\code{residuals} with \code{score} and per attribute \verb{contrib_*} added.
+\code{residuals} with \code{score}, \code{n_observed} and per attribute
+\verb{contrib_*} added.
 }
 \description{
 Visit-level deviation scores from stored residuals

@@ -125,4 +125,10 @@ predictions. The observed data is referenced by name, see \link{hsps_dataref};
 pass predictions to \code{\link[=plot.hsps_funnel]{plot.hsps_funnel()}} where a plot shows them.
 
 Flags are per site and per attribute without multiplicity adjustment.
+
+Observations may be missing; predictions may not be missing where a value
+is observed. A missing observation gives a missing residual. Visit
+deviation scores use the observed attributes, rescaled to all attributes;
+visits without any observed attribute are not scored. Funnel exposure
+counts observed values only. See ADR-0010.
 }

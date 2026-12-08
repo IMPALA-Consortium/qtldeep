@@ -25,8 +25,8 @@ restrict the result to.}
 }
 \value{
 A data frame with one row per visit: \code{site_id}, \code{patient_id},
-\code{visit}, \code{score} and per attribute \verb{contrib_*} and \verb{resid_*}
-(standardized signed residual).
+\code{visit}, \code{score}, \code{n_observed} (number of observed attributes) and per
+attribute \verb{contrib_*} and \verb{resid_*} (standardized signed residual).
 }
 \description{
 Recomputes the visit deviation scores and per-attribute contributions from

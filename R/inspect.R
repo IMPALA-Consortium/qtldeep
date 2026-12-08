@@ -59,10 +59,13 @@ visit_table <- function(object, sub) {
   cm <- object$params$contrib_mean[attrs]
   normalized <- sweep(as.matrix(sub[paste0("contrib_", attrs)]), 2L,
                       ifelse(cm > 0, cm, Inf), `/`)
+  normalized[is.na(normalized)] <- -Inf
+  top_attribute <- attrs[max.col(normalized, ties.method = "first")]
+  top_attribute[sub$n_observed == 0L] <- NA_character_
   visits <- data.frame(
     visit = sub$visit,
     score = sub$score,
-    top_attribute = attrs[max.col(normalized, ties.method = "first")],
+    top_attribute = top_attribute,
     stringsAsFactors = FALSE
   )
   visits <- visits[order(-visits$score), , drop = FALSE]
@@ -83,9 +86,11 @@ visit_table <- function(object, sub) {
 attribute_table <- function(object, sub, scores = NULL) {
   attrs <- object$attributes
   cm <- object$params$contrib_mean[attrs]
-  local <- pmax(colMeans(sub[paste0("contrib_", attrs)]), 0)
+  local <- colMeans(sub[paste0("contrib_", attrs)], na.rm = TRUE)
+  local[is.nan(local)] <- NA_real_
+  local <- pmax(local, 0)
   ratio <- ifelse(cm > 0, local / cm, 0)
-  total <- sum(ratio)
+  total <- sum(ratio, na.rm = TRUE)
   out <- data.frame(
     attribute = attrs,
     direction = unname(object$directions[attrs]),

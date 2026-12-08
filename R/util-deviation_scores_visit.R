@@ -23,9 +23,16 @@
 #' @param Sigma Residual covariance matrix used when `weight = "mahalanobis"`;
 #'   estimated from the masked residuals if `NULL`.
 #'
+#' @details Missing observations give missing residuals and contributions. The score
+#' uses the observed attributes and is rescaled to all attributes by
+#' `p / n_observed`; Mahalanobis weighting uses the block of `Sigma` of the
+#' observed attributes, and `top_k` picks among them. Visits without any
+#' observed attribute get a missing score.
+#'
 #' @return An object of class `hsps_visit_deviation_scores`: a list with
 #'   elements
 #'   `score` (numeric vector of visit-level deviation scores),
+#'   `n_observed` (number of observed attributes per visit),
 #'   `residuals` (matrix of signed, unmasked residuals `obs - pred`),
 #'   `masked_residuals` (matrix of direction-masked residuals),
 #'   `contributions` (matrix of per-attribute contributions to each score,
@@ -46,21 +53,8 @@ deviation_scores_visit <- function(obs,
 
   r <- obs - pred                            # Eq. (1)
   r_masked <- direction_mask(r, directions)  # Eq. (2), r_hat
-
-  # W is stored either as a diagonal vector w_diag (identity) or as a full
-  # matrix (Mahalanobis); the diagonal path also drives top-k scoring.
-  if (weight == "identity") {
-    w_diag <- rep(1, p)
-    W <- NULL
-  } else {
-    # Small ridge keeps W symmetric positive-definite even when the masked
-    # residual covariance is (nearly) singular, e.g. p close to n or
-    # zeroed-out columns from one-sided masks.
-    S <- Sigma %||% stats::cov(r_masked, use = "pairwise.complete.obs")
-    S <- S + diag(1e-8, p)
-    W <- solve(S)
-    w_diag <- NULL
-  }
+  observed <- !is.na(r_masked)
+  n_observed <- as.integer(rowSums(observed))
 
   if (!is.null(top_k)) {
     # "Mean-of-top-k" requires per-attribute contributions to be separable,
@@ -74,24 +68,42 @@ deviation_scores_visit <- function(obs,
   # Per-attribute decomposition of the quadratic form r' W r (Eq. 3), kept
   # for drill-down attribution. For full W, rowSums still gives the exact
   # form because r' W r = sum_j r_j (W r)_j.
-  if (is.null(W)) {
-    contrib <- sweep(r_masked^2, 2L, w_diag, `*`)
+  if (weight == "identity") {
+    contrib <- r_masked^2
   } else {
-    contrib <- r_masked * (r_masked %*% W)
+    # Small ridge keeps Sigma positive-definite even when the masked
+    # residual covariance is (nearly) singular, e.g. p close to n or
+    # zeroed-out columns from one-sided masks.
+    S <- Sigma %||% stats::cov(r_masked, use = "pairwise.complete.obs")
+    S <- S + diag(1e-8, p)
+    # Each pattern of observed attributes uses its block of Sigma.
+    contrib <- matrix(NA_real_, nrow(r_masked), p)
+    patterns <- apply(observed, 1L, paste, collapse = "")
+    for (pattern in unique(patterns)) {
+      rows <- patterns == pattern
+      cols <- observed[which(rows)[1L], ]
+      if (!any(cols)) next
+      r_sub <- r_masked[rows, cols, drop = FALSE]
+      contrib[rows, cols] <- r_sub *
+        (r_sub %*% solve(S[cols, cols, drop = FALSE]))
+    }
   }
 
+  # See ADR-0010: missing attributes are scored like the observed ones.
   if (is.null(top_k)) {
-    score <- rowSums(contrib)
+    score <- rowSums(contrib, na.rm = TRUE) * p / n_observed
   } else {
     score <- apply(contrib, 1L, function(z) {
-      mean(sort(z, decreasing = TRUE)[seq_len(top_k)])
+      mean(sort(z, decreasing = TRUE)[seq_len(min(top_k, sum(!is.na(z))))])
     })
   }
+  score[n_observed == 0L] <- NA_real_
 
   colnames(contrib) <- colnames(r_masked) <- colnames(r) <- colnames(obs)
   validate_hsps_visit_deviation_scores(new_hsps_visit_deviation_scores(
     list(
       score = unname(score),
+      n_observed = unname(n_observed),
       residuals = r,
       masked_residuals = r_masked,
       contributions = contrib,

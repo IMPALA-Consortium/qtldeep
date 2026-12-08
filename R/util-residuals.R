@@ -35,9 +35,11 @@ merge_predictions <- function(data, predictions, keys, attributes) {
   pred <- as.matrix(merged[, paste0(attributes, ".pred"), drop = FALSE])
   storage.mode(obs) <- storage.mode(pred) <- "numeric"
   colnames(obs) <- colnames(pred) <- attributes
-  if (anyNA(obs) || anyNA(pred)) {
-    stop("Scoring requires complete observations and predictions; ",
-         "missing-value handling is not implemented yet.", call. = FALSE)
+  # See ADR-0010.
+  n_missing_pred <- sum(is.na(pred) & !is.na(obs))
+  if (n_missing_pred > 0L) {
+    stop(n_missing_pred, " observed values have no prediction.",
+         call. = FALSE)
   }
   ids <- data.frame(
     site_id = as.character(merged[[keys[["site_id"]]]]),
@@ -61,7 +63,7 @@ learn_scoring_params <- function(obs, pred, directions, weight,
                                  standardize) {
   scale <- stats::setNames(rep(1, ncol(obs)), colnames(obs))
   if (standardize) {
-    scale <- apply(obs, 2L, stats::sd)
+    scale <- apply(obs, 2L, stats::sd, na.rm = TRUE)
     scale[!is.finite(scale) | scale <= 0] <- 1
   }
   obs <- sweep(obs, 2L, scale, `/`)
@@ -82,7 +84,8 @@ learn_scoring_params <- function(obs, pred, directions, weight,
 #' @param params Learned parameters, see [learn_scoring_params()], plus
 #'   `weight` and optionally `top_k`.
 #' @param directions Risk direction per attribute.
-#' @return `residuals` with `score` and per attribute `contrib_*` added.
+#' @return `residuals` with `score`, `n_observed` and per attribute
+#'   `contrib_*` added.
 #' @keywords internal
 score_residuals <- function(residuals, params, directions) {
   attributes <- names(directions)
@@ -97,7 +100,7 @@ score_residuals <- function(residuals, params, directions) {
   contrib <- as.data.frame(vs$contributions)
   names(contrib) <- paste0("contrib_", attributes)
   out <- cbind(residuals[c("site_id", "patient_id", "visit")],
-               score = vs$score, contrib,
+               score = vs$score, n_observed = vs$n_observed, contrib,
                residuals[paste0("resid_", attributes)])
   rownames(out) <- NULL
   out
