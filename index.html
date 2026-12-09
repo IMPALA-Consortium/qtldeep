@@ -66,7 +66,7 @@
 <strong>Deep learning prediction models</strong> — a feed-forward autoencoder and a long short-term memory (LSTM) sequence-to-sequence autoencoder built on <a href="https://torch.mlverse.org/" class="external-link"><code>torch</code></a> that learn the joint temporal distribution of all numeric variables without distributional assumptions.</li>
 </ol>
 <p>Site-level alerts are triggered against validation-calibrated empirical quantile thresholds (with optional cross-validated tuning of the tail probability), can be recalibrated on rolling windows as adjudicated data accrue, and support drill-down diagnostics from site to patient to visit to attribute. The framework covers QTL surveillance, KRI monitoring and statistical data monitoring across program, study, site and participant levels.</p>
-<p>By default, site scores are funnel z-scores that account for site exposure and are flagged at fixed cut-offs (-3, -2, 2, 3); the paper’s empirical quantile scoring is available with <code>method = "ecdf"</code>. Model fitting and scoring are separate: <code><a href="reference/autoencoder.html">autoencoder()</a></code> fits the model and <code><a href="reference/score.html">score()</a></code> scores it. The scoring layer, <code><a href="reference/hsps.html">hsps()</a></code> (hierarchical study prediction scores), accepts predictions from any model; see <code><a href="articles/funnel-scoring.html">vignette("funnel-scoring")</a></code> and <code><a href="articles/ecdf-scoring.html">vignette("ecdf-scoring")</a></code>.</p>
+<p>By default, site scores are funnel z-scores that account for site exposure and are flagged at fixed cut-offs (-3, -2, 2, 3); the paper’s empirical quantile scoring is available with <code>method = quantile_threshold()</code>. Model fitting and scoring are separate: <code><a href="reference/autoencoder.html">autoencoder()</a></code> fits the model and <code><a href="reference/score.html">score()</a></code> scores it. The scoring layer, <code><a href="reference/hsps.html">hsps()</a></code> (hierarchical study prediction scores), accepts predictions from any model; see <code><a href="articles/funnel-scoring.html">vignette("funnel-scoring")</a></code> and <code><a href="articles/ecdf-scoring.html">vignette("ecdf-scoring")</a></code>.</p>
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
@@ -93,7 +93,7 @@
 <span>                 time <span class="op">=</span> <span class="st">"day"</span>,</span>
 <span>                 attributes <span class="op">=</span> <span class="va">sim</span><span class="op">$</span><span class="va">attributes</span><span class="op">$</span><span class="va">name</span>,</span>
 <span>                 n_runs <span class="op">=</span> <span class="fl">3</span>, seed <span class="op">=</span> <span class="fl">123</span>,</span>
-<span>                 model_args <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>epochs <span class="op">=</span> <span class="fl">15</span><span class="op">)</span><span class="op">)</span></span>
+<span>                 model <span class="op">=</span> <span class="fu"><a href="reference/autoencoder.html">lstm</a></span><span class="op">(</span>epochs <span class="op">=</span> <span class="fl">15</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">scr</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/score.html">score</a></span><span class="op">(</span><span class="va">m</span>, directions <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="st">"two-sided"</span>, <span class="fl">4</span><span class="op">)</span>, <span class="st">"under"</span>, <span class="st">"under"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">scr</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">scr</span><span class="op">)</span></span>
@@ -116,7 +116,7 @@
 <span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">scr</span>, site_id <span class="op">=</span> <span class="va">flagged</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># the paper's empirical quantile scoring of the same model</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="fu"><a href="reference/score.html">score</a></span><span class="op">(</span><span class="va">m</span>, method <span class="op">=</span> <span class="st">"ecdf"</span>, q <span class="op">=</span> <span class="fl">0.9</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="fu"><a href="reference/score.html">score</a></span><span class="op">(</span><span class="va">m</span>, method <span class="op">=</span> <span class="fu"><a href="reference/hsps.html">quantile_threshold</a></span><span class="op">(</span>q <span class="op">=</span> <span class="fl">0.9</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="package-map">Package map<a class="anchor" aria-label="anchor" href="#package-map"></a>
@@ -137,13 +137,26 @@
 </td>
 </tr>
 <tr>
+<td>
+<code><a href="reference/autoencoder.html">lstm()</a></code>, <code><a href="reference/autoencoder.html">feedforward()</a></code>
+</td>
+<td>model and training settings for <code><a href="reference/autoencoder.html">autoencoder()</a></code>
+</td>
+</tr>
+<tr>
 <td><code><a href="reference/score.html">score()</a></code></td>
 <td>score a fitted model with <code><a href="reference/hsps.html">hsps()</a></code>
 </td>
 </tr>
 <tr>
 <td><code><a href="reference/hsps.html">hsps()</a></code></td>
-<td>hierarchical study prediction scores for predictions from any model; <code>method = "funnel"</code> or <code>"ecdf"</code>
+<td>hierarchical study prediction scores for predictions from any model</td>
+</tr>
+<tr>
+<td>
+<code><a href="reference/hsps.html">funnel()</a></code>, <code><a href="reference/hsps.html">quantile_threshold()</a></code>
+</td>
+<td>scoring method settings for <code><a href="reference/hsps.html">hsps()</a></code> and <code><a href="reference/score.html">score()</a></code>
 </td>
 </tr>
 <tr>

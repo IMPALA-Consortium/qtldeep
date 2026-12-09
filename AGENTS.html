@@ -77,6 +77,7 @@
 </li>
 <li><p>No cryptic abbreviations such as <code>sd</code>, <code>d</code>, <code>p</code>, <code>w</code>.</p></li>
 <li><p>Name scoring results (<code>hsps</code> objects) <code>scr</code>, or <code>scr_&lt;variant&gt;</code> when a test or document holds several, e.g. <code>scr_funnel</code>, <code>scr_ecdf</code>, <code>scr_shuffled</code>; never <code>res</code>.</p></li>
+<li><p>Name fitted models <code>m</code>, or <code>m_&lt;variant&gt;</code> when there are several, e.g. <code>m_mse</code>, <code>m_lstm</code>, <code>m_ae</code>; never <code>fit</code>. This applies to package code, tests, examples, vignettes and the README.</p></li>
 <li><p>Name single values by what they hold, e.g. <code>largest_site_id</code>, <code>top_patient_id</code>, <code>first_subject_id</code>, <code>exposure_ratio</code>; name logical selections <code>in_&lt;group&gt;</code> or <code>is_&lt;id&gt;</code>, e.g. <code>in_site01</code>, <code>is_p001</code>.</p></li>
 </ul></div>
 <div class="section level3">
@@ -86,7 +87,7 @@
 </div>
 <div class="section level2">
 <h2 id="architecture-decision-records-adrs">Architecture decision records (ADRs)<a class="anchor" aria-label="anchor" href="#architecture-decision-records-adrs"></a></h2>
-<p>ADRs record significant decisions and why they were made. They live in <code>adr/</code> and are excluded from the package build.</p>
+<p>ADRs record significant decisions and why they were made. They are developer facing, not user facing. They live in <code>adr/</code> and are excluded from the package build.</p>
 <div class="section level3">
 <h3 id="user-control-hard-rule">User control (hard rule)<a class="anchor" aria-label="anchor" href="#user-control-hard-rule"></a></h3>
 <ul><li><strong>Never create, edit, rename, delete or change the status of an ADR unless the user explicitly instructs you to do so for that specific ADR.</strong></li>
@@ -108,6 +109,7 @@
 <ul><li>One file per decision: <code>adr/NNNN-kebab-case-title.md</code>.</li>
 <li>
 <code>NNNN</code> is a four-digit sequential number; never reuse or renumber.</li>
+<li>The title part of a file name may change; the number never does.</li>
 <li>
 <code>0000</code> records the decision to use ADRs.</li>
 </ul></div>
@@ -136,7 +138,7 @@
 <span id="cb3-21"><a href="#cb3-21" tabindex="-1"></a></span>
 <span id="cb3-22"><a href="#cb3-22" tabindex="-1"></a><span class="fu">## References</span></span>
 <span id="cb3-23"><a href="#cb3-23" tabindex="-1"></a></span>
-<span id="cb3-24"><a href="#cb3-24" tabindex="-1"></a>External sources the decision relies on.</span></code></pre></div>
+<span id="cb3-24"><a href="#cb3-24" tabindex="-1"></a>Optional: external sources the decision relies on.</span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="solution-agnostic-hard-rule">Solution agnostic (hard rule)<a class="anchor" aria-label="anchor" href="#solution-agnostic-hard-rule"></a></h3>
@@ -150,14 +152,10 @@
 </ul><p>An ADR must remain valid after renames and refactoring.</p>
 </div>
 <div class="section level3">
-<h3 id="external-references-required">External references (required)<a class="anchor" aria-label="anchor" href="#external-references-required"></a></h3>
-<ul><li>Cite every external source the decision relies on in <strong>References</strong>: publications (with DOI or URL), R packages (for example torch, tidyverse packages, gsm, simaerep, qcthat), standards and guidelines.</li>
-<li>Cite packages and methods as a whole, not individual functions of external packages.</li>
-</ul></div>
-<div class="section level3">
 <h3 id="direction-of-references">Direction of references<a class="anchor" aria-label="anchor" href="#direction-of-references"></a></h3>
-<ul><li>Issues, pull requests, code comments, roxygen documentation and tests may cite an ADR as <code>ADR-NNNN</code>. In code, use one short comment line, for example <code># See ADR-0003.</code>
+<ul><li>Issues, pull requests, code comments and tests may cite an ADR as <code>ADR-NNNN</code>. In code, use one short comment line, for example <code># See ADR-0003.</code>
 </li>
+<li>User-facing documentation never cites ADRs: no roxygen documentation, vignettes or examples. The contributing section of the README may link to ADRs about the way of working.</li>
 <li>ADRs <strong>never</strong> refer to this repository’s code, issues, pull requests, branches or commits.</li>
 </ul></div>
 <div class="section level3">
@@ -165,7 +163,7 @@
 <ul><li>
 <strong>Draft:</strong> may be edited, on the user’s instruction.</li>
 <li>
-<strong>Accepted:</strong> not edited. A change requires a new ADR, created on the user’s instruction, whose Context names the ADR it replaces.</li>
+<strong>Accepted:</strong> the decision is not changed. A change of the decision requires a new ADR, created on the user’s instruction, whose Context names the ADR it replaces. Edits that only clarify, or make ambiguous wording more specific without changing the decision, are allowed on the user’s instruction.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="style">Style<a class="anchor" aria-label="anchor" href="#style"></a></h3>

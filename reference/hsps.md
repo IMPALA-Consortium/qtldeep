@@ -11,6 +11,12 @@ does the same for a fitted
 ## Usage
 
 ``` r
+funnel(
+  thresholds = c(-3, -2, 2, 3),
+  exposure = c("visits", "patients"),
+  transform = c("log1p", "log", "none")
+)
+
 hsps(
   data,
   predictions,
@@ -23,16 +29,43 @@ hsps(
   standardize = TRUE,
   types = NULL,
   offsets = NULL,
-  method = c("funnel", "ecdf"),
-  ...
+  method = funnel()
+)
+
+quantile_threshold(
+  top_k = NULL,
+  g1 = c("mean", "median", "sum", "max"),
+  g2 = NULL,
+  trim = 0.1,
+  q = NULL,
+  labels = NULL,
+  metric = c("f1", "precision", "recall"),
+  folds = 5L
 )
 ```
 
 ## Arguments
 
+- thresholds:
+
+  Funnel z-score cut-offs: lower red, lower amber, upper amber and upper
+  red, see
+  [`flag_z()`](https://impala-consortium.github.io/qtldeep/reference/flag_z.md).
+
+- exposure:
+
+  Funnel unit: `"visits"` (each visit is a unit) or `"patients"`
+  (participant means are the units).
+
+- transform:
+
+  Transformation of visit deviation scores before the funnel: `"log1p"`,
+  `"log"` or `"none"`. Deviation scores are right-skewed; `log1p`
+  tolerates the zero scores of direction masks.
+
 - data:
 
-  Long-format data frame of observed values, one row per visit.
+  Data frame of observed values, one row per visit.
 
 - predictions:
 
@@ -64,8 +97,7 @@ hsps(
   can be negative, so
   [`inspect()`](https://impala-consortium.github.io/qtldeep/reference/inspect.md)
   ratios and shares are approximate. See
-  [`deviation_scores_visit()`](https://impala-consortium.github.io/qtldeep/reference/deviation_scores_visit.md)
-  and ADR-0003.
+  [`deviation_scores_visit()`](https://impala-consortium.github.io/qtldeep/reference/deviation_scores_visit.md).
 
 - standardize:
 
@@ -87,59 +119,48 @@ hsps(
 
 - method:
 
-  Scoring method: `"funnel"` or `"ecdf"`.
+  Scoring method settings from `funnel()` (default) or
+  `quantile_threshold()`, see section Scoring methods.
 
-- ...:
+- top_k:
 
-  Options of the selected method.
+  Optional mean-of-top-k visit scoring; the visit deviation score is the
+  mean of the `top_k` largest attribute contributions, so one strongly
+  deviating attribute is not diluted by many others. Needs
+  `weight = "identity"`.
 
-  `"funnel"`:
+- g1:
 
-  - `thresholds`: funnel z-score cut-offs, see
-    [`flag_z()`](https://impala-consortium.github.io/qtldeep/reference/flag_z.md);
-    default `c(-3, -2, 2, 3)`.
+  Participant-level aggregation (Equation 4): `"mean"`, `"median"`,
+  `"sum"` or `"max"`.
 
-  - `exposure`: funnel unit, `"visits"` (default; each visit is a unit)
-    or `"patients"` (patient means are the units).
+- g2:
 
-  - `transform`: transformation of visit deviation scores before the
-    funnel, `"log1p"` (default), `"log"` or `"none"`. Deviation scores
-    are right-skewed; `log1p` tolerates the zero scores of direction
-    masks.
+  Site-level aggregation (Equation 5): `"mean"`, `"trimmed"` or
+  `"median"`; if `NULL`, chosen from site sizes via
+  [`recommend_g2()`](https://impala-consortium.github.io/qtldeep/reference/recommend_g2.md).
 
-  `"ecdf"`:
+- trim:
 
-  - `top_k`: optional mean-of-top-k visit scoring; the visit deviation
-    score is the mean of the `top_k` largest attribute contributions, so
-    one strongly deviating attribute is not diluted by many others.
-    Needs `weight = "identity"`;
-    [`inspect()`](https://impala-consortium.github.io/qtldeep/reference/inspect.md)
-    shares still describe all attributes.
+  Trim fraction when `g2 = "trimmed"`.
 
-  - `g1`: patient-level aggregation (Equation 4), `"mean"` (default),
-    `"median"`, `"sum"` or `"max"`, see
-    [`aggregate_patient()`](https://impala-consortium.github.io/qtldeep/reference/aggregate_patient.md).
+- q:
 
-  - `g2`: site-level aggregation (Equation 5), `"mean"`, `"trimmed"` or
-    `"median"`; if `NULL` (default), chosen from site sizes via
-    [`recommend_g2()`](https://impala-consortium.github.io/qtldeep/reference/recommend_g2.md).
+  Target upper-tail probability for the threshold; tuned by
+  cross-validation when `labels` are supplied and `q = NULL`.
 
-  - `trim`: trim fraction when `g2 = "trimmed"`; default 0.10.
+- labels:
 
-  - `q`: target upper-tail probability for the threshold; tuned by
-    cross-validation when `labels` are supplied and `q = NULL`.
+  Optional logical or 0/1 vector of true site labels, named by site;
+  unnamed labels must follow the sorted site identifiers.
 
-  - `labels`: optional logical/0-1 vector of true site labels, named by
-    site; unnamed labels must follow the sorted site identifiers.
+- metric:
 
-  - `metric`: criterion for tuning `q`, `"f1"` (default), `"precision"`
-    or `"recall"`.
+  Criterion for tuning `q`: `"f1"`, `"precision"` or `"recall"`.
 
-  - `folds`: cross-validation folds; default 5.
+- folds:
 
-  The threshold `alpha` is in deviation-score units and can be applied
-  to new data scored with the same model, see
-  [`recalibrate_rolling()`](https://impala-consortium.github.io/qtldeep/reference/recalibrate_rolling.md).
+  Cross-validation folds.
 
 ## Value
 
@@ -150,29 +171,15 @@ An object of class `c("hsps_funnel", "hsps")` with `site_funnel`,
 `residuals` (one row per visit), the data reference `data_ref`,
 `counts`, `method` and the scoring settings.
 
+`funnel()` and `quantile_threshold()` return the settings as objects of
+class `qtldeep_funnel` or `qtldeep_quantile_threshold`.
+
 ## Details
 
-- `"funnel"` (class `hsps_funnel`): visit deviation scores are
-  transformed (default `log1p`) and averaged per site; the site mean is
-  standardized against its exposure with
-  [`funnel_score()`](https://impala-consortium.github.io/qtldeep/reference/funnel_score.md),
-  so small sites are not over-flagged. Both sides are flagged: high
-  means the model fits the site worse than expected, low means unusually
-  well, e.g. too little variability, copied or imputed values.
-  `attribute_scores` and `patient_attribute_scores` hold signed funnel
-  z-scores per site or patient and attribute, flagged on the side(s)
-  given by `directions`. See ADR-0003.
-
-- `"ecdf"` (class `hsps_ecdf`): the paper's empirical quantile scoring.
-  Visit deviation scores are aggregated to patients with `g1` and to
-  sites with `g2`, and sites above the empirical quantile threshold from
-  [`calibrate_threshold()`](https://impala-consortium.github.io/qtldeep/reference/calibrate_threshold.md)
-  are flagged. See ADR-0007.
-
-Both classes inherit from `hsps` and keep summaries, the parameters
-learned while scoring (attribute standard deviations, residual
-covariance for Mahalanobis weighting) and the signed standardized
-residuals per visit, so
+Both result classes inherit from `hsps` and keep summaries, the
+parameters learned while scoring (attribute standard deviations,
+residual covariance for Mahalanobis weighting) and the signed
+standardized residuals per visit, so
 [`as.data.frame.hsps()`](https://impala-consortium.github.io/qtldeep/reference/as.data.frame.hsps.md)
 and
 [`inspect()`](https://impala-consortium.github.io/qtldeep/reference/inspect.md)
@@ -189,9 +196,80 @@ Observations may be missing; predictions may not be missing where a
 value is observed. A missing observation gives a missing residual. Visit
 deviation scores use the observed attributes, rescaled to all
 attributes; visits without any observed attribute are not scored. Funnel
-exposure counts observed values only. See ADR-0010.
+exposure counts observed values only.
 
 Attributes declared `"skewed"` in `types` are scored on the log scale:
 observations and predictions are transformed with `log(x + offset)`, so
 a residual is a log ratio and a doubling counts the same at low and high
-values. Predictions below 0 are set to 0 with a warning. See ADR-0013.
+values. Predictions below 0 are set to 0 with a warning.
+
+## Scoring methods
+
+`funnel()` and `quantile_threshold()` hold the settings passed as
+`method`:
+
+- `funnel()` (default; class `hsps_funnel`): visit deviation scores are
+  transformed and averaged per site; the site mean is standardized
+  against its exposure with a funnel z-score, so small sites are not
+  over-flagged. Both sides are flagged: high means the model fits the
+  site worse than expected, low means unusually well, e.g. too little
+  variability, copied or imputed values. Signed residuals give z-scores
+  per site or participant and attribute, flagged on the side(s) given by
+  `directions`.
+
+- `quantile_threshold()` (class `hsps_ecdf`): the paper's empirical
+  quantile scoring. Visit deviation scores are aggregated to
+  participants with `g1` and to sites with `g2`, and sites above the
+  empirical quantile threshold are flagged. The threshold `alpha` is in
+  deviation-score units and can be applied to new data scored with the
+  same model, see
+  [`recalibrate_rolling()`](https://impala-consortium.github.io/qtldeep/reference/recalibrate_rolling.md).
+
+## See also
+
+[`score()`](https://impala-consortium.github.io/qtldeep/reference/score.md)
+to score a fitted
+[`autoencoder()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md),
+[`inspect()`](https://impala-consortium.github.io/qtldeep/reference/inspect.md)
+and
+[`plot.hsps_funnel()`](https://impala-consortium.github.io/qtldeep/reference/plot.hsps_funnel.md)
+to explore the scores.
+
+## Examples
+
+``` r
+sim <- simulate_trial(n_sites = 10, subjects_per_site = 5, n_visits = 4,
+                      seed = 1)
+trial <- sim$data
+attrs <- sim$attributes$name
+
+# a naive model: every value is predicted by the study mean
+pred <- trial
+pred[attrs] <- lapply(trial[attrs], function(x) rep(mean(x), length(x)))
+
+# funnel scoring (default)
+scr <- hsps(trial, pred, attrs)
+scr
+#> hsps: hierarchical study prediction scores
+#>   funnel (exposure: visits, transform: log1p, thresholds: -3/-2/2/3)
+#>   sites: 10 | patients: 50 | visits: 200 
+#>   flagged sites: 1 
+#>    lower than expected:
+#>    - S001 (score -2.111)
+#>   flagged site x attribute combinations: 3 
+#>   flagged patients: 1 (1 higher, 0 lower than expected) 
+#>   flagged patient x attribute combinations: 13 
+
+# participant means as funnel exposure
+scr_patients <- hsps(trial, pred, attrs,
+                     method = funnel(exposure = "patients"))
+
+# the paper's empirical quantile scoring
+scr_ecdf <- hsps(trial, pred, attrs, method = quantile_threshold(q = 0.9))
+scr_ecdf
+#> hsps: hierarchical study prediction scores
+#>   ecdf (g1: mean, g2: trimmed, alpha: 6.554, q: 0.9)
+#>   sites: 10 | patients: 50 | visits: 200 
+#>   flagged sites: 1 of 10 
+#>    - S006 (score 7.467)
+```

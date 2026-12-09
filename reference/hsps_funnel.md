@@ -22,8 +22,8 @@ hsps_funnel(
 
 - thresholds, exposure, transform:
 
-  See `...` in
-  [`hsps()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md).
+  See
+  [`funnel()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md).
 
 ## Value
 

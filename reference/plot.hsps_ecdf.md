@@ -18,7 +18,7 @@ plot(x, ...)
   [`hsps()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md)
   or
   [`score()`](https://impala-consortium.github.io/qtldeep/reference/score.md)
-  with `method = "ecdf"`.
+  with `method = quantile_threshold()`.
 
 - ...:
 

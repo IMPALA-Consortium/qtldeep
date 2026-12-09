@@ -1,25 +1,28 @@
-# Resolve the `loss` argument to one loss per attribute
+# Reconstruction loss per attribute
 
-A single unnamed value applies everywhere; a named vector overrides the
-`"mse"` default for the listed attributes only.
+Reconstruction loss per attribute
 
 ## Usage
 
 ``` r
-build_loss_map(loss, attributes)
+build_loss_map(loss, attributes, huber_delta)
 ```
 
 ## Arguments
 
 - loss:
 
-  Loss type(s), see
-  [`ae_fit()`](https://impala-consortium.github.io/qtldeep/reference/ae_fit.md).
+  `"huber"` (default) or `"mse"` for all attributes, or a named vector
+  overriding the default for the named attributes.
 
 - attributes:
 
   Attribute names.
 
+- huber_delta:
+
+  Huber threshold on the standardized scale.
+
 ## Value
 
-Named character vector of loss types.
+Named character vector with the loss of every attribute.

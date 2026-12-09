@@ -25,8 +25,8 @@ score(x, data = NULL, env = parent.frame(), types = NULL, offsets = NULL, ...)
 
   Passed to
   [`hsps()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md):
-  `directions`, `weight`, `standardize`, `method` and the options of the
-  selected method.
+  `directions`, `weight`, `standardize` and `method`, e.g.
+  `method = quantile_threshold(q = 0.95)`.
 
 - data:
 

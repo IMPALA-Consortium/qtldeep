@@ -81,5 +81,5 @@ Plots of raw values (`"spaghetti"`, `"cumcounts"`) read the data used
 for scoring through its
 [hsps_dataref](https://impala-consortium.github.io/qtldeep/reference/hsps_dataref.md).
 Predictions are not stored; pass them as `predictions` to draw expected
-values, e.g. `predict(fit, data)` for an
+values, e.g. `predict(m, data)` for an
 [`autoencoder()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md).

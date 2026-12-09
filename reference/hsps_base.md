@@ -23,7 +23,7 @@ hsps_base(
 
 - data:
 
-  Long-format data frame of observed values, one row per visit.
+  Data frame of observed values, one row per visit.
 
 - predictions:
 
@@ -59,8 +59,7 @@ hsps_base(
   can be negative, so
   [`inspect()`](https://impala-consortium.github.io/qtldeep/reference/inspect.md)
   ratios and shares are approximate. See
-  [`deviation_scores_visit()`](https://impala-consortium.github.io/qtldeep/reference/deviation_scores_visit.md)
-  and ADR-0003.
+  [`deviation_scores_visit()`](https://impala-consortium.github.io/qtldeep/reference/deviation_scores_visit.md).
 
 - standardize:
 

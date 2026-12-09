@@ -3,10 +3,8 @@
 Trains an encoder-decoder network to compress each visit into a latent
 code and reconstruct its attribute values. The input of a visit is its
 values, which of them were observed and the days since the participant's
-first visit; the mean-squared error is computed on observed values only,
-see
-[`masked_mse()`](https://impala-consortium.github.io/qtldeep/reference/masked_mse.md)
-and ADR-0012.
+first visit. The loss is computed on observed values only, see
+[`masked_loss()`](https://impala-consortium.github.io/qtldeep/reference/masked_loss.md).
 
 ## Usage
 
@@ -20,6 +18,8 @@ ae_fit(
   lr = 0.001,
   dropout = 0.2,
   batch_size = 32L,
+  loss = "huber",
+  huber_delta = 1,
   device = "cpu",
   seed = NULL,
   verbose = TRUE
@@ -50,6 +50,16 @@ ae_fit(
 - epochs, lr, dropout, batch_size:
 
   Training hyper-parameters.
+
+- loss:
+
+  `"huber"` (default) or `"mse"` for all attributes, or a vector named
+  by attribute overriding the default, e.g. `c(lab = "mse")`.
+
+- huber_delta:
+
+  Huber threshold on the standardized scale (standard deviations);
+  default 1.
 
 - device:
 

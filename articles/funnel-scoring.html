@@ -260,28 +260,31 @@ of +0.69 at any ALT level.</p>
 gets <code>direction = "under"</code>; labs are two-sided.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">directions</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"two-sided"</span>, <span class="st">"two-sided"</span>, <span class="st">"two-sided"</span>, <span class="st">"under"</span><span class="op">)</span></span></code></pre></div>
-<p>Uneven site sizes are exactly where a funnel helps. Site exposure is
-the number of visits (the default); <code>exposure = "patients"</code>
-uses participant means instead.</p>
+<p>Uneven site sizes are exactly where a funnel helps.
+<code><a href="../reference/hsps.html">funnel()</a></code> holds the funnel settings; site exposure is the
+number of visits (the default), and
+<code>funnel(exposure = "patients")</code> uses participant means
+instead.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">exposure</span> <span class="op">&lt;-</span> <span class="st">"visits"</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="va">scoring</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hsps.html">funnel</a></span><span class="op">(</span>exposure <span class="op">=</span> <span class="st">"visits"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="lstm-autoencoder">3. LSTM autoencoder<a class="anchor" aria-label="anchor" href="#lstm-autoencoder"></a>
 </h2>
 <p><code><a href="../reference/autoencoder.html">autoencoder()</a></code> fits the LSTM autoencoder and returns the
-model. <code><a href="../reference/score.html">score()</a></code> predicts with it and scores the
-reconstructions with <code><a href="../reference/hsps.html">hsps()</a></code>, the hierarchical study
-prediction scorer. The result is an <code>hsps_funnel</code> object; it
-holds scores only, not the model.</p>
+model; <code><a href="../reference/autoencoder.html">lstm()</a></code> holds its training settings.
+<code><a href="../reference/score.html">score()</a></code> predicts with it and scores the reconstructions
+with <code><a href="../reference/hsps.html">hsps()</a></code>, the hierarchical study prediction scorer. The
+result is an <code>hsps_funnel</code> object; it holds scores only, not
+the model.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/autoencoder.html">autoencoder</a></span><span class="op">(</span></span>
 <span>  <span class="va">trial</span>, time <span class="op">=</span> <span class="st">"day"</span>, attributes <span class="op">=</span> <span class="va">attrs</span>, types <span class="op">=</span> <span class="va">types</span>,</span>
-<span>  model_args <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>epochs <span class="op">=</span> <span class="fl">20L</span>, latent_dim <span class="op">=</span> <span class="fl">4L</span>, hidden_dim <span class="op">=</span> <span class="fl">16L</span><span class="op">)</span>,</span>
+<span>  model <span class="op">=</span> <span class="fu"><a href="../reference/autoencoder.html">lstm</a></span><span class="op">(</span>epochs <span class="op">=</span> <span class="fl">20L</span>, latent_dim <span class="op">=</span> <span class="fl">4L</span>, hidden_dim <span class="op">=</span> <span class="fl">16L</span><span class="op">)</span>,</span>
 <span>  seed <span class="op">=</span> <span class="fl">1</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">scr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/score.html">score</a></span><span class="op">(</span><span class="va">m</span>, directions <span class="op">=</span> <span class="va">directions</span>, exposure <span class="op">=</span> <span class="va">exposure</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">scr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/score.html">score</a></span><span class="op">(</span><span class="va">m</span>, directions <span class="op">=</span> <span class="va">directions</span>, method <span class="op">=</span> <span class="va">scoring</span><span class="op">)</span></span>
 <span><span class="va">scr</span></span>
 <span><span class="co">#&gt; hsps: hierarchical study prediction scores</span></span>
 <span><span class="co">#&gt;   funnel (exposure: visits, transform: log1p, thresholds: -3/-2/2/3)</span></span>
@@ -289,17 +292,17 @@ holds scores only, not the model.</p>
 <span><span class="co">#&gt;   log scale: alt (offset 3), ast (offset 3.5) </span></span>
 <span><span class="co">#&gt;   flagged sites: 7 </span></span>
 <span><span class="co">#&gt;    lower than expected:</span></span>
-<span><span class="co">#&gt;    - 140 (score -2.415)</span></span>
+<span><span class="co">#&gt;    - 140 (score -2.493)</span></span>
 <span><span class="co">#&gt;    higher than expected:</span></span>
-<span><span class="co">#&gt;    - 8 (score 6.554)</span></span>
-<span><span class="co">#&gt;    - 172 (score 4.408)</span></span>
-<span><span class="co">#&gt;    - 28 (score 2.837)</span></span>
-<span><span class="co">#&gt;    - 148 (score 2.683)</span></span>
-<span><span class="co">#&gt;    - 176 (score 2.331)</span></span>
-<span><span class="co">#&gt;    - 10 (score 2.055)</span></span>
-<span><span class="co">#&gt;   flagged site x attribute combinations: 19 </span></span>
-<span><span class="co">#&gt;   flagged patients: 59 (59 higher, 0 lower than expected) </span></span>
-<span><span class="co">#&gt;   flagged patient x attribute combinations: 183</span></span></code></pre></div>
+<span><span class="co">#&gt;    - 8 (score 6.476)</span></span>
+<span><span class="co">#&gt;    - 172 (score 4.243)</span></span>
+<span><span class="co">#&gt;    - 28 (score 3.237)</span></span>
+<span><span class="co">#&gt;    - 148 (score 2.604)</span></span>
+<span><span class="co">#&gt;    - 176 (score 2.27)</span></span>
+<span><span class="co">#&gt;    - 59 (score 2.262)</span></span>
+<span><span class="co">#&gt;   flagged site x attribute combinations: 18 </span></span>
+<span><span class="co">#&gt;   flagged patients: 57 (57 higher, 0 lower than expected) </span></span>
+<span><span class="co">#&gt;   flagged patient x attribute combinations: 158</span></span></code></pre></div>
 <p>The site funnel plots each site’s mean log deviation score against
 its exposure. Limits are wide for small sites and narrow for large ones.
 Visit counts per site span more than an order of magnitude, so the
@@ -325,20 +328,20 @@ matching each attribute’s direction is flagged.</p>
 <span><span class="fu"><a href="../reference/inspect.html">inspect</a></span><span class="op">(</span><span class="va">scr</span>, site_id <span class="op">=</span> <span class="va">top_lab_site</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span>top_patients <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Inspection of site '8' (hsps)</span></span>
-<span><span class="co">#&gt;   Site deviation: mean 0.923, exposure 299, z = 6.55, flag +2 (flagged) </span></span>
+<span><span class="co">#&gt;   Site deviation: mean 0.848, exposure 299, z = 6.48, flag +2 (flagged) </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Top patients:</span></span>
 <span><span class="co">#&gt;  patient_id E_patient n_visits    z flag</span></span>
-<span><span class="co">#&gt;        1145      4.28       13 4.43    2</span></span>
-<span><span class="co">#&gt;        0678      2.96       13 3.64    2</span></span>
-<span><span class="co">#&gt;        1005      2.20       13 2.74    1</span></span>
+<span><span class="co">#&gt;        1145      4.15       13 4.51    2</span></span>
+<span><span class="co">#&gt;        0678      2.76       13 3.39    2</span></span>
+<span><span class="co">#&gt;        1005      2.23       13 2.96    1</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Top attributes (signed funnel z-score; ratio to study mean contribution; share, %):</span></span>
 <span><span class="co">#&gt;  attribute direction ratio share  metric      z flag</span></span>
-<span><span class="co">#&gt;        alt two-sided  2.37  30.4  0.3911  5.753    2</span></span>
-<span><span class="co">#&gt;        ast two-sided  2.33  29.9 -0.4717 -5.150   -2</span></span>
-<span><span class="co">#&gt;        alb two-sided  2.21  28.3 -0.0656 -1.761    0</span></span>
-<span><span class="co">#&gt;       n_ae     under  0.89  11.4  0.1316  0.927    0</span></span></code></pre></div>
+<span><span class="co">#&gt;        alt two-sided 2.485  31.9  0.4034  5.944    2</span></span>
+<span><span class="co">#&gt;        ast two-sided 2.266  29.1 -0.4196 -5.048   -2</span></span>
+<span><span class="co">#&gt;        alb two-sided 2.196  28.2 -0.0709 -2.459   -1</span></span>
+<span><span class="co">#&gt;       n_ae     under 0.831  10.7  0.3213  0.944    0</span></span></code></pre></div>
 <p>Attribute <code>ratio</code> compares the site’s mean contribution
 with the study mean, so an attribute the model fits poorly everywhere
 stays near 1; <code>share</code> expresses the ratios as percentages.
@@ -353,22 +356,22 @@ with the attribute that deviates most relative to the study:</p>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/pull.html" class="external-link">pull</a></span><span class="op">(</span><span class="va">patient_id</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/inspect.html">inspect</a></span><span class="op">(</span><span class="va">scr</span>, patient_id <span class="op">=</span> <span class="va">top_patient</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Inspection of patient '1145' at site '8' (hsps)</span></span>
-<span><span class="co">#&gt;   Patient deviation: mean 1.42, exposure 13, z = 4.43, flag +2 (flagged) </span></span>
+<span><span class="co">#&gt;   Patient deviation: mean 1.38, exposure 13, z = 4.51, flag +2 (flagged) </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Top visits:</span></span>
 <span><span class="co">#&gt;  visit score top_attribute</span></span>
-<span><span class="co">#&gt;      0 14.00           alb</span></span>
-<span><span class="co">#&gt;     28  9.68           alb</span></span>
-<span><span class="co">#&gt;      4  8.00           alb</span></span>
-<span><span class="co">#&gt;      8  6.65           alb</span></span>
-<span><span class="co">#&gt;     12  4.51           alb</span></span>
+<span><span class="co">#&gt;      0 13.13           alb</span></span>
+<span><span class="co">#&gt;     28  8.87           alb</span></span>
+<span><span class="co">#&gt;      4  8.40           alb</span></span>
+<span><span class="co">#&gt;      8  7.02           alb</span></span>
+<span><span class="co">#&gt;     12  4.99           alb</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Top attributes (signed funnel z-score; ratio to study mean contribution; share, %):</span></span>
-<span><span class="co">#&gt;  attribute direction ratio share metric      z flag</span></span>
-<span><span class="co">#&gt;        alt two-sided  2.30  14.3  0.542  2.629    1</span></span>
-<span><span class="co">#&gt;        ast two-sided  1.91  11.9 -0.667 -2.347   -1</span></span>
-<span><span class="co">#&gt;        alb two-sided 10.13  62.9 -0.121 -0.932    0</span></span>
-<span><span class="co">#&gt;       n_ae     under  1.76  10.9 -0.291 -0.603    0</span></span></code></pre></div>
+<span><span class="co">#&gt;  attribute direction ratio share  metric      z flag</span></span>
+<span><span class="co">#&gt;        alt two-sided  2.37 14.72  0.5444  2.604    1</span></span>
+<span><span class="co">#&gt;        ast two-sided  1.88 11.70 -0.6460 -2.444   -1</span></span>
+<span><span class="co">#&gt;        alb two-sided 10.25 63.73 -0.2323 -1.964    0</span></span>
+<span><span class="co">#&gt;       n_ae     under  1.58  9.85 -0.0372 -0.445    0</span></span></code></pre></div>
 <p>The same funnel at patient level uses each participant’s visits as
 exposure. The site’s participants are highlighted; all other
 participants are grey:</p>
@@ -417,7 +420,8 @@ an empirical quantile of all site scores. The spread of site scores is
 much larger for small sites, so a fixed quantile mostly catches small
 sites:</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">scr_ecdf</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/score.html">score</a></span><span class="op">(</span><span class="va">m</span>, method <span class="op">=</span> <span class="st">"ecdf"</span>, directions <span class="op">=</span> <span class="va">directions</span>, q <span class="op">=</span> <span class="fl">0.95</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">scr_ecdf</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/score.html">score</a></span><span class="op">(</span><span class="va">m</span>, directions <span class="op">=</span> <span class="va">directions</span>,</span>
+<span>                  method <span class="op">=</span> <span class="fu"><a href="../reference/hsps.html">quantile_threshold</a></span><span class="op">(</span>q <span class="op">=</span> <span class="fl">0.95</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">q95</span> <span class="op">&lt;-</span> <span class="va">scr_ecdf</span><span class="op">$</span><span class="va">threshold</span><span class="op">$</span><span class="va">alpha</span></span>
 <span><span class="va">scr_ecdf</span><span class="op">$</span><span class="va">site_scores</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>above_q95 <span class="op">=</span> <span class="va">E_site</span> <span class="op">&gt;</span> <span class="va">q95</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -430,9 +434,9 @@ sites:</p>
 <span>       colour <span class="op">=</span> <span class="st">"Above 95% quantile"</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_minimal</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <p><img src="funnel-scoring_files/figure-html/ecdf-bias-1.png" class="r-plt" alt="" width="672"></p>
-<p><code>method = "ecdf"</code> selects the paper’s empirical quantile
-scoring in <code><a href="../reference/score.html">score()</a></code> and <code><a href="../reference/hsps.html">hsps()</a></code>; see
-<code><a href="../articles/ecdf-scoring.html">vignette("ecdf-scoring")</a></code>.</p>
+<p><code>method = quantile_threshold()</code> selects the paper’s
+empirical quantile scoring in <code><a href="../reference/score.html">score()</a></code> and
+<code><a href="../reference/hsps.html">hsps()</a></code>; see <code><a href="../articles/ecdf-scoring.html">vignette("ecdf-scoring")</a></code>.</p>
 </div>
 <div class="section level2">
 <h2 id="bring-your-own-model">5. Bring your own model<a class="anchor" aria-label="anchor" href="#bring-your-own-model"></a>
@@ -457,21 +461,21 @@ negative residual.</p>
 <span>  <span class="va">response</span> <span class="op">&lt;-</span> <span class="kw">if</span> <span class="op">(</span><span class="va">a</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="va">skewed</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"log("</span>, <span class="va">a</span>, <span class="st">")"</span><span class="op">)</span> <span class="kw">else</span> <span class="va">a</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/stats/delete.response.html" class="external-link">reformulate</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"factor(visit)"</span>, <span class="st">"age"</span>, <span class="st">"sex"</span><span class="op">)</span>, <span class="va">response</span><span class="op">)</span></span>
 <span><span class="op">}</span></span>
-<span><span class="va">lab_fits</span> <span class="op">&lt;-</span> <span class="va">lab_attrs</span> <span class="op">|&gt;</span></span>
+<span><span class="va">m_labs</span> <span class="op">&lt;-</span> <span class="va">lab_attrs</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://rlang.r-lib.org/reference/set_names.html" class="external-link">set_names</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://purrr.tidyverse.org/reference/map.html" class="external-link">map</a></span><span class="op">(</span>\<span class="op">(</span><span class="va">a</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm</a></span><span class="op">(</span><span class="fu">lab_formula</span><span class="op">(</span><span class="va">a</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">trial</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">fit_ae</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm</a></span><span class="op">(</span><span class="va">n_ae</span> <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">visit</span><span class="op">)</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>, family <span class="op">=</span> <span class="va">poisson</span>,</span>
-<span>              data <span class="op">=</span> <span class="va">trial</span><span class="op">)</span></span>
+<span><span class="va">m_ae</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm</a></span><span class="op">(</span><span class="va">n_ae</span> <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">visit</span><span class="op">)</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>, family <span class="op">=</span> <span class="va">poisson</span>,</span>
+<span>            data <span class="op">=</span> <span class="va">trial</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">pred_glm</span> <span class="op">&lt;-</span> <span class="va">trial</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span></span>
-<span>    <span class="fu"><a href="https://dplyr.tidyverse.org/reference/across.html" class="external-link">across</a></span><span class="op">(</span><span class="fu"><a href="https://tidyselect.r-lib.org/reference/all_of.html" class="external-link">all_of</a></span><span class="op">(</span><span class="va">lab_attrs</span><span class="op">)</span>, \<span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">lab_fits</span><span class="op">[[</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/context.html" class="external-link">cur_column</a></span><span class="op">(</span><span class="op">)</span><span class="op">]</span><span class="op">]</span>, <span class="va">trial</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>    <span class="fu"><a href="https://dplyr.tidyverse.org/reference/across.html" class="external-link">across</a></span><span class="op">(</span><span class="fu"><a href="https://tidyselect.r-lib.org/reference/all_of.html" class="external-link">all_of</a></span><span class="op">(</span><span class="va">lab_attrs</span><span class="op">)</span>, \<span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">m_labs</span><span class="op">[[</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/context.html" class="external-link">cur_column</a></span><span class="op">(</span><span class="op">)</span><span class="op">]</span><span class="op">]</span>, <span class="va">trial</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>    <span class="fu"><a href="https://dplyr.tidyverse.org/reference/across.html" class="external-link">across</a></span><span class="op">(</span><span class="fu"><a href="https://tidyselect.r-lib.org/reference/all_of.html" class="external-link">all_of</a></span><span class="op">(</span><span class="va">skewed</span><span class="op">)</span>, <span class="va">exp</span><span class="op">)</span>,</span>
-<span>    n_ae <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit_ae</span>, newdata <span class="op">=</span> <span class="va">trial</span>, type <span class="op">=</span> <span class="st">"response"</span><span class="op">)</span></span>
+<span>    n_ae <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">m_ae</span>, newdata <span class="op">=</span> <span class="va">trial</span>, type <span class="op">=</span> <span class="st">"response"</span><span class="op">)</span></span>
 <span>  <span class="op">)</span></span>
 <span></span>
 <span><span class="va">scr_glm</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hsps.html">hsps</a></span><span class="op">(</span><span class="va">trial</span>, <span class="va">pred_glm</span>, attributes <span class="op">=</span> <span class="va">attrs</span>, types <span class="op">=</span> <span class="va">types</span>,</span>
-<span>                directions <span class="op">=</span> <span class="va">directions</span>, exposure <span class="op">=</span> <span class="va">exposure</span><span class="op">)</span></span>
+<span>                directions <span class="op">=</span> <span class="va">directions</span>, method <span class="op">=</span> <span class="va">scoring</span><span class="op">)</span></span>
 <span><span class="va">scr_glm</span></span>
 <span><span class="co">#&gt; hsps: hierarchical study prediction scores</span></span>
 <span><span class="co">#&gt;   funnel (exposure: visits, transform: log1p, thresholds: -3/-2/2/3)</span></span>
@@ -529,7 +533,7 @@ AST enter on the log scale.</p>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/bind_cols.html" class="external-link">bind_cols</a></span><span class="op">(</span><span class="fu"><a href="https://tibble.tidyverse.org/reference/as_tibble.html" class="external-link">as_tibble</a></span><span class="op">(</span><span class="va">rec</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">scr_pca</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hsps.html">hsps</a></span><span class="op">(</span><span class="va">trial</span>, <span class="va">pred_pca</span>, attributes <span class="op">=</span> <span class="va">attrs</span>, types <span class="op">=</span> <span class="va">types</span>,</span>
-<span>                directions <span class="op">=</span> <span class="va">directions</span>, exposure <span class="op">=</span> <span class="va">exposure</span><span class="op">)</span></span>
+<span>                directions <span class="op">=</span> <span class="va">directions</span>, method <span class="op">=</span> <span class="va">scoring</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">scr_pca</span>, <span class="st">"site_funnel"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="funnel-scoring_files/figure-html/pca-1.png" class="r-plt" alt="" width="672"></p>
 </div>
@@ -583,14 +587,14 @@ sites.</p>
 <tr class="even">
 <td align="left">8</td>
 <td align="left">ALT shift</td>
-<td align="left">site flagged | z = 5.8 (+2)</td>
+<td align="left">site flagged | z = 5.9 (+2)</td>
 <td align="left">site flagged | z = 3.0 (+2)</td>
 <td align="left">site flagged | z = 5.9 (+2)</td>
 </tr>
 <tr class="odd">
 <td align="left">172</td>
 <td align="left">ALT shift</td>
-<td align="left">site flagged | z = 7.9 (+2)</td>
+<td align="left">site flagged | z = 7.7 (+2)</td>
 <td align="left">site flagged | z = 6.7 (+2)</td>
 <td align="left">site flagged | z = 6.6 (+2)</td>
 </tr>
@@ -611,7 +615,7 @@ sites.</p>
 <tr class="even">
 <td align="left">140</td>
 <td align="left">AE under-reporting</td>
-<td align="left">site flagged | z = -2.9 (-1)</td>
+<td align="left">site flagged | z = -3.0 (-1)</td>
 <td align="left">- | z = -3.1 (-2)</td>
 <td align="left">site flagged | z = -1.6 (+0)</td>
 </tr>

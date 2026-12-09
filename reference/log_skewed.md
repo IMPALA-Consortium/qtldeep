@@ -1,7 +1,7 @@
 # Log scale for positive skewed attributes
 
 Transforms observations and predictions of `"skewed"` attributes with
-`log(x + offset)`, so their residuals are log ratios. See ADR-0013.
+`log(x + offset)`, so their residuals are log ratios.
 
 ## Usage
 

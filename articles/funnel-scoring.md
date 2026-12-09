@@ -207,19 +207,23 @@ AEs are a reporting risk only on the low side, so the AE attribute gets
 directions <- c("two-sided", "two-sided", "two-sided", "under")
 ```
 
-Uneven site sizes are exactly where a funnel helps. Site exposure is the
-number of visits (the default); `exposure = "patients"` uses participant
-means instead.
+Uneven site sizes are exactly where a funnel helps.
+[`funnel()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md)
+holds the funnel settings; site exposure is the number of visits (the
+default), and `funnel(exposure = "patients")` uses participant means
+instead.
 
 ``` r
 
-exposure <- "visits"
+scoring <- funnel(exposure = "visits")
 ```
 
 ## 3. LSTM autoencoder
 
 [`autoencoder()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
-fits the LSTM autoencoder and returns the model.
+fits the LSTM autoencoder and returns the model;
+[`lstm()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
+holds its training settings.
 [`score()`](https://impala-consortium.github.io/qtldeep/reference/score.md)
 predicts with it and scores the reconstructions with
 [`hsps()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md),
@@ -230,14 +234,14 @@ object; it holds scores only, not the model.
 
 m <- autoencoder(
   trial, time = "day", attributes = attrs, types = types,
-  model_args = list(epochs = 20L, latent_dim = 4L, hidden_dim = 16L),
+  model = lstm(epochs = 20L, latent_dim = 4L, hidden_dim = 16L),
   seed = 1, verbose = FALSE
 )
 ```
 
 ``` r
 
-scr <- score(m, directions = directions, exposure = exposure)
+scr <- score(m, directions = directions, method = scoring)
 scr
 #> hsps: hierarchical study prediction scores
 #>   funnel (exposure: visits, transform: log1p, thresholds: -3/-2/2/3)
@@ -245,17 +249,17 @@ scr
 #>   log scale: alt (offset 3), ast (offset 3.5) 
 #>   flagged sites: 7 
 #>    lower than expected:
-#>    - 140 (score -2.415)
+#>    - 140 (score -2.493)
 #>    higher than expected:
-#>    - 8 (score 6.554)
-#>    - 172 (score 4.408)
-#>    - 28 (score 2.837)
-#>    - 148 (score 2.683)
-#>    - 176 (score 2.331)
-#>    - 10 (score 2.055)
-#>   flagged site x attribute combinations: 19 
-#>   flagged patients: 59 (59 higher, 0 lower than expected) 
-#>   flagged patient x attribute combinations: 183
+#>    - 8 (score 6.476)
+#>    - 172 (score 4.243)
+#>    - 28 (score 3.237)
+#>    - 148 (score 2.604)
+#>    - 176 (score 2.27)
+#>    - 59 (score 2.262)
+#>   flagged site x attribute combinations: 18 
+#>   flagged patients: 57 (57 higher, 0 lower than expected) 
+#>   flagged patient x attribute combinations: 158
 ```
 
 The site funnel plots each site’s mean log deviation score against its
@@ -296,20 +300,20 @@ top_lab_site <- scr$site_funnel |>
 inspect(scr, site_id = top_lab_site) |>
   print(top_patients = 3)
 #> Inspection of site '8' (hsps)
-#>   Site deviation: mean 0.923, exposure 299, z = 6.55, flag +2 (flagged) 
+#>   Site deviation: mean 0.848, exposure 299, z = 6.48, flag +2 (flagged) 
 #> 
 #> Top patients:
 #>  patient_id E_patient n_visits    z flag
-#>        1145      4.28       13 4.43    2
-#>        0678      2.96       13 3.64    2
-#>        1005      2.20       13 2.74    1
+#>        1145      4.15       13 4.51    2
+#>        0678      2.76       13 3.39    2
+#>        1005      2.23       13 2.96    1
 #> 
 #> Top attributes (signed funnel z-score; ratio to study mean contribution; share, %):
 #>  attribute direction ratio share  metric      z flag
-#>        alt two-sided  2.37  30.4  0.3911  5.753    2
-#>        ast two-sided  2.33  29.9 -0.4717 -5.150   -2
-#>        alb two-sided  2.21  28.3 -0.0656 -1.761    0
-#>       n_ae     under  0.89  11.4  0.1316  0.927    0
+#>        alt two-sided 2.485  31.9  0.4034  5.944    2
+#>        ast two-sided 2.266  29.1 -0.4196 -5.048   -2
+#>        alb two-sided 2.196  28.2 -0.0709 -2.459   -1
+#>       n_ae     under 0.831  10.7  0.3213  0.944    0
 ```
 
 Attribute `ratio` compares the site’s mean contribution with the study
@@ -328,22 +332,22 @@ top_patient <- scr$patient_funnel |>
   pull(patient_id)
 inspect(scr, patient_id = top_patient)
 #> Inspection of patient '1145' at site '8' (hsps)
-#>   Patient deviation: mean 1.42, exposure 13, z = 4.43, flag +2 (flagged) 
+#>   Patient deviation: mean 1.38, exposure 13, z = 4.51, flag +2 (flagged) 
 #> 
 #> Top visits:
 #>  visit score top_attribute
-#>      0 14.00           alb
-#>     28  9.68           alb
-#>      4  8.00           alb
-#>      8  6.65           alb
-#>     12  4.51           alb
+#>      0 13.13           alb
+#>     28  8.87           alb
+#>      4  8.40           alb
+#>      8  7.02           alb
+#>     12  4.99           alb
 #> 
 #> Top attributes (signed funnel z-score; ratio to study mean contribution; share, %):
-#>  attribute direction ratio share metric      z flag
-#>        alt two-sided  2.30  14.3  0.542  2.629    1
-#>        ast two-sided  1.91  11.9 -0.667 -2.347   -1
-#>        alb two-sided 10.13  62.9 -0.121 -0.932    0
-#>       n_ae     under  1.76  10.9 -0.291 -0.603    0
+#>  attribute direction ratio share  metric      z flag
+#>        alt two-sided  2.37 14.72  0.5444  2.604    1
+#>        ast two-sided  1.88 11.70 -0.6460 -2.444   -1
+#>        alb two-sided 10.25 63.73 -0.2323 -1.964    0
+#>       n_ae     under  1.58  9.85 -0.0372 -0.445    0
 ```
 
 The same funnel at patient level uses each participant’s visits as
@@ -411,7 +415,8 @@ larger for small sites, so a fixed quantile mostly catches small sites:
 
 ``` r
 
-scr_ecdf <- score(m, method = "ecdf", directions = directions, q = 0.95)
+scr_ecdf <- score(m, directions = directions,
+                  method = quantile_threshold(q = 0.95))
 q95 <- scr_ecdf$threshold$alpha
 scr_ecdf$site_scores |>
   mutate(above_q95 = E_site > q95) |>
@@ -427,7 +432,8 @@ scr_ecdf$site_scores |>
 
 ![](funnel-scoring_files/figure-html/ecdf-bias-1.png)
 
-`method = "ecdf"` selects the paper’s empirical quantile scoring in
+`method = quantile_threshold()` selects the paper’s empirical quantile
+scoring in
 [`score()`](https://impala-consortium.github.io/qtldeep/reference/score.md)
 and
 [`hsps()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md);
@@ -459,21 +465,21 @@ lab_formula <- function(a) {
   response <- if (a %in% skewed) paste0("log(", a, ")") else a
   reformulate(c("factor(visit)", "age", "sex"), response)
 }
-lab_fits <- lab_attrs |>
+m_labs <- lab_attrs |>
   set_names() |>
   map(\(a) lm(lab_formula(a), data = trial))
-fit_ae <- glm(n_ae ~ factor(visit) + age + sex, family = poisson,
-              data = trial)
+m_ae <- glm(n_ae ~ factor(visit) + age + sex, family = poisson,
+            data = trial)
 
 pred_glm <- trial |>
   mutate(
-    across(all_of(lab_attrs), \(x) predict(lab_fits[[cur_column()]], trial)),
+    across(all_of(lab_attrs), \(x) predict(m_labs[[cur_column()]], trial)),
     across(all_of(skewed), exp),
-    n_ae = predict(fit_ae, newdata = trial, type = "response")
+    n_ae = predict(m_ae, newdata = trial, type = "response")
   )
 
 scr_glm <- hsps(trial, pred_glm, attributes = attrs, types = types,
-                directions = directions, exposure = exposure)
+                directions = directions, method = scoring)
 scr_glm
 #> hsps: hierarchical study prediction scores
 #>   funnel (exposure: visits, transform: log1p, thresholds: -3/-2/2/3)
@@ -542,7 +548,7 @@ pred_pca <- trial |>
   bind_cols(as_tibble(rec))
 
 scr_pca <- hsps(trial, pred_pca, attributes = attrs, types = types,
-                directions = directions, exposure = exposure)
+                directions = directions, method = scoring)
 plot(scr_pca, "site_funnel")
 ```
 
@@ -577,11 +583,11 @@ truth |>
 | site_id | anomaly | lstm | glm | pca |
 |:---|:---|:---|:---|:---|
 | 104 | ALT shift | \- \| z = 1.2 (+0) | \- \| z = 0.8 (+0) | \- \| z = 1.4 (+0) |
-| 8 | ALT shift | site flagged \| z = 5.8 (+2) | site flagged \| z = 3.0 (+2) | site flagged \| z = 5.9 (+2) |
-| 172 | ALT shift | site flagged \| z = 7.9 (+2) | site flagged \| z = 6.7 (+2) | site flagged \| z = 6.6 (+2) |
+| 8 | ALT shift | site flagged \| z = 5.9 (+2) | site flagged \| z = 3.0 (+2) | site flagged \| z = 5.9 (+2) |
+| 172 | ALT shift | site flagged \| z = 7.7 (+2) | site flagged \| z = 6.7 (+2) | site flagged \| z = 6.6 (+2) |
 | 62 | AE under-reporting | \- \| z = -1.7 (+0) | \- \| z = -1.8 (+0) | site flagged \| z = -0.8 (+0) |
 | 139 | AE under-reporting | \- \| z = -2.7 (-1) | \- \| z = -2.6 (-1) | \- \| z = -2.0 (-1) |
-| 140 | AE under-reporting | site flagged \| z = -2.9 (-1) | \- \| z = -3.1 (-2) | site flagged \| z = -1.6 (+0) |
+| 140 | AE under-reporting | site flagged \| z = -3.0 (-1) | \- \| z = -3.1 (-2) | site flagged \| z = -1.6 (+0) |
 
 ``` r
 

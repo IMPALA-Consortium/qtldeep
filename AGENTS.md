@@ -71,6 +71,10 @@ only developers. Write them so a reader without R expertise can follow.
   test or document holds several, e.g. `scr_funnel`, `scr_ecdf`,
   `scr_shuffled`; never `res`.
 
+- Name fitted models `m`, or `m_<variant>` when there are several, e.g.
+  `m_mse`, `m_lstm`, `m_ae`; never `fit`. This applies to package code,
+  tests, examples, vignettes and the README.
+
 - Name single values by what they hold, e.g. `largest_site_id`,
   `top_patient_id`, `first_subject_id`, `exposure_ratio`; name logical
   selections `in_<group>` or `is_<id>`, e.g. `in_site01`, `is_p001`.
@@ -82,8 +86,9 @@ only developers. Write them so a reader without R expertise can follow.
 
 ## Architecture decision records (ADRs)
 
-ADRs record significant decisions and why they were made. They live in
-`adr/` and are excluded from the package build.
+ADRs record significant decisions and why they were made. They are
+developer facing, not user facing. They live in `adr/` and are excluded
+from the package build.
 
 ### User control (hard rule)
 
@@ -111,6 +116,7 @@ Bug fixes, refactors and implementation details do not need an ADR.
 
 - One file per decision: `adr/NNNN-kebab-case-title.md`.
 - `NNNN` is a four-digit sequential number; never reuse or renumber.
+- The title part of a file name may change; the number never does.
 - `0000` records the decision to use ADRs.
 
 ### Template
@@ -139,7 +145,7 @@ trade-offs accepted.
 
 ## References
 
-External sources the decision relies on.
+Optional: external sources the decision relies on.
 ```
 
 ### Solution agnostic (hard rule)
@@ -157,27 +163,25 @@ code.
 
 An ADR must remain valid after renames and refactoring.
 
-### External references (required)
-
-- Cite every external source the decision relies on in **References**:
-  publications (with DOI or URL), R packages (for example torch,
-  tidyverse packages, gsm, simaerep, qcthat), standards and guidelines.
-- Cite packages and methods as a whole, not individual functions of
-  external packages.
-
 ### Direction of references
 
-- Issues, pull requests, code comments, roxygen documentation and tests
-  may cite an ADR as `ADR-NNNN`. In code, use one short comment line,
-  for example `# See ADR-0003.`
+- Issues, pull requests, code comments and tests may cite an ADR as
+  `ADR-NNNN`. In code, use one short comment line, for example
+  `# See ADR-0003.`
+- User-facing documentation never cites ADRs: no roxygen documentation,
+  vignettes or examples. The contributing section of the README may link
+  to ADRs about the way of working.
 - ADRs **never** refer to this repository’s code, issues, pull requests,
   branches or commits.
 
 ### Lifecycle
 
 - **Draft:** may be edited, on the user’s instruction.
-- **Accepted:** not edited. A change requires a new ADR, created on the
-  user’s instruction, whose Context names the ADR it replaces.
+- **Accepted:** the decision is not changed. A change of the decision
+  requires a new ADR, created on the user’s instruction, whose Context
+  names the ADR it replaces. Edits that only clarify, or make ambiguous
+  wording more specific without changing the decision, are allowed on
+  the user’s instruction.
 
 ### Style
 

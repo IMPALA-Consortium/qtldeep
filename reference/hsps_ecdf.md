@@ -27,8 +27,8 @@ hsps_ecdf(
 
 - top_k, g1, g2, trim, q, labels, metric, folds:
 
-  See `...` in
-  [`hsps()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md).
+  See
+  [`quantile_threshold()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md).
 
 ## Value
 

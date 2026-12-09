@@ -5,11 +5,10 @@ sequences. The input of a visit is its values, which of them were
 observed and its two time inputs; the encoder compresses a participant's
 visits into a latent vector (the transformed final hidden state), and
 the decoder unrolls from this code to reconstruct the values, optionally
-in reverse order. The mean-squared error is computed on observed values
-only, see
-[`masked_mse()`](https://impala-consortium.github.io/qtldeep/reference/masked_mse.md)
-and ADR-0012. An optional auxiliary head can simultaneously predict an
-outcome (e.g. a QTL metric) from the latent code.
+in reverse order. The loss is computed on observed values only, see
+[`masked_loss()`](https://impala-consortium.github.io/qtldeep/reference/masked_loss.md).
+An optional auxiliary head can simultaneously predict an outcome (e.g. a
+QTL metric) from the latent code.
 
 ## Usage
 
@@ -24,6 +23,8 @@ lstm_ae_fit(
   lr = 0.001,
   dropout = 0.2,
   batch_size = 16L,
+  loss = "huber",
+  huber_delta = 1,
   reverse = TRUE,
   aux_outcome = NULL,
   aux_weight = 0.5,
@@ -60,6 +61,16 @@ lstm_ae_fit(
 - epochs, lr, dropout, batch_size:
 
   Training hyper-parameters.
+
+- loss:
+
+  `"huber"` (default) or `"mse"` for all attributes, or a vector named
+  by attribute overriding the default, e.g. `c(lab = "mse")`.
+
+- huber_delta:
+
+  Huber threshold on the standardized scale (standard deviations);
+  default 1.
 
 - reverse:
 

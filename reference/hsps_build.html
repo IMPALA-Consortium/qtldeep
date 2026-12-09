@@ -58,8 +58,7 @@ differently.</p>
 <span>  standardize <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  types <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  offsets <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"funnel"</span>, <span class="st">"ecdf"</span><span class="op">)</span>,</span>
-<span>  <span class="va">...</span></span>
+<span>  method <span class="op">=</span> <span class="fu"><a href="hsps.html">funnel</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -68,7 +67,7 @@ differently.</p>
 
 
 <dl><dt id="arg-data">data<a class="anchor" aria-label="anchor" href="#arg-data"></a></dt>
-<dd><p>Long-format data frame of observed values, one row per visit.</p></dd>
+<dd><p>Data frame of observed values, one row per visit.</p></dd>
 
 
 <dt id="arg-predictions">predictions<a class="anchor" aria-label="anchor" href="#arg-predictions"></a></dt>
@@ -102,7 +101,7 @@ in the residuals count more. Mahalanobis helps most for per-attribute
 models such as regressions; reconstruction models leave residuals nearly
 uncorrelated. Its per-attribute contributions include cross terms and
 can be negative, so <code><a href="inspect.html">inspect()</a></code> ratios and shares are approximate. See
-<code><a href="deviation_scores_visit.html">deviation_scores_visit()</a></code> and ADR-0003.</p></dd>
+<code><a href="deviation_scores_visit.html">deviation_scores_visit()</a></code>.</p></dd>
 
 
 <dt id="arg-standardize">standardize<a class="anchor" aria-label="anchor" href="#arg-standardize"></a></dt>
@@ -124,38 +123,8 @@ positive observed value.</p></dd>
 
 
 <dt id="arg-method">method<a class="anchor" aria-label="anchor" href="#arg-method"></a></dt>
-<dd><p>Scoring method: <code>"funnel"</code> or <code>"ecdf"</code>.</p></dd>
-
-
-<dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Options of the selected method.</p>
-<p><code>"funnel"</code>:</p><ul><li><p><code>thresholds</code>: funnel z-score cut-offs, see <code><a href="flag_z.html">flag_z()</a></code>; default
-<code>c(-3, -2, 2, 3)</code>.</p></li>
-<li><p><code>exposure</code>: funnel unit, <code>"visits"</code> (default; each visit is a unit) or
-<code>"patients"</code> (patient means are the units).</p></li>
-<li><p><code>transform</code>: transformation of visit deviation scores before the
-funnel, <code>"log1p"</code> (default), <code>"log"</code> or <code>"none"</code>. Deviation scores are
-right-skewed; <code>log1p</code> tolerates the zero scores of direction masks.</p></li>
-</ul><p><code>"ecdf"</code>:</p><ul><li><p><code>top_k</code>: optional mean-of-top-k visit scoring; the visit deviation
-score is the mean of the <code>top_k</code> largest attribute contributions, so
-one strongly deviating attribute is not diluted by many others. Needs
-<code>weight = "identity"</code>; <code><a href="inspect.html">inspect()</a></code> shares still describe all
-attributes.</p></li>
-<li><p><code>g1</code>: patient-level aggregation (Equation 4), <code>"mean"</code> (default),
-<code>"median"</code>, <code>"sum"</code> or <code>"max"</code>, see <code><a href="aggregate_patient.html">aggregate_patient()</a></code>.</p></li>
-<li><p><code>g2</code>: site-level aggregation (Equation 5), <code>"mean"</code>, <code>"trimmed"</code> or
-<code>"median"</code>; if <code>NULL</code> (default), chosen from site sizes via
-<code><a href="recommend_g2.html">recommend_g2()</a></code>.</p></li>
-<li><p><code>trim</code>: trim fraction when <code>g2 = "trimmed"</code>; default 0.10.</p></li>
-<li><p><code>q</code>: target upper-tail probability for the threshold; tuned by
-cross-validation when <code>labels</code> are supplied and <code>q = NULL</code>.</p></li>
-<li><p><code>labels</code>: optional logical/0-1 vector of true site labels, named by
-site; unnamed labels must follow the sorted site identifiers.</p></li>
-<li><p><code>metric</code>: criterion for tuning <code>q</code>, <code>"f1"</code> (default), <code>"precision"</code>
-or <code>"recall"</code>.</p></li>
-<li><p><code>folds</code>: cross-validation folds; default 5.</p></li>
-</ul><p>The threshold <code>alpha</code> is in deviation-score units and can be applied to
-new data scored with the same model, see <code><a href="recalibrate_rolling.html">recalibrate_rolling()</a></code>.</p></dd>
+<dd><p>Scoring method settings from <code><a href="hsps.html">funnel()</a></code> (default) or
+<code><a href="hsps.html">quantile_threshold()</a></code>, see section Scoring methods.</p></dd>
 
 </dl></div>
     <div class="section level2">

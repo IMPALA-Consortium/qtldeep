@@ -5,10 +5,16 @@
 - [`as.data.frame(`*`<hsps>`*`)`](https://impala-consortium.github.io/qtldeep/reference/as.data.frame.hsps.md)
   : Visit-level deviation scores as a data frame
 - [`autoencoder()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
+  [`predict(`*`<qtldeep_autoencoder>`*`)`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
+  [`print(`*`<qtldeep_autoencoder>`*`)`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
+  [`feedforward()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
+  [`lstm()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
   : Fit an autoencoder to trial data
 - [`benchmark()`](https://impala-consortium.github.io/qtldeep/reference/benchmark.md)
   : Benchmark anomaly-detection methods on a simulated trial
-- [`hsps()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md)
+- [`funnel()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md)
+  [`hsps()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md)
+  [`quantile_threshold()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md)
   : Hierarchical study prediction scores (hsps)
 - [`as.data.frame(`*`<hsps_dataref>`*`)`](https://impala-consortium.github.io/qtldeep/reference/hsps_dataref.md)
   [`print(`*`<hsps_dataref>`*`)`](https://impala-consortium.github.io/qtldeep/reference/hsps_dataref.md)
@@ -26,8 +32,6 @@
   : Plot empirical quantile site scores
 - [`plot(`*`<hsps_funnel>`*`)`](https://impala-consortium.github.io/qtldeep/reference/plot.hsps_funnel.md)
   : Plot funnel scores
-- [`predict(`*`<qtldeep_autoencoder>`*`)`](https://impala-consortium.github.io/qtldeep/reference/predict.qtldeep_autoencoder.md)
-  : Predictions of a fitted autoencoder
 - [`qtl_trial`](https://impala-consortium.github.io/qtldeep/reference/qtl_trial.md)
   [`qtl_trial_labels`](https://impala-consortium.github.io/qtldeep/reference/qtl_trial.md)
   : Example simulated clinical trial data

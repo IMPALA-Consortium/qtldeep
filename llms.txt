@@ -29,8 +29,8 @@ levels.
 
 By default, site scores are funnel z-scores that account for site
 exposure and are flagged at fixed cut-offs (-3, -2, 2, 3); the paper’s
-empirical quantile scoring is available with `method = "ecdf"`. Model
-fitting and scoring are separate:
+empirical quantile scoring is available with
+`method = quantile_threshold()`. Model fitting and scoring are separate:
 [`autoencoder()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
 fits the model and
 [`score()`](https://impala-consortium.github.io/qtldeep/reference/score.md)
@@ -69,7 +69,7 @@ m <- autoencoder(trial,
                  time = "day",
                  attributes = sim$attributes$name,
                  n_runs = 3, seed = 123,
-                 model_args = list(epochs = 15))
+                 model = lstm(epochs = 15))
 scr <- score(m, directions = c(rep("two-sided", 4), "under", "under"))
 scr
 plot(scr)
@@ -92,7 +92,7 @@ inspect(scr, patient_id = dd$patients$patient_id[1])
 as.data.frame(scr, site_id = flagged[1])
 
 # the paper's empirical quantile scoring of the same model
-plot(score(m, method = "ecdf", q = 0.9))
+plot(score(m, method = quantile_threshold(q = 0.9)))
 ```
 
 ## Package map
@@ -100,8 +100,10 @@ plot(score(m, method = "ecdf", q = 0.9))
 | Function | Purpose |
 |----|----|
 | [`autoencoder()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md) | fit a feed-forward or LSTM autoencoder (ensemble); [`predict()`](https://rdrr.io/r/stats/predict.html) |
+| [`lstm()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md), [`feedforward()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md) | model and training settings for [`autoencoder()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md) |
 | [`score()`](https://impala-consortium.github.io/qtldeep/reference/score.md) | score a fitted model with [`hsps()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md) |
-| [`hsps()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md) | hierarchical study prediction scores for predictions from any model; `method = "funnel"` or `"ecdf"` |
+| [`hsps()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md) | hierarchical study prediction scores for predictions from any model |
+| [`funnel()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md), [`quantile_threshold()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md) | scoring method settings for [`hsps()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md) and [`score()`](https://impala-consortium.github.io/qtldeep/reference/score.md) |
 | [`plot()`](https://rdrr.io/r/graphics/plot.default.html) | funnel scores: `what =` site/patient (attribute) funnels, spaghetti, cumulative counts; ECDF scores: sorted site scores |
 | [`inspect()`](https://impala-consortium.github.io/qtldeep/reference/inspect.md) | site or patient alert -\> patients or visits, attributes |
 | [`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) | visit-level scores, contributions and residuals from a scoring result |
@@ -122,10 +124,16 @@ coverage.
 - [`as.data.frame(`*`<hsps>`*`)`](https://impala-consortium.github.io/qtldeep/reference/as.data.frame.hsps.md)
   : Visit-level deviation scores as a data frame
 - [`autoencoder()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
+  [`predict(`*`<qtldeep_autoencoder>`*`)`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
+  [`print(`*`<qtldeep_autoencoder>`*`)`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
+  [`feedforward()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
+  [`lstm()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
   : Fit an autoencoder to trial data
 - [`benchmark()`](https://impala-consortium.github.io/qtldeep/reference/benchmark.md)
   : Benchmark anomaly-detection methods on a simulated trial
-- [`hsps()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md)
+- [`funnel()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md)
+  [`hsps()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md)
+  [`quantile_threshold()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md)
   : Hierarchical study prediction scores (hsps)
 - [`as.data.frame(`*`<hsps_dataref>`*`)`](https://impala-consortium.github.io/qtldeep/reference/hsps_dataref.md)
   [`print(`*`<hsps_dataref>`*`)`](https://impala-consortium.github.io/qtldeep/reference/hsps_dataref.md)
@@ -143,8 +151,6 @@ coverage.
   : Plot empirical quantile site scores
 - [`plot(`*`<hsps_funnel>`*`)`](https://impala-consortium.github.io/qtldeep/reference/plot.hsps_funnel.md)
   : Plot funnel scores
-- [`predict(`*`<qtldeep_autoencoder>`*`)`](https://impala-consortium.github.io/qtldeep/reference/predict.qtldeep_autoencoder.md)
-  : Predictions of a fitted autoencoder
 - [`qtl_trial`](https://impala-consortium.github.io/qtldeep/reference/qtl_trial.md)
   [`qtl_trial_labels`](https://impala-consortium.github.io/qtldeep/reference/qtl_trial.md)
   : Example simulated clinical trial data

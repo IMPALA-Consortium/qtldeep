@@ -1,6 +1,6 @@
-# Check data against the data requirements (ADR-0009)
+# Check data against the data requirements
 
-Check data against the data requirements (ADR-0009)
+Check data against the data requirements
 
 ## Usage
 

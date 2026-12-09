@@ -4,7 +4,6 @@ Learns from training data how attributes are transformed and
 standardized and how time is scaled. The result is stored with the model
 and reapplied unchanged to new data with
 [`prep_apply()`](https://impala-consortium.github.io/qtldeep/reference/prep_apply.md).
-See ADR-0011.
 
 ## Usage
 
