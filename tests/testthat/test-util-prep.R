@@ -137,33 +137,35 @@ test_that("input that breaks the data requirements is rejected (#10)", {
   # Valid data
   data <- make_prep_data()
   # Prepare data with lab and alt
-  fit <- function(data, types = NULL) {
+  prepare <- function(data, types = NULL) {
     prep_fit(data, keys, time = "day", attributes = c("lab", "alt"),
              types = types)
   }
 
   # The same participant and visit twice
   duplicated_visit <- bind_rows(data, slice(data, 1))
-  expect_error(fit(duplicated_visit), "Duplicated participant and visit")
+  expect_error(prepare(duplicated_visit), "Duplicated participant and visit")
   # A participant at two sites
   two_sites <- data %>%
     mutate(site_id = if_else(subject_id == "A" & visit == 3, "site02",
                              site_id))
-  expect_error(fit(two_sites), "more than one site")
+  expect_error(prepare(two_sites), "more than one site")
   # Two visits of a participant on the same day
   same_day <- data %>%
     mutate(day = if_else(subject_id == "A" & visit == 3, 3, day))
-  expect_error(fit(same_day), "same date or study day")
+  expect_error(prepare(same_day), "same date or study day")
   # A negative value of a skewed attribute
   negative <- data %>%
     mutate(alt = if_else(subject_id == "B" & visit == 1, -1, alt))
-  expect_error(fit(negative, types = c(alt = "skewed")), "Negative values")
+  expect_error(prepare(negative, types = c(alt = "skewed")),
+               "Negative values")
   # A visit without any observed attribute
   empty_visit <- data %>%
     mutate(alt = if_else(subject_id == "A" & visit == 2, NA_real_, alt))
-  expect_error(fit(empty_visit), "without any observed attribute")
+  expect_error(prepare(empty_visit), "without any observed attribute")
   # A data type that is not supported
-  expect_error(fit(data, types = c(alt = "binary")), "Unsupported data types")
+  expect_error(prepare(data, types = c(alt = "binary")),
+               "Unsupported data types")
 })
 
 test_that("preparation checks columns, types and time", {

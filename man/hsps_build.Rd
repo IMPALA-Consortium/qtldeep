@@ -15,12 +15,11 @@ hsps_build(
   standardize = TRUE,
   types = NULL,
   offsets = NULL,
-  method = c("funnel", "ecdf"),
-  ...
+  method = funnel()
 )
 }
 \arguments{
-\item{data}{Long-format data frame of observed values, one row per visit.}
+\item{data}{Data frame of observed values, one row per visit.}
 
 \item{predictions}{Data frame with the same identifier columns and one
 column per attribute holding predictions on the observation scale.
@@ -42,7 +41,7 @@ in the residuals count more. Mahalanobis helps most for per-attribute
 models such as regressions; reconstruction models leave residuals nearly
 uncorrelated. Its per-attribute contributions include cross terms and
 can be negative, so \code{\link[=inspect]{inspect()}} ratios and shares are approximate. See
-\code{\link[=deviation_scores_visit]{deviation_scores_visit()}} and ADR-0003.}
+\code{\link[=deviation_scores_visit]{deviation_scores_visit()}}.}
 
 \item{standardize}{Divide observations and predictions by the pooled
 standard deviation of each observed attribute so attributes measured in
@@ -56,45 +55,8 @@ values); attributes not named are continuous.}
 \code{log(x + offset)}; skewed attributes not named get half their smallest
 positive observed value.}
 
-\item{method}{Scoring method: \code{"funnel"} or \code{"ecdf"}.}
-
-\item{...}{Options of the selected method.
-
-\code{"funnel"}:
-\itemize{
-\item \code{thresholds}: funnel z-score cut-offs, see \code{\link[=flag_z]{flag_z()}}; default
-\code{c(-3, -2, 2, 3)}.
-\item \code{exposure}: funnel unit, \code{"visits"} (default; each visit is a unit) or
-\code{"patients"} (patient means are the units).
-\item \code{transform}: transformation of visit deviation scores before the
-funnel, \code{"log1p"} (default), \code{"log"} or \code{"none"}. Deviation scores are
-right-skewed; \code{log1p} tolerates the zero scores of direction masks.
-}
-
-\code{"ecdf"}:
-\itemize{
-\item \code{top_k}: optional mean-of-top-k visit scoring; the visit deviation
-score is the mean of the \code{top_k} largest attribute contributions, so
-one strongly deviating attribute is not diluted by many others. Needs
-\code{weight = "identity"}; \code{\link[=inspect]{inspect()}} shares still describe all
-attributes.
-\item \code{g1}: patient-level aggregation (Equation 4), \code{"mean"} (default),
-\code{"median"}, \code{"sum"} or \code{"max"}, see \code{\link[=aggregate_patient]{aggregate_patient()}}.
-\item \code{g2}: site-level aggregation (Equation 5), \code{"mean"}, \code{"trimmed"} or
-\code{"median"}; if \code{NULL} (default), chosen from site sizes via
-\code{\link[=recommend_g2]{recommend_g2()}}.
-\item \code{trim}: trim fraction when \code{g2 = "trimmed"}; default 0.10.
-\item \code{q}: target upper-tail probability for the threshold; tuned by
-cross-validation when \code{labels} are supplied and \code{q = NULL}.
-\item \code{labels}: optional logical/0-1 vector of true site labels, named by
-site; unnamed labels must follow the sorted site identifiers.
-\item \code{metric}: criterion for tuning \code{q}, \code{"f1"} (default), \code{"precision"}
-or \code{"recall"}.
-\item \code{folds}: cross-validation folds; default 5.
-}
-
-The threshold \code{alpha} is in deviation-score units and can be applied to
-new data scored with the same model, see \code{\link[=recalibrate_rolling]{recalibrate_rolling()}}.}
+\item{method}{Scoring method settings from \code{funnel()} (default) or
+\code{quantile_threshold()}, see section Scoring methods.}
 }
 \value{
 An \code{hsps_funnel} or \code{hsps_ecdf} object.

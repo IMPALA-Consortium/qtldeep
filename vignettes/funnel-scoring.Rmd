@@ -62,17 +62,18 @@ source(
 ```{r clindata-trial, child = "_clindata-trial.md"}
 ```
 
-Uneven site sizes are exactly where a funnel helps. Site exposure is the
-number of visits (the default); `exposure = "patients"` uses participant
-means instead.
+Uneven site sizes are exactly where a funnel helps. `funnel()` holds the
+funnel settings; site exposure is the number of visits (the default), and
+`funnel(exposure = "patients")` uses participant means instead.
 
 ```{r settings}
-exposure <- "visits"
+scoring <- funnel(exposure = "visits")
 ```
 
 ## 3. LSTM autoencoder
 
-`autoencoder()` fits the LSTM autoencoder and returns the model.
+`autoencoder()` fits the LSTM autoencoder and returns the model; `lstm()`
+holds its training settings.
 `score()` predicts with it and scores the reconstructions with `hsps()`,
 the hierarchical study prediction scorer. The result is an `hsps_funnel`
 object; it holds scores only, not the model.
@@ -80,13 +81,13 @@ object; it holds scores only, not the model.
 ```{r lstm, results = "hide"}
 m <- autoencoder(
   trial, time = "day", attributes = attrs, types = types,
-  model_args = list(epochs = 20L, latent_dim = 4L, hidden_dim = 16L),
+  model = lstm(epochs = 20L, latent_dim = 4L, hidden_dim = 16L),
   seed = 1, verbose = FALSE
 )
 ```
 
 ```{r lstm-score}
-scr <- score(m, directions = directions, exposure = exposure)
+scr <- score(m, directions = directions, method = scoring)
 scr
 ```
 
@@ -185,7 +186,8 @@ empirical quantile of all site scores. The spread of site scores is much
 larger for small sites, so a fixed quantile mostly catches small sites:
 
 ```{r ecdf-bias}
-scr_ecdf <- score(m, method = "ecdf", directions = directions, q = 0.95)
+scr_ecdf <- score(m, directions = directions,
+                  method = quantile_threshold(q = 0.95))
 q95 <- scr_ecdf$threshold$alpha
 scr_ecdf$site_scores |>
   mutate(above_q95 = E_site > q95) |>
@@ -199,8 +201,8 @@ scr_ecdf$site_scores |>
   theme_minimal()
 ```
 
-`method = "ecdf"` selects the paper's empirical quantile scoring in
-`score()` and `hsps()`; see `vignette("ecdf-scoring")`.
+`method = quantile_threshold()` selects the paper's empirical quantile
+scoring in `score()` and `hsps()`; see `vignette("ecdf-scoring")`.
 
 ## 5. Bring your own model
 
@@ -224,21 +226,21 @@ lab_formula <- function(a) {
   response <- if (a %in% skewed) paste0("log(", a, ")") else a
   reformulate(c("factor(visit)", "age", "sex"), response)
 }
-lab_fits <- lab_attrs |>
+m_labs <- lab_attrs |>
   set_names() |>
   map(\(a) lm(lab_formula(a), data = trial))
-fit_ae <- glm(n_ae ~ factor(visit) + age + sex, family = poisson,
-              data = trial)
+m_ae <- glm(n_ae ~ factor(visit) + age + sex, family = poisson,
+            data = trial)
 
 pred_glm <- trial |>
   mutate(
-    across(all_of(lab_attrs), \(x) predict(lab_fits[[cur_column()]], trial)),
+    across(all_of(lab_attrs), \(x) predict(m_labs[[cur_column()]], trial)),
     across(all_of(skewed), exp),
-    n_ae = predict(fit_ae, newdata = trial, type = "response")
+    n_ae = predict(m_ae, newdata = trial, type = "response")
   )
 
 scr_glm <- hsps(trial, pred_glm, attributes = attrs, types = types,
-                directions = directions, exposure = exposure)
+                directions = directions, method = scoring)
 scr_glm
 ```
 
@@ -282,7 +284,7 @@ pred_pca <- trial |>
   bind_cols(as_tibble(rec))
 
 scr_pca <- hsps(trial, pred_pca, attributes = attrs, types = types,
-                directions = directions, exposure = exposure)
+                directions = directions, method = scoring)
 plot(scr_pca, "site_funnel")
 ```
 

@@ -43,8 +43,7 @@ build_loss_map <- function(loss, attributes, huber_delta) {
 #' `e^2` if `|e| <= delta`, else `2 * delta * |e| - delta^2`. Losses are
 #' averaged over the observed cells of each attribute, then over the
 #' attributes with at least one observed cell, so missing values and padding
-#' contribute nothing and an often missing attribute keeps its weight. See
-#' ADR-0012 and ADR-0014.
+#' contribute nothing and an often missing attribute keeps its weight.
 #'
 #' @param yhat,y Predicted and observed tensors, (N, p) or (N, T, p).
 #' @param mask Tensor of the same shape, 1 where `y` was observed.
@@ -53,6 +52,7 @@ build_loss_map <- function(loss, attributes, huber_delta) {
 #' @return A scalar loss tensor.
 #' @keywords internal
 masked_loss <- function(yhat, y, mask, loss_map, huber_delta = 1) {
+  # See ADR-0012 and ADR-0014.
   error <- yhat - y
   squared <- error^2
   absolute <- error$abs()
@@ -111,7 +111,7 @@ ae_net <- torch::nn_module(
 #' code and reconstruct its attribute values. The input of a visit is its
 #' values, which of them were observed and the days since the participant's
 #' first visit. The loss is computed on observed values only, see
-#' [masked_loss()], ADR-0012 and ADR-0014.
+#' [masked_loss()].
 #'
 #' @param prepared Prepared data from [prep_apply()]; uses `rows`,
 #'   `rows_mask` and `rows_time`.

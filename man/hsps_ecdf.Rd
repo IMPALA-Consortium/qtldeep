@@ -19,7 +19,7 @@ hsps_ecdf(
 \arguments{
 \item{base}{Output of \code{\link[=hsps_base]{hsps_base()}}.}
 
-\item{top_k, g1, g2, trim, q, labels, metric, folds}{See \code{...} in \code{\link[=hsps]{hsps()}}.}
+\item{top_k, g1, g2, trim, q, labels, metric, folds}{See \code{\link[=quantile_threshold]{quantile_threshold()}}.}
 }
 \value{
 An \code{hsps_ecdf} object.

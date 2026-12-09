@@ -24,7 +24,7 @@ A \code{qtldeep_prep} object.
 \description{
 Learns from training data how attributes are transformed and standardized
 and how time is scaled. The result is stored with the model and reapplied
-unchanged to new data with \code{\link[=prep_apply]{prep_apply()}}. See ADR-0011.
+unchanged to new data with \code{\link[=prep_apply]{prep_apply()}}.
 }
 \details{
 \itemize{

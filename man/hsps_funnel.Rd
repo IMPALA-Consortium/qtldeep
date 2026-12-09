@@ -14,7 +14,7 @@ hsps_funnel(
 \arguments{
 \item{base}{Output of \code{\link[=hsps_base]{hsps_base()}}.}
 
-\item{thresholds, exposure, transform}{See \code{...} in \code{\link[=hsps]{hsps()}}.}
+\item{thresholds, exposure, transform}{See \code{\link[=funnel]{funnel()}}.}
 }
 \value{
 An \code{hsps_funnel} object.

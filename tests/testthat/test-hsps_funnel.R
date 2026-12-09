@@ -85,7 +85,8 @@ test_that("exposure and transform options are honoured", {
   data <- simulated$data
   pred <- simulated$pred
   scr_visits <- hsps(data, pred, c("lab", "ae"))
-  scr_patients <- hsps(data, pred, c("lab", "ae"), exposure = "patients")
+  scr_patients <- hsps(data, pred, c("lab", "ae"),
+                       method = funnel(exposure = "patients"))
   patients_per_site <- data %>%
     summarise(n_patients = n_distinct(subject_id), .by = site_id)
   exposures <- scr_patients$site_funnel %>%
@@ -93,8 +94,10 @@ test_that("exposure and transform options are honoured", {
   expect_equal(exposures$exposure, exposures$n_patients)
   expect_equal(scr_visits$site_funnel$exposure,
                4L * scr_patients$site_funnel$exposure)
-  expect_error(hsps(data, data, c("lab", "ae"), transform = "log"),
+  expect_error(hsps(data, data, c("lab", "ae"),
+                    method = funnel(transform = "log")),
                "log1p")
+  expect_error(funnel(thresholds = c(2, 3)), "4 increasing")
 })
 
 test_that("patient funnel scores patients with visits as exposure", {
@@ -350,10 +353,12 @@ test_that("log and untransformed deviation scores are scored and plotted", {
   simulated <- make_scoring_data()
   data <- simulated$data
   pred <- simulated$pred
-  scr_log <- hsps(data, pred, c("lab", "ae"), transform = "log")
+  scr_log <- hsps(data, pred, c("lab", "ae"),
+                  method = funnel(transform = "log"))
   expect_equal(scr_log$transform, "log")
   expect_plot_builds(plot(scr_log))
-  scr_none <- hsps(data, pred, c("lab", "ae"), transform = "none")
+  scr_none <- hsps(data, pred, c("lab", "ae"),
+                   method = funnel(transform = "none"))
   expect_equal(scr_none$transform, "none")
   expect_plot_builds(plot(scr_none))
   scr_over <- hsps(data, pred, c("lab", "ae"), directions = c("over", "under"))
@@ -457,12 +462,14 @@ test_that("missing values work with log transform and patient exposure", {
     mutate(lab = if_else(subject_id == "p001", NA_real_, lab),
            ae = if_else(subject_id == "p001" & visit == 1L, NA_integer_, ae))
   pred <- simulated$pred
-  scr_log <- hsps(data, pred, c("lab", "ae"), transform = "log")
+  scr_log <- hsps(data, pred, c("lab", "ae"),
+                  method = funnel(transform = "log"))
   p001_visit1_score <- as.data.frame(scr_log, patient_id = "p001") %>%
     filter(visit == 1L) %>%
     pull(score)
   expect_true(is.na(p001_visit1_score))
-  scr_patients <- hsps(data, pred, c("lab", "ae"), exposure = "patients")
+  scr_patients <- hsps(data, pred, c("lab", "ae"),
+                       method = funnel(exposure = "patients"))
   site01_lab_exposure <- scr_patients$attribute_scores %>%
     filter(site_id == "site01", attribute == "lab") %>%
     pull(exposure)

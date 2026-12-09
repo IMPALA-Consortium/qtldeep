@@ -4,7 +4,7 @@ prep_types_valid <- c("continuous", "skewed")
 #'
 #' Learns from training data how attributes are transformed and standardized
 #' and how time is scaled. The result is stored with the model and reapplied
-#' unchanged to new data with [prep_apply()]. See ADR-0011.
+#' unchanged to new data with [prep_apply()].
 #'
 #' * `"continuous"` attributes are standardized.
 #' * `"skewed"` (positive and skewed) attributes are log-transformed,
@@ -23,6 +23,7 @@ prep_types_valid <- c("continuous", "skewed")
 #' @return A `qtldeep_prep` object.
 #' @keywords internal
 prep_fit <- function(data, keys, time, attributes, types = NULL) {
+  # See ADR-0011.
   types <- check_prep_types(types, attributes)
   check_prep_data(data, keys, time, attributes, types)
   x <- prep_matrix(data, attributes)
@@ -207,7 +208,7 @@ check_prep_types <- function(types, attributes) {
   out
 }
 
-#' Check data against the data requirements (ADR-0009)
+#' Check data against the data requirements
 #'
 #' @inheritParams prep_fit
 #' @param types Data type of every attribute.
@@ -215,6 +216,7 @@ check_prep_types <- function(types, attributes) {
 #'   visits.
 #' @keywords internal
 check_prep_data <- function(data, keys, time, attributes, types) {
+  # See ADR-0009.
   stopifnot(is.data.frame(data))
   missing_cols <- setdiff(c(unname(keys), time, attributes), names(data))
   if (length(missing_cols) > 0L) {

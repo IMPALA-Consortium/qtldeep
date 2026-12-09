@@ -6,21 +6,7 @@
 #' sites and patients with the selected `method`. [score()] does the same for
 #' a fitted [autoencoder()].
 #'
-#' * `"funnel"` (class `hsps_funnel`): visit deviation scores are transformed
-#'   (default `log1p`) and averaged per site; the site mean is standardized
-#'   against its exposure with [funnel_score()], so small sites are not
-#'   over-flagged. Both sides are flagged: high means the model fits the site
-#'   worse than expected, low means unusually well, e.g. too little
-#'   variability, copied or imputed values. `attribute_scores` and
-#'   `patient_attribute_scores` hold signed funnel z-scores per site or
-#'   patient and attribute, flagged on the side(s) given by `directions`.
-#'   See ADR-0003.
-#' * `"ecdf"` (class `hsps_ecdf`): the paper's empirical quantile scoring.
-#'   Visit deviation scores are aggregated to patients with `g1` and to sites
-#'   with `g2`, and sites above the empirical quantile threshold from
-#'   [calibrate_threshold()] are flagged. See ADR-0007.
-#'
-#' Both classes inherit from `hsps` and keep summaries, the parameters
+#' Both result classes inherit from `hsps` and keep summaries, the parameters
 #' learned while scoring (attribute standard deviations, residual covariance
 #' for Mahalanobis weighting) and the signed standardized residuals per
 #' visit, so [as.data.frame.hsps()] and [inspect()] need neither data nor
@@ -33,14 +19,32 @@
 #' is observed. A missing observation gives a missing residual. Visit
 #' deviation scores use the observed attributes, rescaled to all attributes;
 #' visits without any observed attribute are not scored. Funnel exposure
-#' counts observed values only. See ADR-0010.
+#' counts observed values only.
 #'
 #' Attributes declared `"skewed"` in `types` are scored on the log scale:
 #' observations and predictions are transformed with `log(x + offset)`, so a
 #' residual is a log ratio and a doubling counts the same at low and high
-#' values. Predictions below 0 are set to 0 with a warning. See ADR-0013.
+#' values. Predictions below 0 are set to 0 with a warning.
 #'
-#' @param data Long-format data frame of observed values, one row per visit.
+#' @section Scoring methods:
+#' `funnel()` and `quantile_threshold()` hold the settings passed as
+#' `method`:
+#' * `funnel()` (default; class `hsps_funnel`): visit deviation scores are
+#'   transformed and averaged per site; the site mean is standardized against
+#'   its exposure with a funnel z-score, so small sites are not over-flagged.
+#'   Both sides are flagged: high means the model fits the site worse than
+#'   expected, low means unusually well, e.g. too little variability, copied
+#'   or imputed values. Signed residuals give z-scores per site or
+#'   participant and attribute, flagged on the side(s) given by
+#'   `directions`.
+#' * `quantile_threshold()` (class `hsps_ecdf`): the paper's empirical
+#'   quantile scoring. Visit deviation scores are aggregated to participants
+#'   with `g1` and to sites with `g2`, and sites above the empirical quantile
+#'   threshold are flagged. The threshold `alpha` is in deviation-score units
+#'   and can be applied to new data scored with the same model, see
+#'   [recalibrate_rolling()].
+#'
+#' @param data Data frame of observed values, one row per visit.
 #' @param predictions Data frame with the same identifier columns and one
 #'   column per attribute holding predictions on the observation scale.
 #'   Rows are matched to `data` by the identifier columns.
@@ -53,7 +57,7 @@
 #'   models such as regressions; reconstruction models leave residuals nearly
 #'   uncorrelated. Its per-attribute contributions include cross terms and
 #'   can be negative, so [inspect()] ratios and shares are approximate. See
-#'   [deviation_scores_visit()] and ADR-0003.
+#'   [deviation_scores_visit()].
 #' @param standardize Divide observations and predictions by the pooled
 #'   standard deviation of each observed attribute so attributes measured in
 #'   different units are comparable.
@@ -63,40 +67,8 @@
 #' @param offsets Optional named offsets of skewed attributes for
 #'   `log(x + offset)`; skewed attributes not named get half their smallest
 #'   positive observed value.
-#' @param method Scoring method: `"funnel"` or `"ecdf"`.
-#' @param ... Options of the selected method.
-#'
-#'   `"funnel"`:
-#'   * `thresholds`: funnel z-score cut-offs, see [flag_z()]; default
-#'     `c(-3, -2, 2, 3)`.
-#'   * `exposure`: funnel unit, `"visits"` (default; each visit is a unit) or
-#'     `"patients"` (patient means are the units).
-#'   * `transform`: transformation of visit deviation scores before the
-#'     funnel, `"log1p"` (default), `"log"` or `"none"`. Deviation scores are
-#'     right-skewed; `log1p` tolerates the zero scores of direction masks.
-#'
-#'   `"ecdf"`:
-#'   * `top_k`: optional mean-of-top-k visit scoring; the visit deviation
-#'     score is the mean of the `top_k` largest attribute contributions, so
-#'     one strongly deviating attribute is not diluted by many others. Needs
-#'     `weight = "identity"`; [inspect()] shares still describe all
-#'     attributes.
-#'   * `g1`: patient-level aggregation (Equation 4), `"mean"` (default),
-#'     `"median"`, `"sum"` or `"max"`, see [aggregate_patient()].
-#'   * `g2`: site-level aggregation (Equation 5), `"mean"`, `"trimmed"` or
-#'     `"median"`; if `NULL` (default), chosen from site sizes via
-#'     [recommend_g2()].
-#'   * `trim`: trim fraction when `g2 = "trimmed"`; default 0.10.
-#'   * `q`: target upper-tail probability for the threshold; tuned by
-#'     cross-validation when `labels` are supplied and `q = NULL`.
-#'   * `labels`: optional logical/0-1 vector of true site labels, named by
-#'     site; unnamed labels must follow the sorted site identifiers.
-#'   * `metric`: criterion for tuning `q`, `"f1"` (default), `"precision"`
-#'     or `"recall"`.
-#'   * `folds`: cross-validation folds; default 5.
-#'
-#'   The threshold `alpha` is in deviation-score units and can be applied to
-#'   new data scored with the same model, see [recalibrate_rolling()].
+#' @param method Scoring method settings from `funnel()` (default) or
+#'   `quantile_threshold()`, see section Scoring methods.
 #'
 #' @return An object of class `c("hsps_funnel", "hsps")` with `site_funnel`,
 #'   `patient_funnel`, `attribute_scores`, `patient_attribute_scores` and
@@ -104,6 +76,34 @@
 #'   `site_scores`, `threshold` and `flags`; both with the learned `params`,
 #'   `residuals` (one row per visit), the data reference `data_ref`,
 #'   `counts`, `method` and the scoring settings.
+#'
+#'   `funnel()` and `quantile_threshold()` return the settings as objects of
+#'   class `qtldeep_funnel` or `qtldeep_quantile_threshold`.
+#'
+#' @seealso [score()] to score a fitted [autoencoder()], [inspect()] and
+#'   [plot.hsps_funnel()] to explore the scores.
+#'
+#' @examples
+#' sim <- simulate_trial(n_sites = 10, subjects_per_site = 5, n_visits = 4,
+#'                       seed = 1)
+#' trial <- sim$data
+#' attrs <- sim$attributes$name
+#'
+#' # a naive model: every value is predicted by the study mean
+#' pred <- trial
+#' pred[attrs] <- lapply(trial[attrs], function(x) rep(mean(x), length(x)))
+#'
+#' # funnel scoring (default)
+#' scr <- hsps(trial, pred, attrs)
+#' scr
+#'
+#' # participant means as funnel exposure
+#' scr_patients <- hsps(trial, pred, attrs,
+#'                      method = funnel(exposure = "patients"))
+#'
+#' # the paper's empirical quantile scoring
+#' scr_ecdf <- hsps(trial, pred, attrs, method = quantile_threshold(q = 0.9))
+#' scr_ecdf
 #' @export
 hsps <- function(data,
                  predictions,
@@ -116,14 +116,13 @@ hsps <- function(data,
                  standardize = TRUE,
                  types = NULL,
                  offsets = NULL,
-                 method = c("funnel", "ecdf"),
-                 ...) {
+                 method = funnel()) {
   keys <- c(site_id = site_id, subject_id = subject_id, visit = visit)
   ref <- data_ref(data, substitute(data), c(unname(keys), attributes))
   hsps_build(data, predictions, attributes, keys, ref,
              directions = directions, weight = weight,
              standardize = standardize, types = types, offsets = offsets,
-             method = method, ...)
+             method = method)
 }
 
 #' Score data and predictions with a given data reference
@@ -142,16 +141,17 @@ hsps_build <- function(data, predictions, attributes, keys, ref,
                        standardize = TRUE,
                        types = NULL,
                        offsets = NULL,
-                       method = c("funnel", "ecdf"),
-                       ...) {
+                       method = funnel()) {
   weight <- match.arg(weight)
-  method <- match.arg(method)
+  # See ADR-0002, ADR-0003, ADR-0007, ADR-0010 and ADR-0013.
+  if (!inherits(method, "qtldeep_method")) {
+    stop("`method` must be funnel() or quantile_threshold().",
+         call. = FALSE)
+  }
   base <- hsps_base(data, predictions, attributes, keys, ref, directions,
                     weight, standardize, types, offsets)
-  switch(method,
-    funnel = hsps_funnel(base, ...),
-    ecdf = hsps_ecdf(base, ...)
-  )
+  scorer <- if (inherits(method, "qtldeep_funnel")) hsps_funnel else hsps_ecdf
+  do.call(scorer, c(list(base), unclass(method)))
 }
 
 #' Residuals and parameters shared by all scoring methods

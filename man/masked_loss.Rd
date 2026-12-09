@@ -24,7 +24,6 @@ loss scaled to equal the squared error below \code{huber_delta}:
 \code{e^2} if \verb{|e| <= delta}, else \verb{2 * delta * |e| - delta^2}. Losses are
 averaged over the observed cells of each attribute, then over the
 attributes with at least one observed cell, so missing values and padding
-contribute nothing and an often missing attribute keeps its weight. See
-ADR-0012 and ADR-0014.
+contribute nothing and an often missing attribute keeps its weight.
 }
 \keyword{internal}

@@ -123,6 +123,7 @@ test_that("inspection handles unscored visits and unobserved attributes", {
     pull(share)
   expect_equal(ae_share, 100)
   expect_no_error(inspect(scr, site_id = "site01"))
-  scr_ecdf <- hsps(data, pred, attributes = c("lab", "ae"), method = "ecdf")
+  scr_ecdf <- hsps(data, pred, attributes = c("lab", "ae"),
+                   method = quantile_threshold())
   expect_no_error(inspect(scr_ecdf, patient_id = "p001"))
 })

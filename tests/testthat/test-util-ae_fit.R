@@ -5,11 +5,11 @@ test_that("feed-forward autoencoder fits and reconstructs", {
   data <- simulated$data
   keys <- c(site_id = "site_id", subject_id = "subject_id", visit = "visit")
   prepared <- prep_apply(prep_fit(data, keys, "day", c("lab", "ae")), data)
-  fit <- ae_fit(prepared, latent_dim = 3L, hidden = c(16L, 8L), epochs = 3L,
-                batch_size = 25L, seed = 1, verbose = FALSE)
-  expect_s3_class(fit, "qtldeep_ae")
-  expect_equal(fit$attributes, c("x1", "x2"))
-  rec <- reconstruct(fit, prepared)
+  m <- ae_fit(prepared, latent_dim = 3L, hidden = c(16L, 8L), epochs = 3L,
+              batch_size = 25L, seed = 1, verbose = FALSE)
+  expect_s3_class(m, "qtldeep_ae")
+  expect_equal(m$attributes, c("x1", "x2"))
+  rec <- reconstruct(m, prepared)
   expect_equal(dim(rec), c(nrow(data), 2L))
   expect_true(all(is.finite(rec)))
 })

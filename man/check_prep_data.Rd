@@ -2,7 +2,7 @@
 % Please edit documentation in R/util-prep.R
 \name{check_prep_data}
 \alias{check_prep_data}
-\title{Check data against the data requirements (ADR-0009)}
+\title{Check data against the data requirements}
 \usage{
 check_prep_data(data, keys, time, attributes, types)
 }
@@ -22,6 +22,6 @@ check_prep_data(data, keys, time, attributes, types)
 visits.
 }
 \description{
-Check data against the data requirements (ADR-0009)
+Check data against the data requirements
 }
 \keyword{internal}

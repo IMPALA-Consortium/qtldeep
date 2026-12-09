@@ -55,6 +55,6 @@ Trains an encoder-decoder network to compress each visit into a latent
 code and reconstruct its attribute values. The input of a visit is its
 values, which of them were observed and the days since the participant's
 first visit. The loss is computed on observed values only, see
-\code{\link[=masked_loss]{masked_loss()}}, ADR-0012 and ADR-0014.
+\code{\link[=masked_loss]{masked_loss()}}.
 }
 \keyword{internal}

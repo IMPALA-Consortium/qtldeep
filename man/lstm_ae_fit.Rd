@@ -68,8 +68,8 @@ sequences. The input of a visit is its values, which of them were observed
 and its two time inputs; the encoder compresses a participant's visits
 into a latent vector (the transformed final hidden state), and the decoder
 unrolls from this code to reconstruct the values, optionally in reverse
-order. The loss is computed on observed values only, see \code{\link[=masked_loss]{masked_loss()}},
-ADR-0012 and ADR-0014. An optional auxiliary head can simultaneously
+order. The loss is computed on observed values only, see \code{\link[=masked_loss]{masked_loss()}}.
+An optional auxiliary head can simultaneously
 predict an outcome (e.g. a QTL metric) from the latent code.
 }
 \keyword{internal}

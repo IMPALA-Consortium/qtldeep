@@ -58,6 +58,6 @@ given by the attribute's risk direction.
 
 Plots of raw values (\code{"spaghetti"}, \code{"cumcounts"}) read the data used for
 scoring through its \link{hsps_dataref}. Predictions are not stored; pass them
-as \code{predictions} to draw expected values, e.g. \code{predict(fit, data)} for an
+as \code{predictions} to draw expected values, e.g. \code{predict(m, data)} for an
 \code{\link[=autoencoder]{autoencoder()}}.
 }

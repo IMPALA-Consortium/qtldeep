@@ -3,13 +3,14 @@ test_that("score() supports funnel and ecdf scoring with averaged runs", {
   skip_if(!torch::torch_is_installed(), "torch backend not installed")
   sim <- simulate_trial(n_sites = 10L, subjects_per_site = 6L, n_visits = 4L,
                         anomaly = "under", seed = 4)
-  args <- list(epochs = 2L, latent_dim = 4L, hidden_dim = 8L)
-  fit <- autoencoder(sim$data, time = "day", attributes = sim$attributes$name,
-                     n_runs = 2L, seed = 1, model_args = args,
-                     verbose = FALSE)
-  scr_funnel <- score(fit, sim$data,
+  m <- autoencoder(sim$data, time = "day", attributes = sim$attributes$name,
+                   n_runs = 2L, seed = 1,
+                   model = lstm(epochs = 2L, latent_dim = 4L,
+                                hidden_dim = 8L),
+                   verbose = FALSE)
+  scr_funnel <- score(m, sim$data,
                       directions = c(rep("two-sided", 4), "under", "under"))
-  scr_ecdf <- score(fit, sim$data, method = "ecdf", q = 0.9)
+  scr_ecdf <- score(m, sim$data, method = quantile_threshold(q = 0.9))
   expect_s3_class(scr_ecdf, "hsps_ecdf")
   expect_equal(nrow(scr_ecdf$site_scores), 10L)
   expect_equal(nrow(scr_funnel$site_funnel), 10L)
@@ -22,9 +23,9 @@ test_that("score() supports funnel and ecdf scoring with averaged runs", {
     pull(flag)
   expect_true(all(under_flags <= 0L))
   expect_s3_class(plot(scr_funnel), "ggplot")
-  expect_length(fit$models, 2L)
+  expect_length(m$models, 2L)
   # predict() reproduces the reconstructions behind the stored residuals.
-  pr <- predict(fit, newdata = sim$data)
+  pr <- predict(m, newdata = sim$data)
   observed <- sim$data %>%
     select(patient_id = subject_id, visit, observed = count1)
   predicted <- pr %>%
@@ -48,6 +49,12 @@ test_that("score() supports funnel and ecdf scoring with averaged runs", {
                length(unique(sim$data$subject_id)) * 6L)
   expect_error(autoencoder(sim$data, attributes = sim$attributes$name),
                "`time` is required")
+  expect_error(autoencoder(sim$data, time = "day", model = "lstm_ae"),
+               "lstm\\(\\) or feedforward\\(\\)")
+  expect_error(lstm(loss = "poisson"), "Unsupported losses")
+  expect_error(feedforward(huber_delta = 0), "single positive number")
+  expect_output(print(lstm(epochs = 3L)), "epochs: 3")
+  expect_output(print(lstm()), "aux_outcome: NULL")
 })
 
 test_that("feed-forward autoencoder fits, reports runs and predicts", {
@@ -57,17 +64,17 @@ test_that("feed-forward autoencoder fits, reports runs and predicts", {
                         seed = 5)
   trial <- sim$data
   capture.output(expect_message(
-    fit_ae <- autoencoder(trial, time = "day",
-                          attributes = sim$attributes$name,
-                          model = "ae", n_runs = 2L, seed = 1,
-                          model_args = list(epochs = 2L), verbose = TRUE),
+    m_ae <- autoencoder(trial, time = "day",
+                        attributes = sim$attributes$name,
+                        model = feedforward(epochs = 2L), n_runs = 2L,
+                        seed = 1, verbose = TRUE),
     "ensemble run 1/2"
   ))
-  predicted <- predict(fit_ae, newdata = trial)
+  predicted <- predict(m_ae, newdata = trial)
   expect_equal(nrow(predicted), nrow(trial))
-  fit_default <- autoencoder(trial, time = "day", model = "ae",
-                             model_args = list(epochs = 1L), verbose = FALSE)
-  expect_equal(fit_default$attributes, sim$attributes$name)
+  m_default <- autoencoder(trial, time = "day",
+                           model = feedforward(epochs = 1L), verbose = FALSE)
+  expect_equal(m_default$attributes, sim$attributes$name)
 })
 
 test_that("predict() rejects new data the model cannot handle", {
@@ -76,19 +83,18 @@ test_that("predict() rejects new data the model cannot handle", {
   sim <- simulate_trial(n_sites = 4L, subjects_per_site = 5L, n_visits = 3L,
                         seed = 6)
   trial <- sim$data
-  fit <- autoencoder(trial, time = "day", attributes = sim$attributes$name,
-                     model_args = list(epochs = 2L, latent_dim = 2L,
-                                       hidden_dim = 4L),
-                     seed = 1, verbose = FALSE)
+  m <- autoencoder(trial, time = "day", attributes = sim$attributes$name,
+                   model = lstm(epochs = 2L, latent_dim = 2L, hidden_dim = 4L),
+                   seed = 1, verbose = FALSE)
   first_attribute <- sim$attributes$name[1]
-  expect_error(predict(fit, newdata = select(trial, -all_of(first_attribute))),
+  expect_error(predict(m, newdata = select(trial, -all_of(first_attribute))),
                "missing columns")
   first_subject_id <- trial %>% slice(1) %>% pull(subject_id)
   extra_visit <- trial %>%
     filter(subject_id == first_subject_id) %>%
     slice_max(visit, n = 1) %>%
     mutate(visit = visit + 1L, day = day + 14L)
-  expect_error(predict(fit, newdata = bind_rows(trial, extra_visit)),
+  expect_error(predict(m, newdata = bind_rows(trial, extra_visit)),
                "more visits")
 })
 
@@ -111,26 +117,25 @@ test_that("the models receive which values were observed and when visits took pl
   simulated <- make_scoring_data()
   data <- simulated$data
   # Fit an LSTM autoencoder for one epoch
-  fit_lstm <- autoencoder(data, time = "day", attributes = c("lab", "ae"),
-                          model_args = list(epochs = 1L), verbose = FALSE)
+  m_lstm <- autoencoder(data, time = "day", attributes = c("lab", "ae"),
+                        model = lstm(epochs = 1L), verbose = FALSE)
   # Fit a feed-forward autoencoder for one epoch
-  fit_ae <- autoencoder(data, time = "day", attributes = c("lab", "ae"),
-                        model = "ae", model_args = list(epochs = 1L),
-                        verbose = FALSE)
+  m_ae <- autoencoder(data, time = "day", attributes = c("lab", "ae"),
+                      model = feedforward(epochs = 1L), verbose = FALSE)
 
   # LSTM network
-  lstm_network <- fit_lstm$models[[1]]$model
+  lstm_network <- m_lstm$models[[1]]$model
   # The LSTM reads 6 input columns
   expect_equal(lstm_network$encoder$input_size, 6L)
   # and outputs 2 attributes
   expect_equal(lstm_network$output$weight$shape[1], 2L)
   # Feed-forward network
-  ae_network <- fit_ae$models[[1]]$model
+  ae_network <- m_ae$models[[1]]$model
   # Its first layer reads 5 input columns
   expect_equal(ae_network$encoder[[1]]$weight$shape[2], 5L)
   # Predictions hold the 2 attributes
-  expect_named(predict(fit_ae, data), c("site_id", "subject_id", "visit",
-                                        "day", "lab", "ae"))
+  expect_named(predict(m_ae, data), c("site_id", "subject_id", "visit",
+                                      "day", "lab", "ae"))
 })
 
 test_that("numeric attributes use the Huber loss by default and users can choose squared error per attribute (#15)", {
@@ -144,26 +149,25 @@ test_that("numeric attributes use the Huber loss by default and users can choose
   simulated <- make_scoring_data()
   data <- simulated$data
   # Fit with the default loss
-  fit_default <- autoencoder(data, time = "day", attributes = c("lab", "ae"),
-                             model = "ae", model_args = list(epochs = 1L),
-                             verbose = FALSE)
+  m_default <- autoencoder(data, time = "day", attributes = c("lab", "ae"),
+                           model = feedforward(epochs = 1L), verbose = FALSE)
   # Fit with squared error for lab only
-  fit_override <- autoencoder(data, time = "day",
-                              attributes = c("lab", "ae"), model = "ae",
-                              model_args = list(epochs = 1L,
+  m_override <- autoencoder(data, time = "day",
+                            attributes = c("lab", "ae"),
+                            model = feedforward(epochs = 1L,
                                                 loss = c(lab = "mse")),
-                              verbose = FALSE)
+                            verbose = FALSE)
 
   # Losses of the default model
-  default_losses <- fit_default$models[[1]]$loss_map
+  default_losses <- m_default$models[[1]]$loss_map
   # Both attributes use Huber
   expect_equal(default_losses, c(lab = "huber", ae = "huber"))
   # Losses of the model with the override
-  override_losses <- fit_override$models[[1]]$loss_map
+  override_losses <- m_override$models[[1]]$loss_map
   # Only lab uses squared error
   expect_equal(override_losses, c(lab = "mse", ae = "huber"))
   # print() shows Huber with its threshold and squared error
-  expect_output(print(fit_override),
+  expect_output(print(m_override),
                 "losses: huber \\(delta 1\\) for ae; mse for lab")
 })
 
@@ -189,13 +193,12 @@ test_that("predictions are returned for every visit, including visits with missi
     filter(is.na(cont1)) %>%
     slice(1)
   # Fit the LSTM autoencoder
-  fit <- autoencoder(trial, time = "day", attributes = sim$attributes$name,
-                     model_args = list(epochs = 2L, latent_dim = 4L,
-                                       hidden_dim = 8L),
-                     seed = 1, verbose = FALSE)
+  m <- autoencoder(trial, time = "day", attributes = sim$attributes$name,
+                   model = lstm(epochs = 2L, latent_dim = 4L, hidden_dim = 8L),
+                   seed = 1, verbose = FALSE)
 
   # Predictions for all visits
-  predicted <- predict(fit, trial)
+  predicted <- predict(m, trial)
   # One prediction row per visit
   expect_equal(nrow(predicted), nrow(trial))
   # Prediction of cont1 at the visit where it is missing
@@ -206,7 +209,7 @@ test_that("predictions are returned for every visit, including visits with missi
   expect_true(is.finite(missing_cont1_prediction))
 
   # Score the predictions
-  scr <- score(fit)
+  scr <- score(m)
   # Visit deviation scores
   visit_scores <- as.data.frame(scr)
   # Residual of cont1 at that visit

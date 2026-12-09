@@ -53,7 +53,7 @@ merge_predictions <- function(data, predictions, keys, attributes) {
 #' Log scale for positive skewed attributes
 #'
 #' Transforms observations and predictions of `"skewed"` attributes with
-#' `log(x + offset)`, so their residuals are log ratios. See ADR-0013.
+#' `log(x + offset)`, so their residuals are log ratios.
 #'
 #' @param obs,pred Observed and predicted matrices on the data scale.
 #' @param types Named data types, `"continuous"` or `"skewed"`; attributes
@@ -64,6 +64,7 @@ merge_predictions <- function(data, predictions, keys, attributes) {
 #'   all attributes and the `offset` of each skewed attribute.
 #' @keywords internal
 log_skewed <- function(obs, pred, types = NULL, offsets = NULL) {
+  # See ADR-0013.
   attributes <- colnames(obs)
   types <- check_prep_types(types, attributes)
   skewed <- attributes[types == "skewed"]

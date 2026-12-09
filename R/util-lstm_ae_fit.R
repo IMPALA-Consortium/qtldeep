@@ -45,8 +45,8 @@ lstm_ae_net <- torch::nn_module(
 #' and its two time inputs; the encoder compresses a participant's visits
 #' into a latent vector (the transformed final hidden state), and the decoder
 #' unrolls from this code to reconstruct the values, optionally in reverse
-#' order. The loss is computed on observed values only, see [masked_loss()],
-#' ADR-0012 and ADR-0014. An optional auxiliary head can simultaneously
+#' order. The loss is computed on observed values only, see [masked_loss()].
+#' An optional auxiliary head can simultaneously
 #' predict an outcome (e.g. a QTL metric) from the latent code.
 #'
 #' @param prepared Prepared data from [prep_apply()]; uses `x`, `mask` and

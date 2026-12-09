@@ -18,7 +18,7 @@ hsps_base(
 )
 }
 \arguments{
-\item{data}{Long-format data frame of observed values, one row per visit.}
+\item{data}{Data frame of observed values, one row per visit.}
 
 \item{predictions}{Data frame with the same identifier columns and one
 column per attribute holding predictions on the observation scale.
@@ -40,7 +40,7 @@ in the residuals count more. Mahalanobis helps most for per-attribute
 models such as regressions; reconstruction models leave residuals nearly
 uncorrelated. Its per-attribute contributions include cross terms and
 can be negative, so \code{\link[=inspect]{inspect()}} ratios and shares are approximate. See
-\code{\link[=deviation_scores_visit]{deviation_scores_visit()}} and ADR-0003.}
+\code{\link[=deviation_scores_visit]{deviation_scores_visit()}}.}
 
 \item{standardize}{Divide observations and predictions by the pooled
 standard deviation of each observed attribute so attributes measured in
