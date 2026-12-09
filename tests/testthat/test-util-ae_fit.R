@@ -30,15 +30,19 @@ test_that("missing values and padding do not enter the training loss (#8)", {
   mask <- torch::torch_tensor(rbind(c(1, 1), c(1, 0)))
   # Predictions are 0, so squared errors are 1, 4 and 9 where observed
   predicted <- torch::torch_zeros(2, 2)
+  # Both attributes use squared error
+  squared_error <- c("mse", "mse")
   # Loss on observed values
-  loss <- masked_mse(predicted, observed, mask)$item()
+  loss <- masked_loss(predicted, observed, mask, squared_error)$item()
   # Attribute 1: (1 + 9) / 2 = 5; attribute 2: 4 / 1 = 4; mean 4.5
   expect_equal(loss, 4.5)
 
   # A different prediction for the missing value
   predicted_other <- torch::torch_tensor(rbind(c(0, 0), c(0, 100)))
   # The loss does not change
-  expect_equal(masked_mse(predicted_other, observed, mask)$item(), 4.5)
+  expect_equal(
+    masked_loss(predicted_other, observed, mask, squared_error)$item(), 4.5
+  )
 
   # The same visits as one sequence with a padded third step
   observed_sequence <- torch::torch_tensor(array(
@@ -49,8 +53,72 @@ test_that("missing values and padding do not enter the training loss (#8)", {
     c(1, 1, 0, 1, 0, 0), dim = c(1, 3, 2)
   ))
   # Loss of the padded sequence with predictions 0
-  loss_sequence <- masked_mse(torch::torch_zeros(1, 3, 2), observed_sequence,
-                              mask_sequence)$item()
+  loss_sequence <- masked_loss(torch::torch_zeros(1, 3, 2), observed_sequence,
+                               mask_sequence, squared_error)$item()
   # Padding does not change the loss
   expect_equal(loss_sequence, 4.5)
+})
+
+test_that("the Huber loss ignores missing values and checks its settings", {
+  skip_if_not_installed("torch")
+  skip_if(!torch::torch_is_installed(), "torch backend not installed")
+  observed <- torch::torch_tensor(rbind(c(1, 2), c(3, 0)))
+  mask <- torch::torch_tensor(rbind(c(1, 1), c(1, 0)))
+  predicted_other <- torch::torch_tensor(rbind(c(0, 0), c(0, 100)))
+  # Huber losses 1, 3 and 5: attribute 1 (1 + 5) / 2, attribute 2 3 / 1
+  loss <- masked_loss(predicted_other, observed, mask, c("huber", "huber"))
+  expect_equal(loss$item(), 3)
+  expect_equal(build_loss_map("mse", c("a", "b"), 1), c(a = "mse", b = "mse"))
+  expect_error(build_loss_map("poisson", "a", 1), "Unsupported losses")
+  expect_error(build_loss_map(c("mse", "huber"), c("a", "b"), 1),
+               "one loss or a vector named")
+  expect_error(build_loss_map(c(z = "mse"), "a", 1),
+               "unknown attributes: z")
+  expect_error(build_loss_map("huber", "a", 0), "single positive number")
+})
+
+test_that("the Huber loss equals squared error for small errors and grows linearly for large ones (#15)", {
+  # Strategy: one attribute with errors 0.5 and 3 and threshold 1. Below the
+  # threshold, Huber equals the squared error (0.25); above it, it grows
+  # linearly: 2 * 1 * 3 - 1 = 5 instead of 9.
+  skip_if_not_installed("torch")
+  skip_if(!torch::torch_is_installed(), "torch backend not installed")
+
+  # Observed value 0, observed
+  observed <- torch::torch_zeros(1, 1)
+  mask <- torch::torch_ones(1, 1)
+  # A small error of 0.5
+  small_error <- torch::torch_tensor(matrix(0.5))
+  # A large error of 3
+  large_error <- torch::torch_tensor(matrix(3))
+
+  # Small error: Huber equals squared error
+  expect_equal(masked_loss(small_error, observed, mask, "huber")$item(), 0.25)
+  expect_equal(masked_loss(small_error, observed, mask, "mse")$item(), 0.25)
+  # Large error: Huber 5, squared error 9
+  expect_equal(masked_loss(large_error, observed, mask, "huber")$item(), 5)
+  expect_equal(masked_loss(large_error, observed, mask, "mse")$item(), 9)
+})
+
+test_that("an outlier pulls less on the Huber loss than on squared error (#15)", {
+  # Strategy: the pull of an error on the model is the gradient of the loss.
+  # For an error of 10 with threshold 1, squared error pulls with 2 * 10 =
+  # 20, the Huber loss only with 2 * 1 = 2, the same as for any error above
+  # the threshold.
+  skip_if_not_installed("torch")
+  skip_if(!torch::torch_is_installed(), "torch backend not installed")
+
+  # Observed value 0, observed
+  observed <- torch::torch_zeros(1, 1)
+  mask <- torch::torch_ones(1, 1)
+  # Gradient of a loss for a prediction 10 away from the observation
+  pull <- function(loss) {
+    prediction <- torch::torch_tensor(matrix(10), requires_grad = TRUE)
+    masked_loss(prediction, observed, mask, loss)$backward()
+    prediction$grad$item()
+  }
+  # Squared error pulls with 20
+  expect_equal(pull("mse"), 20)
+  # Huber pulls with 2
+  expect_equal(pull("huber"), 2)
 })

@@ -25,7 +25,11 @@
 #' @param model `"lstm_ae"` (default, captures within-subject temporal
 #'   dependencies) or `"ae"` (feed-forward, visits independent).
 #' @param model_args Named list of extra arguments passed to [ae_fit()] or
-#'   [lstm_ae_fit()].
+#'   [lstm_ae_fit()], e.g. `epochs`. The reconstruction loss is the Huber
+#'   loss with threshold 1 on the standardized scale; set `loss = "mse"` for
+#'   squared error, a vector named by attribute such as
+#'   `loss = c(alt = "mse")` to override single attributes, and
+#'   `huber_delta` for the threshold. See ADR-0014.
 #' @param n_runs Number of model fits (with different seeds) to ensemble;
 #'   [predict()] averages their reconstructions.
 #' @param seed Optional base random seed; run `r` uses `seed + r - 1`.
@@ -133,6 +137,15 @@ print.qtldeep_autoencoder <- function(x, ...) {
   cat("qtldeep autoencoder\n")
   cat("  model:", x$model_type, "| runs:", x$n_runs, "\n")
   cat("  attributes:", paste(x$attributes, collapse = ", "), "\n")
+  fit <- x$models[[1L]]
+  by_loss <- split(names(fit$loss_map), fit$loss_map)
+  cat("  losses:", paste0(
+    names(by_loss),
+    ifelse(names(by_loss) == "huber",
+           paste0(" (delta ", fit$huber_delta, ")"), ""),
+    " for ", vapply(by_loss, paste, character(1L), collapse = ", "),
+    collapse = "; "
+  ), "\n")
   cat("  data: ")
   print(x$data_ref)
   invisible(x)

@@ -14,6 +14,8 @@ lstm_ae_fit(
   lr = 0.001,
   dropout = 0.2,
   batch_size = 16L,
+  loss = "huber",
+  huber_delta = 1,
   reverse = TRUE,
   aux_outcome = NULL,
   aux_weight = 0.5,
@@ -35,6 +37,13 @@ lstm_ae_fit(
 \item{n_layers}{Number of stacked LSTM layers.}
 
 \item{epochs, lr, dropout, batch_size}{Training hyper-parameters.}
+
+\item{loss}{\code{"huber"} (default) or \code{"mse"} for all attributes, or a
+vector named by attribute overriding the default, e.g.
+\code{c(lab = "mse")}.}
+
+\item{huber_delta}{Huber threshold on the standardized scale (standard
+deviations); default 1.}
 
 \item{reverse}{Reconstruct the sequence in reverse order (composite task).}
 
@@ -59,8 +68,8 @@ sequences. The input of a visit is its values, which of them were observed
 and its two time inputs; the encoder compresses a participant's visits
 into a latent vector (the transformed final hidden state), and the decoder
 unrolls from this code to reconstruct the values, optionally in reverse
-order. The mean-squared error is computed on observed values only, see
-\code{\link[=masked_mse]{masked_mse()}} and ADR-0012. An optional auxiliary head can simultaneously
+order. The loss is computed on observed values only, see \code{\link[=masked_loss]{masked_loss()}},
+ADR-0012 and ADR-0014. An optional auxiliary head can simultaneously
 predict an outcome (e.g. a QTL metric) from the latent code.
 }
 \keyword{internal}

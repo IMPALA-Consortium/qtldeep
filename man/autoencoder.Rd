@@ -37,7 +37,11 @@ attributes not named are continuous.}
 dependencies) or \code{"ae"} (feed-forward, visits independent).}
 
 \item{model_args}{Named list of extra arguments passed to \code{\link[=ae_fit]{ae_fit()}} or
-\code{\link[=lstm_ae_fit]{lstm_ae_fit()}}.}
+\code{\link[=lstm_ae_fit]{lstm_ae_fit()}}, e.g. \code{epochs}. The reconstruction loss is the Huber
+loss with threshold 1 on the standardized scale; set \code{loss = "mse"} for
+squared error, a vector named by attribute such as
+\code{loss = c(alt = "mse")} to override single attributes, and
+\code{huber_delta} for the threshold. See ADR-0014.}
 
 \item{n_runs}{Number of model fits (with different seeds) to ensemble;
 \code{\link[=predict]{predict()}} averages their reconstructions.}

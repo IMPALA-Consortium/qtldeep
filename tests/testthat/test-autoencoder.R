@@ -133,6 +133,40 @@ test_that("the models receive which values were observed and when visits took pl
                                         "day", "lab", "ae"))
 })
 
+test_that("numeric attributes use the Huber loss by default and users can choose squared error per attribute (#15)", {
+  # Strategy: fit once with defaults and once with squared error for lab
+  # only. The default model uses Huber for both attributes; the override
+  # changes lab only, and print() shows the losses.
+  skip_if_not_installed("torch")
+  skip_if(!torch::torch_is_installed(), "torch backend not installed")
+
+  # Simulated study data: lab values and adverse event (ae) counts
+  simulated <- make_scoring_data()
+  data <- simulated$data
+  # Fit with the default loss
+  fit_default <- autoencoder(data, time = "day", attributes = c("lab", "ae"),
+                             model = "ae", model_args = list(epochs = 1L),
+                             verbose = FALSE)
+  # Fit with squared error for lab only
+  fit_override <- autoencoder(data, time = "day",
+                              attributes = c("lab", "ae"), model = "ae",
+                              model_args = list(epochs = 1L,
+                                                loss = c(lab = "mse")),
+                              verbose = FALSE)
+
+  # Losses of the default model
+  default_losses <- fit_default$models[[1]]$loss_map
+  # Both attributes use Huber
+  expect_equal(default_losses, c(lab = "huber", ae = "huber"))
+  # Losses of the model with the override
+  override_losses <- fit_override$models[[1]]$loss_map
+  # Only lab uses squared error
+  expect_equal(override_losses, c(lab = "mse", ae = "huber"))
+  # print() shows Huber with its threshold and squared error
+  expect_output(print(fit_override),
+                "losses: huber \\(delta 1\\) for ae; mse for lab")
+})
+
 test_that("predictions are returned for every visit, including visits with missing values (#8)", {
   # Strategy: remove about 10% of all values of a simulated study, fit the
   # LSTM autoencoder and score it. Every visit must get predictions, also
