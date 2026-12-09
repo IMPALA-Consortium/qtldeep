@@ -109,11 +109,13 @@ trial <- lab |>
     age = as.numeric(agerep),
     sex,
     alt,
-    log_ast = log(ast),
+    ast,
     alb,
     n_ae = coalesce(n_ae, 0L)
   )
-attrs <- c("log_alt", "log_ast", "alb", "n_ae")
+attrs <- c("alt", "ast", "alb", "n_ae")
+# ALT and AST are positive and skewed: modelled and scored on the log scale.
+types <- c(alt = "skewed", ast = "skewed")
 glimpse(trial)
 #> Rows: 16,385
 #> Columns: 10
@@ -124,7 +126,7 @@ glimpse(trial)
 #> $ age        <dbl> 38, 38, 38, 38, 38, 38, 38, 38, 38, 38, 38, 38, 38, 33, 33,…
 #> $ sex        <chr> "M", "M", "M", "M", "M", "M", "M", "M", "M", "M", "M", "M",…
 #> $ alt        <dbl> 128.0, 143.0, 116.0, 85.0, 66.0, 64.0, 80.0, 77.0, 66.0, 66…
-#> $ log_ast    <dbl> 3.761200, 4.025352, 3.784190, 3.663562, 3.258097, 3.401197,…
+#> $ ast        <dbl> 43, 56, 44, 39, 26, 30, 36, 32, 30, 27, 25, 25, 24, 41, 48,…
 #> $ alb        <dbl> 48.0, 50.0, 50.0, 47.0, 44.0, 49.0, 47.0, 48.0, 48.0, 49.0,…
 #> $ n_ae       <int> 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0,…
 ```
@@ -157,8 +159,9 @@ found:
 - **AE under-reporting:** three larger sites report only 10% of their
   AEs.
 
-The shift is applied to raw ALT; the models use log ALT, where doubling
-is a shift of +0.69.
+ALT and AST are declared positive and skewed (`types`), so models and
+scores use them on the log scale, where doubling is a shift of +0.69 at
+any ALT level.
 
 ``` r
 
@@ -175,23 +178,22 @@ ae_sites <- site_sizes |>
 trial <- trial |>
   mutate(
     alt = if_else(site_id %in% lab_sites, alt * 2, alt),
-    log_alt = log(alt),
     n_ae = if_else(site_id %in% ae_sites, rbinom(n(), n_ae, 0.1), n_ae)
   )
 
 truth <- tibble(
   site_id = c(lab_sites, ae_sites),
   anomaly = rep(c("ALT shift", "AE under-reporting"), each = 3),
-  attribute = rep(c("log_alt", "n_ae"), each = 3)
+  attribute = rep(c("alt", "n_ae"), each = 3)
 ) |>
   left_join(site_sizes, by = "site_id")
 truth
 #> # A tibble: 6 × 4
 #>   site_id anomaly            attribute n_patients
 #>   <chr>   <chr>              <chr>          <int>
-#> 1 104     ALT shift          log_alt            9
-#> 2 8       ALT shift          log_alt           23
-#> 3 172     ALT shift          log_alt           28
+#> 1 104     ALT shift          alt                9
+#> 2 8       ALT shift          alt               23
+#> 3 172     ALT shift          alt               28
 #> 4 62      AE under-reporting n_ae              33
 #> 5 139     AE under-reporting n_ae              58
 #> 6 140     AE under-reporting n_ae              69
@@ -227,7 +229,7 @@ object; it holds scores only, not the model.
 ``` r
 
 m <- autoencoder(
-  trial, time = "day", attributes = attrs,
+  trial, time = "day", attributes = attrs, types = types,
   model_args = list(epochs = 20L, latent_dim = 4L, hidden_dim = 16L),
   seed = 1, verbose = FALSE
 )
@@ -240,19 +242,20 @@ scr
 #> hsps: hierarchical study prediction scores
 #>   funnel (exposure: visits, transform: log1p, thresholds: -3/-2/2/3)
 #>   sites: 176 | patients: 1299 | visits: 16385 
+#>   log scale: alt (offset 3), ast (offset 3.5) 
 #>   flagged sites: 7 
 #>    lower than expected:
-#>    - 140 (score -2.432)
+#>    - 140 (score -2.415)
 #>    higher than expected:
-#>    - 8 (score 6.646)
-#>    - 172 (score 4.228)
-#>    - 28 (score 2.832)
-#>    - 148 (score 2.549)
-#>    - 176 (score 2.4)
-#>    - 59 (score 2.128)
-#>   flagged site x attribute combinations: 20 
-#>   flagged patients: 55 (55 higher, 0 lower than expected) 
-#>   flagged patient x attribute combinations: 178
+#>    - 8 (score 6.554)
+#>    - 172 (score 4.408)
+#>    - 28 (score 2.837)
+#>    - 148 (score 2.683)
+#>    - 176 (score 2.331)
+#>    - 10 (score 2.055)
+#>   flagged site x attribute combinations: 19 
+#>   flagged patients: 59 (59 higher, 0 lower than expected) 
+#>   flagged patient x attribute combinations: 183
 ```
 
 The site funnel plots each site’s mean log deviation score against its
@@ -293,20 +296,20 @@ top_lab_site <- scr$site_funnel |>
 inspect(scr, site_id = top_lab_site) |>
   print(top_patients = 3)
 #> Inspection of site '8' (hsps)
-#>   Site deviation: mean 0.927, exposure 299, z = 6.65, flag +2 (flagged) 
+#>   Site deviation: mean 0.923, exposure 299, z = 6.55, flag +2 (flagged) 
 #> 
 #> Top patients:
 #>  patient_id E_patient n_visits    z flag
-#>        1145      4.28       13 4.49    2
-#>        0678      2.91       13 3.64    2
-#>        1005      2.29       13 2.91    1
+#>        1145      4.28       13 4.43    2
+#>        0678      2.96       13 3.64    2
+#>        1005      2.20       13 2.74    1
 #> 
 #> Top attributes (signed funnel z-score; ratio to study mean contribution; share, %):
 #>  attribute direction ratio share  metric      z flag
-#>    log_alt two-sided 2.327  29.8  0.3878  5.671    2
-#>    log_ast two-sided 2.367  30.3 -0.4768 -5.255   -2
-#>        alb two-sided 2.210  28.3 -0.0706 -1.929    0
-#>       n_ae     under 0.902  11.6  0.1258  0.911    0
+#>        alt two-sided  2.37  30.4  0.3911  5.753    2
+#>        ast two-sided  2.33  29.9 -0.4717 -5.150   -2
+#>        alb two-sided  2.21  28.3 -0.0656 -1.761    0
+#>       n_ae     under  0.89  11.4  0.1316  0.927    0
 ```
 
 Attribute `ratio` compares the site’s mean contribution with the study
@@ -325,22 +328,22 @@ top_patient <- scr$patient_funnel |>
   pull(patient_id)
 inspect(scr, patient_id = top_patient)
 #> Inspection of patient '1145' at site '8' (hsps)
-#>   Patient deviation: mean 1.42, exposure 13, z = 4.49, flag +2 (flagged) 
+#>   Patient deviation: mean 1.42, exposure 13, z = 4.43, flag +2 (flagged) 
 #> 
 #> Top visits:
 #>  visit score top_attribute
-#>      0 13.81           alb
-#>     28  9.89           alb
-#>      4  7.92           alb
-#>      8  6.63           alb
-#>     12  4.46           alb
+#>      0 14.00           alb
+#>     28  9.68           alb
+#>      4  8.00           alb
+#>      8  6.65           alb
+#>     12  4.51           alb
 #> 
 #> Top attributes (signed funnel z-score; ratio to study mean contribution; share, %):
 #>  attribute direction ratio share metric      z flag
-#>    log_alt two-sided  2.28  14.2  0.544  2.611    1
-#>    log_ast two-sided  1.97  12.2 -0.674 -2.392   -1
-#>        alb two-sided 10.12  62.9 -0.103 -0.783    0
-#>       n_ae     under  1.72  10.7 -0.290 -0.592    0
+#>        alt two-sided  2.30  14.3  0.542  2.629    1
+#>        ast two-sided  1.91  11.9 -0.667 -2.347   -1
+#>        alb two-sided 10.13  62.9 -0.121 -0.932    0
+#>       n_ae     under  1.76  10.9 -0.291 -0.603    0
 ```
 
 The same funnel at patient level uses each participant’s visits as
@@ -367,13 +370,11 @@ Trajectories show the shift directly. Each injected site gets a facet
 with its participants coloured by their ALT flag, all other participants
 in grey and the study mean in gold. Raw values are read from `trial`,
 which `scr` references by name and checks for changes (pass `data =`
-inside functions or when the name differs), so raw ALT in U/L can be
-plotted with the flags of the scored log ALT:
+inside functions or when the name differs):
 
 ``` r
 
-plot(scr, "spaghetti", values_from = "alt", flags_from = "log_alt",
-     site_id = lab_sites) +
+plot(scr, "spaghetti", flags_from = "alt", site_id = lab_sites) +
   labs(y = "ALT (U/L)")
 #> Warning: Removed 9 rows containing missing values or values outside the scale range
 #> (`geom_line()`).
@@ -442,42 +443,54 @@ participant and visit. Predictions must be on the observation scale.
 ### Regression, y ~ X
 
 Each attribute gets its own model from visit, age and sex: linear models
-for the labs and a Poisson GLM for the AE count. The model never sees
-the value it predicts, so a site that reports fewer AEs than expected
-for its participants leaves a negative residual.
+for the labs and a Poisson GLM for the AE count. ALT and AST are
+modelled on the log scale and predicted back with
+[`exp()`](https://rdrr.io/r/base/Log.html); `types` tells
+[`hsps()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md)
+to score them on the log scale as well. The model never sees the value
+it predicts, so a site that reports fewer AEs than expected for its
+participants leaves a negative residual.
 
 ``` r
 
-lab_attrs <- c("log_alt", "log_ast", "alb")
+lab_attrs <- c("alt", "ast", "alb")
+skewed <- names(types)
+lab_formula <- function(a) {
+  response <- if (a %in% skewed) paste0("log(", a, ")") else a
+  reformulate(c("factor(visit)", "age", "sex"), response)
+}
 lab_fits <- lab_attrs |>
   set_names() |>
-  map(\(a) lm(reformulate(c("factor(visit)", "age", "sex"), a), data = trial))
+  map(\(a) lm(lab_formula(a), data = trial))
 fit_ae <- glm(n_ae ~ factor(visit) + age + sex, family = poisson,
               data = trial)
 
 pred_glm <- trial |>
   mutate(
     across(all_of(lab_attrs), \(x) predict(lab_fits[[cur_column()]], trial)),
+    across(all_of(skewed), exp),
     n_ae = predict(fit_ae, newdata = trial, type = "response")
   )
 
-scr_glm <- hsps(trial, pred_glm, attributes = attrs,
+scr_glm <- hsps(trial, pred_glm, attributes = attrs, types = types,
                 directions = directions, exposure = exposure)
 scr_glm
 #> hsps: hierarchical study prediction scores
 #>   funnel (exposure: visits, transform: log1p, thresholds: -3/-2/2/3)
 #>   sites: 176 | patients: 1299 | visits: 16385 
-#>   flagged sites: 6 
+#>   log scale: alt (offset 3), ast (offset 3.5) 
+#>   flagged sites: 7 
 #>    higher than expected:
-#>    - 28 (score 5.421)
-#>    - 59 (score 2.93)
-#>    - 172 (score 2.876)
-#>    - 8 (score 2.781)
-#>    - 186 (score 2.636)
-#>    - 25 (score 2.171)
-#>   flagged site x attribute combinations: 23 
-#>   flagged patients: 53 (53 higher, 0 lower than expected) 
-#>   flagged patient x attribute combinations: 193
+#>    - 28 (score 5.451)
+#>    - 172 (score 3.063)
+#>    - 59 (score 2.852)
+#>    - 8 (score 2.791)
+#>    - 186 (score 2.752)
+#>    - 25 (score 2.219)
+#>    - 10 (score 2.077)
+#>   flagged site x attribute combinations: 21 
+#>   flagged patients: 54 (54 higher, 0 lower than expected) 
+#>   flagged patient x attribute combinations: 194
 ```
 
 ``` r
@@ -507,11 +520,15 @@ plot(scr_glm, "cumcounts", attribute = "n_ae", predictions = pred_glm)
 ### PCA reconstruction
 
 Keeping the first two principal components and projecting back is a
-linear autoencoder; it predicts each attribute from the others.
+linear autoencoder; it predicts each attribute from the others. ALT and
+AST enter on the log scale.
 
 ``` r
 
-x <- scale(as.matrix(select(trial, all_of(attrs))))
+logged <- trial |>
+  select(all_of(attrs)) |>
+  mutate(across(all_of(skewed), log))
+x <- scale(as.matrix(logged))
 # prcomp() needs complete data: fill missing labs with the mean (0).
 x[is.na(x)] <- 0
 pc <- prcomp(x)
@@ -519,11 +536,12 @@ k <- 2
 rec <- pc$x[, seq_len(k)] %*% t(pc$rotation[, seq_len(k)])
 rec <- sweep(rec, 2, attr(x, "scaled:scale"), `*`)
 rec <- sweep(rec, 2, attr(x, "scaled:center"), `+`)
+rec[, skewed] <- exp(rec[, skewed])
 pred_pca <- trial |>
   select(-all_of(attrs)) |>
   bind_cols(as_tibble(rec))
 
-scr_pca <- hsps(trial, pred_pca, attributes = attrs,
+scr_pca <- hsps(trial, pred_pca, attributes = attrs, types = types,
                 directions = directions, exposure = exposure)
 plot(scr_pca, "site_funnel")
 ```
@@ -558,9 +576,9 @@ truth |>
 
 | site_id | anomaly | lstm | glm | pca |
 |:---|:---|:---|:---|:---|
-| 104 | ALT shift | \- \| z = 1.3 (+0) | \- \| z = 0.8 (+0) | \- \| z = 1.4 (+0) |
-| 8 | ALT shift | site flagged \| z = 5.7 (+2) | site flagged \| z = 3.0 (+1) | site flagged \| z = 5.9 (+2) |
-| 172 | ALT shift | site flagged \| z = 7.8 (+2) | site flagged \| z = 6.6 (+2) | site flagged \| z = 6.5 (+2) |
+| 104 | ALT shift | \- \| z = 1.2 (+0) | \- \| z = 0.8 (+0) | \- \| z = 1.4 (+0) |
+| 8 | ALT shift | site flagged \| z = 5.8 (+2) | site flagged \| z = 3.0 (+2) | site flagged \| z = 5.9 (+2) |
+| 172 | ALT shift | site flagged \| z = 7.9 (+2) | site flagged \| z = 6.7 (+2) | site flagged \| z = 6.6 (+2) |
 | 62 | AE under-reporting | \- \| z = -1.7 (+0) | \- \| z = -1.8 (+0) | site flagged \| z = -0.8 (+0) |
 | 139 | AE under-reporting | \- \| z = -2.7 (-1) | \- \| z = -2.6 (-1) | \- \| z = -2.0 (-1) |
 | 140 | AE under-reporting | site flagged \| z = -2.9 (-1) | \- \| z = -3.1 (-2) | site flagged \| z = -1.6 (+0) |
@@ -572,7 +590,7 @@ scores |>
   map_int(\(scr) sum(scr$flags$flagged &
                        !scr$flags$site_id %in% truth$site_id))
 #> lstm  glm  pca 
-#>    4    4    6
+#>    4    5    6
 ```
 
 What to take from this:

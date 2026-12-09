@@ -12,7 +12,7 @@ learn_scoring_params(obs, pred, directions, weight, standardize)
 
 - obs, pred:
 
-  Observed and predicted matrices on the data scale.
+  Observed and predicted matrices, skewed attributes on the log scale.
 
 - directions:
 

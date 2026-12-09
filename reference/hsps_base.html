@@ -52,7 +52,9 @@
 <span>  <span class="va">ref</span>,</span>
 <span>  <span class="va">directions</span>,</span>
 <span>  <span class="va">weight</span>,</span>
-<span>  <span class="va">standardize</span></span>
+<span>  <span class="va">standardize</span>,</span>
+<span>  types <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  offsets <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -102,6 +104,18 @@ can be negative, so <code><a href="inspect.html">inspect()</a></code> ratios and
 <dd><p>Divide observations and predictions by the pooled
 standard deviation of each observed attribute so attributes measured in
 different units are comparable.</p></dd>
+
+
+<dt id="arg-types">types<a class="anchor" aria-label="anchor" href="#arg-types"></a></dt>
+<dd><p>Optional named character vector of data types,
+<code>"continuous"</code> or <code>"skewed"</code> (positive and skewed, e.g. most laboratory
+values); attributes not named are continuous.</p></dd>
+
+
+<dt id="arg-offsets">offsets<a class="anchor" aria-label="anchor" href="#arg-offsets"></a></dt>
+<dd><p>Optional named offsets of skewed attributes for
+<code>log(x + offset)</code>; skewed attributes not named get half their smallest
+positive observed value.</p></dd>
 
 </dl></div>
     <div class="section level2">

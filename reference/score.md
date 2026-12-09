@@ -11,7 +11,7 @@ The result holds scores only; the model is not attached. Pass
 score(x, ...)
 
 # S3 method for class 'qtldeep_autoencoder'
-score(x, data = NULL, env = parent.frame(), ...)
+score(x, data = NULL, env = parent.frame(), types = NULL, offsets = NULL, ...)
 ```
 
 ## Arguments
@@ -37,6 +37,13 @@ score(x, data = NULL, env = parent.frame(), ...)
 - env:
 
   Environment to look up the training data in.
+
+- types, offsets:
+
+  Optional data types and log offsets, see
+  [`hsps()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md);
+  by default those of the model, so skewed attributes are scored on the
+  log scale the model was trained on.
 
 ## Value
 

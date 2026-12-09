@@ -107,11 +107,13 @@ trial <- lab |>
     age = as.numeric(agerep),
     sex,
     alt,
-    log_ast = log(ast),
+    ast,
     alb,
     n_ae = coalesce(n_ae, 0L)
   )
-attrs <- c("log_alt", "log_ast", "alb", "n_ae")
+attrs <- c("alt", "ast", "alb", "n_ae")
+# ALT and AST are positive and skewed: modelled and scored on the log scale.
+types <- c(alt = "skewed", ast = "skewed")
 glimpse(trial)
 #> Rows: 16,385
 #> Columns: 10
@@ -122,7 +124,7 @@ glimpse(trial)
 #> $ age        <dbl> 38, 38, 38, 38, 38, 38, 38, 38, 38, 38, 38, 38, 38, 33, 33,…
 #> $ sex        <chr> "M", "M", "M", "M", "M", "M", "M", "M", "M", "M", "M", "M",…
 #> $ alt        <dbl> 128.0, 143.0, 116.0, 85.0, 66.0, 64.0, 80.0, 77.0, 66.0, 66…
-#> $ log_ast    <dbl> 3.761200, 4.025352, 3.784190, 3.663562, 3.258097, 3.401197,…
+#> $ ast        <dbl> 43, 56, 44, 39, 26, 30, 36, 32, 30, 27, 25, 25, 24, 41, 48,…
 #> $ alb        <dbl> 48.0, 50.0, 50.0, 47.0, 44.0, 49.0, 47.0, 48.0, 48.0, 49.0,…
 #> $ n_ae       <int> 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0,…
 ```
@@ -155,8 +157,9 @@ found:
 - **AE under-reporting:** three larger sites report only 10% of their
   AEs.
 
-The shift is applied to raw ALT; the models use log ALT, where doubling
-is a shift of +0.69.
+ALT and AST are declared positive and skewed (`types`), so models and
+scores use them on the log scale, where doubling is a shift of +0.69 at
+any ALT level.
 
 ``` r
 
@@ -173,23 +176,22 @@ ae_sites <- site_sizes |>
 trial <- trial |>
   mutate(
     alt = if_else(site_id %in% lab_sites, alt * 2, alt),
-    log_alt = log(alt),
     n_ae = if_else(site_id %in% ae_sites, rbinom(n(), n_ae, 0.1), n_ae)
   )
 
 truth <- tibble(
   site_id = c(lab_sites, ae_sites),
   anomaly = rep(c("ALT shift", "AE under-reporting"), each = 3),
-  attribute = rep(c("log_alt", "n_ae"), each = 3)
+  attribute = rep(c("alt", "n_ae"), each = 3)
 ) |>
   left_join(site_sizes, by = "site_id")
 truth
 #> # A tibble: 6 × 4
 #>   site_id anomaly            attribute n_patients
 #>   <chr>   <chr>              <chr>          <int>
-#> 1 104     ALT shift          log_alt            9
-#> 2 8       ALT shift          log_alt           23
-#> 3 172     ALT shift          log_alt           28
+#> 1 104     ALT shift          alt                9
+#> 2 8       ALT shift          alt               23
+#> 3 172     ALT shift          alt               28
 #> 4 62      AE under-reporting n_ae              33
 #> 5 139     AE under-reporting n_ae              58
 #> 6 140     AE under-reporting n_ae              69
@@ -214,7 +216,7 @@ selects empirical quantile scoring.
 ``` r
 
 m <- autoencoder(
-  trial, time = "day", attributes = attrs,
+  trial, time = "day", attributes = attrs, types = types,
   model_args = list(epochs = 20L, latent_dim = 4L, hidden_dim = 16L),
   seed = 1, verbose = FALSE
 )
@@ -230,17 +232,18 @@ so about 5% of sites are flagged.
 scr_ecdf <- score(m, method = "ecdf", directions = directions, q = 0.95)
 scr_ecdf
 #> hsps: hierarchical study prediction scores
-#>   ecdf (g1: mean, g2: median, alpha: 1.634, q: 0.95)
+#>   ecdf (g1: mean, g2: median, alpha: 1.553, q: 0.95)
 #>   sites: 176 | patients: 1299 | visits: 16385 
+#>   log scale: alt (offset 3), ast (offset 3.5) 
 #>   flagged sites: 8 of 176 
-#>    - 145 (score 3.725)
-#>    - 148 (score 2.671)
-#>    - 52 (score 2.148)
-#>    - 8 (score 1.812)
-#>    - 9 (score 1.805)
-#>    - 66 (score 1.743)
-#>    - 165 (score 1.703)
-#>    - 33 (score 1.64)
+#>    - 145 (score 3.942)
+#>    - 148 (score 2.835)
+#>    - 52 (score 2.243)
+#>    - 8 (score 1.86)
+#>    - 9 (score 1.823)
+#>    - 25 (score 1.658)
+#>    - 33 (score 1.605)
+#>    - 32 (score 1.574)
 ```
 
 The plot sorts the site scores and draws the threshold:
@@ -286,17 +289,18 @@ scr_max_median <- score(m, method = "ecdf", directions = directions,
                         q = 0.95, g1 = "max", g2 = "median")
 scr_max_median
 #> hsps: hierarchical study prediction scores
-#>   ecdf (g1: max, g2: median, alpha: 4.28, q: 0.95)
+#>   ecdf (g1: max, g2: median, alpha: 4.371, q: 0.95)
 #>   sites: 176 | patients: 1299 | visits: 16385 
+#>   log scale: alt (offset 3), ast (offset 3.5) 
 #>   flagged sites: 8 of 176 
-#>    - 9 (score 10.27)
-#>    - 25 (score 7.061)
-#>    - 52 (score 7.006)
-#>    - 66 (score 5.597)
-#>    - 48 (score 5.51)
-#>    - 32 (score 5.288)
-#>    - 148 (score 5.024)
-#>    - 8 (score 4.775)
+#>    - 9 (score 10.73)
+#>    - 25 (score 7.69)
+#>    - 52 (score 7.473)
+#>    - 32 (score 5.737)
+#>    - 48 (score 5.681)
+#>    - 148 (score 5.295)
+#>    - 66 (score 4.916)
+#>    - 8 (score 4.91)
 ```
 
 ## 6. Top-k visit deviation scores
@@ -312,17 +316,18 @@ scr_top1 <- score(m, method = "ecdf", directions = directions, q = 0.95,
                   top_k = 1)
 scr_top1
 #> hsps: hierarchical study prediction scores
-#>   ecdf (g1: mean, g2: median, top_k: 1, alpha: 1.049, q: 0.95)
+#>   ecdf (g1: mean, g2: median, top_k: 1, alpha: 1.01, q: 0.95)
 #>   sites: 176 | patients: 1299 | visits: 16385 
+#>   log scale: alt (offset 3), ast (offset 3.5) 
 #>   flagged sites: 8 of 176 
-#>    - 145 (score 2.828)
-#>    - 148 (score 1.81)
-#>    - 52 (score 1.277)
-#>    - 165 (score 1.255)
-#>    - 8 (score 1.19)
-#>    - 9 (score 1.159)
-#>    - 66 (score 1.141)
-#>    - 81 (score 1.074)
+#>    - 145 (score 3.052)
+#>    - 148 (score 1.917)
+#>    - 52 (score 1.341)
+#>    - 9 (score 1.191)
+#>    - 8 (score 1.167)
+#>    - 165 (score 1.128)
+#>    - 81 (score 1.086)
+#>    - 32 (score 1.03)
 ```
 
 ## 7. Threshold tuned by cross-validation
@@ -342,7 +347,7 @@ set.seed(1)
 scr_tuned <- score(m, method = "ecdf", directions = directions,
                    labels = site_labels, metric = "f1")
 scr_tuned$threshold$q
-#> [1] 0.965
+#> [1] 0.975
 ```
 
 ``` r
@@ -371,18 +376,18 @@ top_site_id <- scr_ecdf$flags |>
 dd <- inspect(scr_ecdf, site_id = top_site_id)
 dd
 #> Inspection of site '145' (hsps_ecdf)
-#>   Site score (g2 = median): 3.72, threshold 1.63 (flagged) 
+#>   Site score (g2 = median): 3.94, threshold 1.55 (flagged) 
 #> 
 #> Top patients:
 #>  patient_id E_patient n_visits site_id
-#>        0603      3.72        1     145
+#>        0603      3.94        1     145
 #> 
 #> Top attributes (ratio to study mean contribution; share, %):
-#>  attribute direction ratio share
-#>        alb two-sided  9.15  72.3
-#>    log_ast two-sided  3.31  26.2
-#>    log_alt two-sided  0.19   1.5
-#>       n_ae     under  0.00   0.0
+#>  attribute direction ratio  share
+#>        alb two-sided 9.890 74.264
+#>        ast two-sided 3.299 24.769
+#>        alt two-sided 0.129  0.967
+#>       n_ae     under 0.000  0.000
 plot(dd)
 ```
 
@@ -427,7 +432,7 @@ variants |>
   map_int(\(scr) sum(scr$flags$flagged &
                        !scr$flags$site_id %in% truth$site_id))
 #>    default max_median       top1      tuned 
-#>          7          7          7          5
+#>          7          7          7          3
 ```
 
 The spread of site scores is much larger for small sites, so a single

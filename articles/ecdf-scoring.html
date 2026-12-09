@@ -181,11 +181,13 @@ are every 4 weeks.</p>
 <span>    age <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="va">agerep</span><span class="op">)</span>,</span>
 <span>    <span class="va">sex</span>,</span>
 <span>    <span class="va">alt</span>,</span>
-<span>    log_ast <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">ast</span><span class="op">)</span>,</span>
+<span>    <span class="va">ast</span>,</span>
 <span>    <span class="va">alb</span>,</span>
 <span>    n_ae <span class="op">=</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/coalesce.html" class="external-link">coalesce</a></span><span class="op">(</span><span class="va">n_ae</span>, <span class="fl">0L</span><span class="op">)</span></span>
 <span>  <span class="op">)</span></span>
-<span><span class="va">attrs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"log_alt"</span>, <span class="st">"log_ast"</span>, <span class="st">"alb"</span>, <span class="st">"n_ae"</span><span class="op">)</span></span>
+<span><span class="va">attrs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"alt"</span>, <span class="st">"ast"</span>, <span class="st">"alb"</span>, <span class="st">"n_ae"</span><span class="op">)</span></span>
+<span><span class="co"># ALT and AST are positive and skewed: modelled and scored on the log scale.</span></span>
+<span><span class="va">types</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>alt <span class="op">=</span> <span class="st">"skewed"</span>, ast <span class="op">=</span> <span class="st">"skewed"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://pillar.r-lib.org/reference/glimpse.html" class="external-link">glimpse</a></span><span class="op">(</span><span class="va">trial</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Rows: 16,385</span></span>
 <span><span class="co">#&gt; Columns: 10</span></span>
@@ -196,7 +198,7 @@ are every 4 weeks.</p>
 <span><span class="co">#&gt; $ age        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> 38<span style="color: #949494;">, </span>38<span style="color: #949494;">, </span>38<span style="color: #949494;">, </span>38<span style="color: #949494;">, </span>38<span style="color: #949494;">, </span>38<span style="color: #949494;">, </span>38<span style="color: #949494;">, </span>38<span style="color: #949494;">, </span>38<span style="color: #949494;">, </span>38<span style="color: #949494;">, </span>38<span style="color: #949494;">, </span>38<span style="color: #949494;">, </span>38<span style="color: #949494;">, </span>33<span style="color: #949494;">, </span>33<span style="color: #949494;">,</span>…</span></span>
 <span><span class="co">#&gt; $ sex        <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span> "M"<span style="color: #949494;">, </span>"M"<span style="color: #949494;">, </span>"M"<span style="color: #949494;">, </span>"M"<span style="color: #949494;">, </span>"M"<span style="color: #949494;">, </span>"M"<span style="color: #949494;">, </span>"M"<span style="color: #949494;">, </span>"M"<span style="color: #949494;">, </span>"M"<span style="color: #949494;">, </span>"M"<span style="color: #949494;">, </span>"M"<span style="color: #949494;">, </span>"M"<span style="color: #949494;">,</span>…</span></span>
 <span><span class="co">#&gt; $ alt        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> 128.0<span style="color: #949494;">, </span>143.0<span style="color: #949494;">, </span>116.0<span style="color: #949494;">, </span>85.0<span style="color: #949494;">, </span>66.0<span style="color: #949494;">, </span>64.0<span style="color: #949494;">, </span>80.0<span style="color: #949494;">, </span>77.0<span style="color: #949494;">, </span>66.0<span style="color: #949494;">, </span>66…</span></span>
-<span><span class="co">#&gt; $ log_ast    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> 3.761200<span style="color: #949494;">, </span>4.025352<span style="color: #949494;">, </span>3.784190<span style="color: #949494;">, </span>3.663562<span style="color: #949494;">, </span>3.258097<span style="color: #949494;">, </span>3.401197<span style="color: #949494;">,</span>…</span></span>
+<span><span class="co">#&gt; $ ast        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> 43<span style="color: #949494;">, </span>56<span style="color: #949494;">, </span>44<span style="color: #949494;">, </span>39<span style="color: #949494;">, </span>26<span style="color: #949494;">, </span>30<span style="color: #949494;">, </span>36<span style="color: #949494;">, </span>32<span style="color: #949494;">, </span>30<span style="color: #949494;">, </span>27<span style="color: #949494;">, </span>25<span style="color: #949494;">, </span>25<span style="color: #949494;">, </span>24<span style="color: #949494;">, </span>41<span style="color: #949494;">, </span>48<span style="color: #949494;">,</span>…</span></span>
 <span><span class="co">#&gt; $ alb        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> 48.0<span style="color: #949494;">, </span>50.0<span style="color: #949494;">, </span>50.0<span style="color: #949494;">, </span>47.0<span style="color: #949494;">, </span>44.0<span style="color: #949494;">, </span>49.0<span style="color: #949494;">, </span>47.0<span style="color: #949494;">, </span>48.0<span style="color: #949494;">, </span>48.0<span style="color: #949494;">, </span>49.0<span style="color: #949494;">,</span>…</span></span>
 <span><span class="co">#&gt; $ n_ae       <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> 0<span style="color: #949494;">, </span>0<span style="color: #949494;">, </span>0<span style="color: #949494;">, </span>1<span style="color: #949494;">, </span>0<span style="color: #949494;">, </span>0<span style="color: #949494;">, </span>0<span style="color: #949494;">, </span>0<span style="color: #949494;">, </span>0<span style="color: #949494;">, </span>0<span style="color: #949494;">, </span>0<span style="color: #949494;">, </span>0<span style="color: #949494;">, </span>0<span style="color: #949494;">, </span>1<span style="color: #949494;">, </span>1<span style="color: #949494;">, </span>0<span style="color: #949494;">, </span>0<span style="color: #949494;">, </span>1<span style="color: #949494;">, </span>1<span style="color: #949494;">, </span>0<span style="color: #949494;">,</span>…</span></span></code></pre></div>
 <p>Site sizes are very uneven, from a handful of participants to
@@ -227,8 +229,9 @@ alone, so the usual ALT/AST correlation breaks.</li>
 <strong>AE under-reporting:</strong> three larger sites report only
 10% of their AEs.</li>
 </ul>
-<p>The shift is applied to raw ALT; the models use log ALT, where
-doubling is a shift of +0.69.</p>
+<p>ALT and AST are declared positive and skewed (<code>types</code>), so
+models and scores use them on the log scale, where doubling is a shift
+of +0.69 at any ALT level.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2024</span><span class="op">)</span></span>
 <span><span class="va">lab_sites</span> <span class="op">&lt;-</span> <span class="va">site_sizes</span> <span class="op">|&gt;</span></span>
@@ -243,23 +246,22 @@ doubling is a shift of +0.69.</p>
 <span><span class="va">trial</span> <span class="op">&lt;-</span> <span class="va">trial</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span></span>
 <span>    alt <span class="op">=</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/if_else.html" class="external-link">if_else</a></span><span class="op">(</span><span class="va">site_id</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="va">lab_sites</span>, <span class="va">alt</span> <span class="op">*</span> <span class="fl">2</span>, <span class="va">alt</span><span class="op">)</span>,</span>
-<span>    log_alt <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">alt</span><span class="op">)</span>,</span>
 <span>    n_ae <span class="op">=</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/if_else.html" class="external-link">if_else</a></span><span class="op">(</span><span class="va">site_id</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="va">ae_sites</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Binomial.html" class="external-link">rbinom</a></span><span class="op">(</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/context.html" class="external-link">n</a></span><span class="op">(</span><span class="op">)</span>, <span class="va">n_ae</span>, <span class="fl">0.1</span><span class="op">)</span>, <span class="va">n_ae</span><span class="op">)</span></span>
 <span>  <span class="op">)</span></span>
 <span></span>
 <span><span class="va">truth</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span></span>
 <span>  site_id <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">lab_sites</span>, <span class="va">ae_sites</span><span class="op">)</span>,</span>
 <span>  anomaly <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ALT shift"</span>, <span class="st">"AE under-reporting"</span><span class="op">)</span>, each <span class="op">=</span> <span class="fl">3</span><span class="op">)</span>,</span>
-<span>  attribute <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"log_alt"</span>, <span class="st">"n_ae"</span><span class="op">)</span>, each <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
+<span>  attribute <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"alt"</span>, <span class="st">"n_ae"</span><span class="op">)</span>, each <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate-joins.html" class="external-link">left_join</a></span><span class="op">(</span><span class="va">site_sizes</span>, by <span class="op">=</span> <span class="st">"site_id"</span><span class="op">)</span></span>
 <span><span class="va">truth</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 6 × 4</span></span></span>
 <span><span class="co">#&gt;   site_id anomaly            attribute n_patients</span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>          <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> 104     ALT shift          log_alt            9</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> 8       ALT shift          log_alt           23</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> 172     ALT shift          log_alt           28</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> 104     ALT shift          alt                9</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> 8       ALT shift          alt               23</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> 172     ALT shift          alt               28</span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> 62      AE under-reporting n_ae              33</span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> 139     AE under-reporting n_ae              58</span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span> 140     AE under-reporting n_ae              69</span></span></code></pre></div>
@@ -277,7 +279,7 @@ reconstructions; <code>method = "ecdf"</code> selects empirical quantile
 scoring.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/autoencoder.html">autoencoder</a></span><span class="op">(</span></span>
-<span>  <span class="va">trial</span>, time <span class="op">=</span> <span class="st">"day"</span>, attributes <span class="op">=</span> <span class="va">attrs</span>,</span>
+<span>  <span class="va">trial</span>, time <span class="op">=</span> <span class="st">"day"</span>, attributes <span class="op">=</span> <span class="va">attrs</span>, types <span class="op">=</span> <span class="va">types</span>,</span>
 <span>  model_args <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>epochs <span class="op">=</span> <span class="fl">20L</span>, latent_dim <span class="op">=</span> <span class="fl">4L</span>, hidden_dim <span class="op">=</span> <span class="fl">16L</span><span class="op">)</span>,</span>
 <span>  seed <span class="op">=</span> <span class="fl">1</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
@@ -293,17 +295,18 @@ sites are flagged.</p>
 <code class="sourceCode R"><span><span class="va">scr_ecdf</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/score.html">score</a></span><span class="op">(</span><span class="va">m</span>, method <span class="op">=</span> <span class="st">"ecdf"</span>, directions <span class="op">=</span> <span class="va">directions</span>, q <span class="op">=</span> <span class="fl">0.95</span><span class="op">)</span></span>
 <span><span class="va">scr_ecdf</span></span>
 <span><span class="co">#&gt; hsps: hierarchical study prediction scores</span></span>
-<span><span class="co">#&gt;   ecdf (g1: mean, g2: median, alpha: 1.634, q: 0.95)</span></span>
+<span><span class="co">#&gt;   ecdf (g1: mean, g2: median, alpha: 1.553, q: 0.95)</span></span>
 <span><span class="co">#&gt;   sites: 176 | patients: 1299 | visits: 16385 </span></span>
+<span><span class="co">#&gt;   log scale: alt (offset 3), ast (offset 3.5) </span></span>
 <span><span class="co">#&gt;   flagged sites: 8 of 176 </span></span>
-<span><span class="co">#&gt;    - 145 (score 3.725)</span></span>
-<span><span class="co">#&gt;    - 148 (score 2.671)</span></span>
-<span><span class="co">#&gt;    - 52 (score 2.148)</span></span>
-<span><span class="co">#&gt;    - 8 (score 1.812)</span></span>
-<span><span class="co">#&gt;    - 9 (score 1.805)</span></span>
-<span><span class="co">#&gt;    - 66 (score 1.743)</span></span>
-<span><span class="co">#&gt;    - 165 (score 1.703)</span></span>
-<span><span class="co">#&gt;    - 33 (score 1.64)</span></span></code></pre></div>
+<span><span class="co">#&gt;    - 145 (score 3.942)</span></span>
+<span><span class="co">#&gt;    - 148 (score 2.835)</span></span>
+<span><span class="co">#&gt;    - 52 (score 2.243)</span></span>
+<span><span class="co">#&gt;    - 8 (score 1.86)</span></span>
+<span><span class="co">#&gt;    - 9 (score 1.823)</span></span>
+<span><span class="co">#&gt;    - 25 (score 1.658)</span></span>
+<span><span class="co">#&gt;    - 33 (score 1.605)</span></span>
+<span><span class="co">#&gt;    - 32 (score 1.574)</span></span></code></pre></div>
 <p>The plot sorts the site scores and draws the threshold:</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">scr_ecdf</span><span class="op">)</span></span></code></pre></div>
@@ -340,17 +343,18 @@ the median per site is robust to a single extreme participant:</p>
 <span>                        q <span class="op">=</span> <span class="fl">0.95</span>, g1 <span class="op">=</span> <span class="st">"max"</span>, g2 <span class="op">=</span> <span class="st">"median"</span><span class="op">)</span></span>
 <span><span class="va">scr_max_median</span></span>
 <span><span class="co">#&gt; hsps: hierarchical study prediction scores</span></span>
-<span><span class="co">#&gt;   ecdf (g1: max, g2: median, alpha: 4.28, q: 0.95)</span></span>
+<span><span class="co">#&gt;   ecdf (g1: max, g2: median, alpha: 4.371, q: 0.95)</span></span>
 <span><span class="co">#&gt;   sites: 176 | patients: 1299 | visits: 16385 </span></span>
+<span><span class="co">#&gt;   log scale: alt (offset 3), ast (offset 3.5) </span></span>
 <span><span class="co">#&gt;   flagged sites: 8 of 176 </span></span>
-<span><span class="co">#&gt;    - 9 (score 10.27)</span></span>
-<span><span class="co">#&gt;    - 25 (score 7.061)</span></span>
-<span><span class="co">#&gt;    - 52 (score 7.006)</span></span>
-<span><span class="co">#&gt;    - 66 (score 5.597)</span></span>
-<span><span class="co">#&gt;    - 48 (score 5.51)</span></span>
-<span><span class="co">#&gt;    - 32 (score 5.288)</span></span>
-<span><span class="co">#&gt;    - 148 (score 5.024)</span></span>
-<span><span class="co">#&gt;    - 8 (score 4.775)</span></span></code></pre></div>
+<span><span class="co">#&gt;    - 9 (score 10.73)</span></span>
+<span><span class="co">#&gt;    - 25 (score 7.69)</span></span>
+<span><span class="co">#&gt;    - 52 (score 7.473)</span></span>
+<span><span class="co">#&gt;    - 32 (score 5.737)</span></span>
+<span><span class="co">#&gt;    - 48 (score 5.681)</span></span>
+<span><span class="co">#&gt;    - 148 (score 5.295)</span></span>
+<span><span class="co">#&gt;    - 66 (score 4.916)</span></span>
+<span><span class="co">#&gt;    - 8 (score 4.91)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="top-k-visit-deviation-scores">6. Top-k visit deviation scores<a class="anchor" aria-label="anchor" href="#top-k-visit-deviation-scores"></a>
@@ -367,17 +371,18 @@ attributes.</p>
 <span>                  top_k <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">scr_top1</span></span>
 <span><span class="co">#&gt; hsps: hierarchical study prediction scores</span></span>
-<span><span class="co">#&gt;   ecdf (g1: mean, g2: median, top_k: 1, alpha: 1.049, q: 0.95)</span></span>
+<span><span class="co">#&gt;   ecdf (g1: mean, g2: median, top_k: 1, alpha: 1.01, q: 0.95)</span></span>
 <span><span class="co">#&gt;   sites: 176 | patients: 1299 | visits: 16385 </span></span>
+<span><span class="co">#&gt;   log scale: alt (offset 3), ast (offset 3.5) </span></span>
 <span><span class="co">#&gt;   flagged sites: 8 of 176 </span></span>
-<span><span class="co">#&gt;    - 145 (score 2.828)</span></span>
-<span><span class="co">#&gt;    - 148 (score 1.81)</span></span>
-<span><span class="co">#&gt;    - 52 (score 1.277)</span></span>
-<span><span class="co">#&gt;    - 165 (score 1.255)</span></span>
-<span><span class="co">#&gt;    - 8 (score 1.19)</span></span>
-<span><span class="co">#&gt;    - 9 (score 1.159)</span></span>
-<span><span class="co">#&gt;    - 66 (score 1.141)</span></span>
-<span><span class="co">#&gt;    - 81 (score 1.074)</span></span></code></pre></div>
+<span><span class="co">#&gt;    - 145 (score 3.052)</span></span>
+<span><span class="co">#&gt;    - 148 (score 1.917)</span></span>
+<span><span class="co">#&gt;    - 52 (score 1.341)</span></span>
+<span><span class="co">#&gt;    - 9 (score 1.191)</span></span>
+<span><span class="co">#&gt;    - 8 (score 1.167)</span></span>
+<span><span class="co">#&gt;    - 165 (score 1.128)</span></span>
+<span><span class="co">#&gt;    - 81 (score 1.086)</span></span>
+<span><span class="co">#&gt;    - 32 (score 1.03)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="threshold-tuned-by-cross-validation">7. Threshold tuned by cross-validation<a class="anchor" aria-label="anchor" href="#threshold-tuned-by-cross-validation"></a>
@@ -397,7 +402,7 @@ labels; in a real trial, labels come from adjudicated findings.</p>
 <span><span class="va">scr_tuned</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/score.html">score</a></span><span class="op">(</span><span class="va">m</span>, method <span class="op">=</span> <span class="st">"ecdf"</span>, directions <span class="op">=</span> <span class="va">directions</span>,</span>
 <span>                   labels <span class="op">=</span> <span class="va">site_labels</span>, metric <span class="op">=</span> <span class="st">"f1"</span><span class="op">)</span></span>
 <span><span class="va">scr_tuned</span><span class="op">$</span><span class="va">threshold</span><span class="op">$</span><span class="va">q</span></span>
-<span><span class="co">#&gt; [1] 0.965</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] 0.975</span></span></code></pre></div>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">scr_tuned</span><span class="op">$</span><span class="va">threshold</span><span class="op">$</span><span class="va">cv</span>, <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">q</span>, <span class="va">value</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">geom_line</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
@@ -419,18 +424,18 @@ ranked by their share of the site’s deviation relative to the study.</p>
 <span><span class="va">dd</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/inspect.html">inspect</a></span><span class="op">(</span><span class="va">scr_ecdf</span>, site_id <span class="op">=</span> <span class="va">top_site_id</span><span class="op">)</span></span>
 <span><span class="va">dd</span></span>
 <span><span class="co">#&gt; Inspection of site '145' (hsps_ecdf)</span></span>
-<span><span class="co">#&gt;   Site score (g2 = median): 3.72, threshold 1.63 (flagged) </span></span>
+<span><span class="co">#&gt;   Site score (g2 = median): 3.94, threshold 1.55 (flagged) </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Top patients:</span></span>
 <span><span class="co">#&gt;  patient_id E_patient n_visits site_id</span></span>
-<span><span class="co">#&gt;        0603      3.72        1     145</span></span>
+<span><span class="co">#&gt;        0603      3.94        1     145</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Top attributes (ratio to study mean contribution; share, %):</span></span>
-<span><span class="co">#&gt;  attribute direction ratio share</span></span>
-<span><span class="co">#&gt;        alb two-sided  9.15  72.3</span></span>
-<span><span class="co">#&gt;    log_ast two-sided  3.31  26.2</span></span>
-<span><span class="co">#&gt;    log_alt two-sided  0.19   1.5</span></span>
-<span><span class="co">#&gt;       n_ae     under  0.00   0.0</span></span>
+<span><span class="co">#&gt;  attribute direction ratio  share</span></span>
+<span><span class="co">#&gt;        alb two-sided 9.890 74.264</span></span>
+<span><span class="co">#&gt;        ast two-sided 3.299 24.769</span></span>
+<span><span class="co">#&gt;        alt two-sided 0.129  0.967</span></span>
+<span><span class="co">#&gt;       n_ae     under 0.000  0.000</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">dd</span><span class="op">)</span></span></code></pre></div>
 <p><img src="ecdf-scoring_files/figure-html/inspect-1.png" class="r-plt" alt="" width="672"></p>
 </div>
@@ -535,7 +540,7 @@ ranked by their share of the site’s deviation relative to the study.</p>
 <span>  <span class="fu"><a href="https://purrr.tidyverse.org/reference/map.html" class="external-link">map_int</a></span><span class="op">(</span>\<span class="op">(</span><span class="va">scr</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">scr</span><span class="op">$</span><span class="va">flags</span><span class="op">$</span><span class="va">flagged</span> <span class="op">&amp;</span></span>
 <span>                       <span class="op">!</span><span class="va">scr</span><span class="op">$</span><span class="va">flags</span><span class="op">$</span><span class="va">site_id</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="va">truth</span><span class="op">$</span><span class="va">site_id</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;    default max_median       top1      tuned </span></span>
-<span><span class="co">#&gt;          7          7          7          5</span></span></code></pre></div>
+<span><span class="co">#&gt;          7          7          7          3</span></span></code></pre></div>
 <p>The spread of site scores is much larger for small sites, so a single
 quantile threshold mostly catches small sites, and large sites with a
 real anomaly can stay below it:</p>

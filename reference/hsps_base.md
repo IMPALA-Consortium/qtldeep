@@ -13,7 +13,9 @@ hsps_base(
   ref,
   directions,
   weight,
-  standardize
+  standardize,
+  types = NULL,
+  offsets = NULL
 )
 ```
 
@@ -65,6 +67,18 @@ hsps_base(
   Divide observations and predictions by the pooled standard deviation
   of each observed attribute so attributes measured in different units
   are comparable.
+
+- types:
+
+  Optional named character vector of data types, `"continuous"` or
+  `"skewed"` (positive and skewed, e.g. most laboratory values);
+  attributes not named are continuous.
+
+- offsets:
+
+  Optional named offsets of skewed attributes for `log(x + offset)`;
+  skewed attributes not named get half their smallest positive observed
+  value.
 
 ## Value
 

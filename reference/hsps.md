@@ -21,6 +21,8 @@ hsps(
   directions = "two-sided",
   weight = c("identity", "mahalanobis"),
   standardize = TRUE,
+  types = NULL,
+  offsets = NULL,
   method = c("funnel", "ecdf"),
   ...
 )
@@ -70,6 +72,18 @@ hsps(
   Divide observations and predictions by the pooled standard deviation
   of each observed attribute so attributes measured in different units
   are comparable.
+
+- types:
+
+  Optional named character vector of data types, `"continuous"` or
+  `"skewed"` (positive and skewed, e.g. most laboratory values);
+  attributes not named are continuous.
+
+- offsets:
+
+  Optional named offsets of skewed attributes for `log(x + offset)`;
+  skewed attributes not named get half their smallest positive observed
+  value.
 
 - method:
 
@@ -176,3 +190,8 @@ value is observed. A missing observation gives a missing residual. Visit
 deviation scores use the observed attributes, rescaled to all
 attributes; visits without any observed attribute are not scored. Funnel
 exposure counts observed values only. See ADR-0010.
+
+Attributes declared `"skewed"` in `types` are scored on the log scale:
+observations and predictions are transformed with `log(x + offset)`, so
+a residual is a log ratio and a doubling counts the same at low and high
+values. Predictions below 0 are set to 0 with a warning. See ADR-0013.
