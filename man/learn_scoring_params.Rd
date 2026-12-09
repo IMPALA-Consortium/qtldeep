@@ -7,7 +7,8 @@
 learn_scoring_params(obs, pred, directions, weight, standardize)
 }
 \arguments{
-\item{obs, pred}{Observed and predicted matrices on the data scale.}
+\item{obs, pred}{Observed and predicted matrices, skewed attributes on the
+log scale.}
 
 \item{directions}{Risk direction per attribute.}
 

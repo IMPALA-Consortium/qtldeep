@@ -248,3 +248,88 @@ test_that("a visit without any observed value is not scored or counted (#9)", {
   # 3 of its 4 visits are scored
   expect_equal(p001_n_visits, 3L)
 })
+
+test_that("a doubling counts the same at low and high values of a skewed attribute (#12)", {
+  # Strategy: two participants are each observed at twice their prediction,
+  # one at a low level (10 vs 5) and one at a high level (200 vs 100).
+  # Scored as skewed, both residuals are the same log ratio; scored as
+  # continuous, the high participant's residual is 20 times larger.
+
+  # One visit per participant; p1 is low, p2 is high
+  data <- data.frame(
+    site_id = "site01",
+    subject_id = c("p1", "p2", "p3", "p4"),
+    visit = 1,
+    alt = c(10, 200, 30, 50)
+  )
+  # Predictions: p1 and p2 are observed at twice their prediction
+  pred <- data %>%
+    mutate(alt = c(5, 100, 30, 50))
+  # Score alt as skewed with offset 1, without standardizing
+  scr_skewed <- hsps(data, pred, attributes = "alt", standardize = FALSE,
+                     types = c(alt = "skewed"), offsets = c(alt = 1))
+  # Score alt as continuous, without standardizing
+  scr_continuous <- hsps(data, pred, attributes = "alt", standardize = FALSE)
+
+  # Skewed residuals of p1 and p2
+  p1_skewed <- scr_skewed$residuals %>%
+    filter(patient_id == "p1") %>%
+    pull(resid_alt)
+  p2_skewed <- scr_skewed$residuals %>%
+    filter(patient_id == "p2") %>%
+    pull(resid_alt)
+  # Each is the log ratio of observation and prediction (plus offset)
+  expect_equal(p1_skewed, log(11 / 6))
+  expect_equal(p2_skewed, log(201 / 101))
+  # Both are close to log(2), the doubling
+  expect_equal(c(p1_skewed, p2_skewed), rep(log(2), 2), tolerance = 0.15)
+
+  # Continuous residuals of p1 and p2
+  p1_continuous <- scr_continuous$residuals %>%
+    filter(patient_id == "p1") %>%
+    pull(resid_alt)
+  p2_continuous <- scr_continuous$residuals %>%
+    filter(patient_id == "p2") %>%
+    pull(resid_alt)
+  # On the data scale the high participant deviates 20 times more
+  expect_equal(p2_continuous / p1_continuous, 20)
+})
+
+test_that("skewed scoring checks offsets, observations and predictions", {
+  simulated <- make_scoring_data()
+  data <- simulated$data
+  pred <- simulated$pred
+  types <- c(alt = "skewed")
+  scr <- hsps(data, pred, c("lab", "alt"), types = types)
+  smallest_alt <- data %>% pull(alt) %>% min()
+  expect_equal(scr$params$offset, c(alt = smallest_alt / 2))
+  expect_equal(scr$params$types, c(lab = "continuous", alt = "skewed"))
+  expect_output(print(scr), "log scale: alt \\(offset")
+  scr_given <- hsps(data, pred, c("lab", "alt"), types = types,
+                    offsets = c(alt = 2))
+  expect_equal(scr_given$params$offset, c(alt = 2))
+  scr_plain <- hsps(data, pred, c("lab", "alt"))
+  expect_length(scr_plain$params$offset, 0L)
+  expect_false(any(grepl("log scale", capture.output(print(scr_plain)))))
+
+  expect_error(hsps(data, pred, c("lab", "alt"), types = types,
+                    offsets = c(lab = 1)), "not skewed: lab")
+  expect_error(hsps(data, pred, c("lab", "alt"), types = types,
+                    offsets = c(alt = 0)), "must be positive")
+  expect_error(hsps(data, pred, "alt", types = c(alt = "binary")),
+               "Unsupported data types")
+  negative_data <- data %>% mutate(alt = if_else(row_number() == 1L, -1, alt))
+  expect_error(hsps(negative_data, pred, "alt", types = types),
+               "negative observed values")
+  zero_data <- data %>% mutate(alt = 0)
+  expect_error(hsps(zero_data, pred, "alt", types = types),
+               "no positive values")
+  expect_no_error(hsps(zero_data, pred, "alt", types = types,
+                       offsets = c(alt = 1)))
+  negative_pred <- pred %>% mutate(alt = if_else(row_number() <= 2L, -5, alt))
+  expect_warning(
+    scr_clamped <- hsps(data, negative_pred, "alt", types = types),
+    "2 predictions of `alt` below 0 were set to 0"
+  )
+  expect_false(anyNA(scr_clamped$residuals %>% pull(resid_alt)))
+})

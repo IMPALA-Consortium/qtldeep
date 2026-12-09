@@ -50,9 +50,62 @@ merge_predictions <- function(data, predictions, keys, attributes) {
   list(ids = ids, obs = obs, pred = pred)
 }
 
-#' Learn the scoring parameters
+#' Log scale for positive skewed attributes
+#'
+#' Transforms observations and predictions of `"skewed"` attributes with
+#' `log(x + offset)`, so their residuals are log ratios. See ADR-0013.
 #'
 #' @param obs,pred Observed and predicted matrices on the data scale.
+#' @param types Named data types, `"continuous"` or `"skewed"`; attributes
+#'   not named are continuous.
+#' @param offsets Named offsets of skewed attributes; skewed attributes not
+#'   named get half their smallest positive observed value.
+#' @return A list with the transformed `obs` and `pred`, the data `types` of
+#'   all attributes and the `offset` of each skewed attribute.
+#' @keywords internal
+log_skewed <- function(obs, pred, types = NULL, offsets = NULL) {
+  attributes <- colnames(obs)
+  types <- check_prep_types(types, attributes)
+  skewed <- attributes[types == "skewed"]
+  unknown <- setdiff(names(offsets), skewed)
+  if (length(unknown) > 0L) {
+    stop("`offsets` names attributes that are not skewed: ",
+         paste(unknown, collapse = ", "), call. = FALSE)
+  }
+  if (any(!(offsets > 0))) {
+    stop("`offsets` must be positive.", call. = FALSE)
+  }
+  offset <- stats::setNames(numeric(length(skewed)), skewed)
+  for (a in skewed) {
+    if (any(obs[, a] < 0, na.rm = TRUE)) {
+      stop("Skewed attribute `", a, "` has negative observed values.",
+           call. = FALSE)
+    }
+    positive <- obs[!is.na(obs[, a]) & obs[, a] > 0, a]
+    if (a %in% names(offsets)) {
+      offset[[a]] <- offsets[[a]]
+    } else if (length(positive) > 0L) {
+      offset[[a]] <- min(positive) / 2
+    } else {
+      stop("Skewed attribute `", a, "` has no positive values; give its ",
+           "offset in `offsets`.", call. = FALSE)
+    }
+    n_negative <- sum(pred[, a] < 0, na.rm = TRUE)
+    if (n_negative > 0L) {
+      warning(n_negative, " predictions of `", a, "` below 0 were set ",
+              "to 0.", call. = FALSE)
+      pred[, a] <- pmax(pred[, a], 0)
+    }
+    obs[, a] <- log(obs[, a] + offset[[a]])
+    pred[, a] <- log(pred[, a] + offset[[a]])
+  }
+  list(obs = obs, pred = pred, types = types, offset = offset)
+}
+
+#' Learn the scoring parameters
+#'
+#' @param obs,pred Observed and predicted matrices, skewed attributes on the
+#'   log scale.
 #' @param directions Risk direction per attribute.
 #' @param weight Deviation-score weighting.
 #' @param standardize Divide by the pooled standard deviation of `obs`.

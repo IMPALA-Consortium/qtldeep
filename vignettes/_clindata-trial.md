@@ -65,11 +65,13 @@ trial <- lab |>
     age = as.numeric(agerep),
     sex,
     alt,
-    log_ast = log(ast),
+    ast,
     alb,
     n_ae = coalesce(n_ae, 0L)
   )
-attrs <- c("log_alt", "log_ast", "alb", "n_ae")
+attrs <- c("alt", "ast", "alb", "n_ae")
+# ALT and AST are positive and skewed: modelled and scored on the log scale.
+types <- c(alt = "skewed", ast = "skewed")
 glimpse(trial)
 ```
 
@@ -94,8 +96,9 @@ We add two kinds of site-level anomalies, so we know what should be found:
   ALT/AST correlation breaks.
 * **AE under-reporting:** three larger sites report only 10% of their AEs.
 
-The shift is applied to raw ALT; the models use log ALT, where doubling is
-a shift of +0.69.
+ALT and AST are declared positive and skewed (`types`), so models and
+scores use them on the log scale, where doubling is a shift of +0.69 at any
+ALT level.
 
 ```{r inject}
 set.seed(2024)
@@ -111,14 +114,13 @@ ae_sites <- site_sizes |>
 trial <- trial |>
   mutate(
     alt = if_else(site_id %in% lab_sites, alt * 2, alt),
-    log_alt = log(alt),
     n_ae = if_else(site_id %in% ae_sites, rbinom(n(), n_ae, 0.1), n_ae)
   )
 
 truth <- tibble(
   site_id = c(lab_sites, ae_sites),
   anomaly = rep(c("ALT shift", "AE under-reporting"), each = 3),
-  attribute = rep(c("log_alt", "n_ae"), each = 3)
+  attribute = rep(c("alt", "n_ae"), each = 3)
 ) |>
   left_join(site_sizes, by = "site_id")
 truth

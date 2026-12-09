@@ -472,3 +472,35 @@ test_that("missing values work with log transform and patient exposure", {
     pull(n)
   expect_equal(site01_lab_exposure, site01_n_patients - 1L)
 })
+
+test_that("a site with doubled values of a skewed attribute is flagged high (#12)", {
+  # Strategy: one site reports ALT values twice as high as expected. Scored
+  # on the log scale, the site must be flagged high for ALT and on its
+  # overall deviation score.
+
+  # Simulated study with 30 sites: lab values, adverse events (ae) and ALT
+  simulated <- make_scoring_data(n_sites = 30L)
+  # Observed data and model predictions
+  data <- simulated$data
+  pred <- simulated$pred
+
+  # site01 reports ALT values twice as high
+  data <- data %>%
+    mutate(alt = if_else(site_id == "site01", alt * 2, alt))
+  # Score with ALT declared positive and skewed
+  scr <- hsps(data, pred, attributes = c("lab", "ae", "alt"),
+              types = c(alt = "skewed"))
+
+  # ALT flag of site01
+  site01_alt_flag <- scr$attribute_scores %>%
+    filter(site_id == "site01", attribute == "alt") %>%
+    pull(flag)
+  # ALT is flagged high
+  expect_gt(site01_alt_flag, 0L)
+  # Sites flagged on their overall deviation score
+  flagged_site_ids <- scr$flags %>%
+    filter(flagged) %>%
+    pull(site_id)
+  # site01 is one of them
+  expect_true("site01" %in% flagged_site_ids)
+})

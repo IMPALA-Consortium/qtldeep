@@ -47,6 +47,15 @@ Use it to reproduce and benchmark the reference method. Funnel scoring,
 shown in `vignette("funnel-scoring")`, is the default because it corrects
 for site size; section 9 shows why that matters.
 
+```{r clindata-trial-interactive, include = FALSE, eval = FALSE}
+# Interactive use from the package root: run the shared data child.
+source(
+  knitr::purl("vignettes/_clindata-trial.md",
+              output = tempfile(fileext = ".R"), quiet = TRUE),
+  echo = TRUE
+)
+```
+
 ```{r clindata-trial, child = "_clindata-trial.md"}
 ```
 
@@ -58,7 +67,7 @@ empirical quantile scoring.
 
 ```{r lstm, results = "hide"}
 m <- autoencoder(
-  trial, time = "day", attributes = attrs,
+  trial, time = "day", attributes = attrs, types = types,
   model_args = list(epochs = 20L, latent_dim = 4L, hidden_dim = 16L),
   seed = 1, verbose = FALSE
 )
