@@ -30,8 +30,8 @@ score(x, data = NULL, env = parent.frame(), ...)
 
 - data:
 
-  Long-format data to score; if `NULL`, the model's training data,
-  looked up by name in `env` (see
+  Data to score; if `NULL`, the model's training data, looked up by name
+  in `env` (see
   [hsps_dataref](https://impala-consortium.github.io/qtldeep/reference/hsps_dataref.md)).
 
 - env:

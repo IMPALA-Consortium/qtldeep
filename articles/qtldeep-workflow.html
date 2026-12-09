@@ -90,8 +90,9 @@ parametric assumption.</p>
 <div class="section level2">
 <h2 id="fit-the-autoencoder-and-score">2. Fit the autoencoder and score<a class="anchor" aria-label="anchor" href="#fit-the-autoencoder-and-score"></a>
 </h2>
-<p><code><a href="../reference/autoencoder.html">autoencoder()</a></code> prepares per-subject sequences and fits
-the LSTM autoencoder; it returns the model only. <code><a href="../reference/score.html">score()</a></code>
+<p><code><a href="../reference/autoencoder.html">autoencoder()</a></code> orders each participant’s visits by study
+day (<code>time</code>), prepares per-participant sequences and fits the
+LSTM autoencoder; it returns the model only. <code><a href="../reference/score.html">score()</a></code>
 predicts with the model, computes direction-masked visit-level deviation
 scores (Eq. 1-3) and, with <code>method = "ecdf"</code>, aggregates them
 to patients and sites (Eq. 4-5), calibrates the threshold (Eq. 6-7) and
@@ -106,80 +107,80 @@ default funnel scoring, which corrects for site size, is shown in
 <code class="sourceCode R"><span><span class="va">trial</span> <span class="op">&lt;-</span> <span class="va">sim</span><span class="op">$</span><span class="va">data</span></span>
 <span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/autoencoder.html">autoencoder</a></span><span class="op">(</span></span>
 <span>  <span class="va">trial</span>,</span>
+<span>  time <span class="op">=</span> <span class="st">"day"</span>,</span>
 <span>  attributes <span class="op">=</span> <span class="va">sim</span><span class="op">$</span><span class="va">attributes</span><span class="op">$</span><span class="va">name</span>,</span>
 <span>  n_runs <span class="op">=</span> <span class="fl">3</span>, seed <span class="op">=</span> <span class="fl">123</span>,</span>
 <span>  model_args <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>epochs <span class="op">=</span> <span class="fl">15</span>, latent_dim <span class="op">=</span> <span class="fl">8</span>, hidden_dim <span class="op">=</span> <span class="fl">16</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; --- ensemble run 1/3</span></span>
-<span><span class="co">#&gt; epoch 1/15 - loss 1.0168</span></span>
-<span><span class="co">#&gt; epoch 2/15 - loss 0.9765</span></span>
-<span><span class="co">#&gt; epoch 3/15 - loss 0.9131</span></span>
-<span><span class="co">#&gt; epoch 4/15 - loss 0.8747</span></span>
-<span><span class="co">#&gt; epoch 5/15 - loss 0.8553</span></span>
-<span><span class="co">#&gt; epoch 6/15 - loss 0.8029</span></span>
-<span><span class="co">#&gt; epoch 7/15 - loss 0.7558</span></span>
-<span><span class="co">#&gt; epoch 8/15 - loss 0.7355</span></span>
-<span><span class="co">#&gt; epoch 9/15 - loss 0.7184</span></span>
-<span><span class="co">#&gt; epoch 10/15 - loss 0.6988</span></span>
-<span><span class="co">#&gt; epoch 11/15 - loss 0.6800</span></span>
-<span><span class="co">#&gt; epoch 12/15 - loss 0.6669</span></span>
-<span><span class="co">#&gt; epoch 13/15 - loss 0.6562</span></span>
-<span><span class="co">#&gt; epoch 14/15 - loss 0.6491</span></span>
-<span><span class="co">#&gt; epoch 15/15 - loss 0.6415</span></span>
+<span><span class="co">#&gt; epoch 1/15 - loss 1.0092</span></span>
+<span><span class="co">#&gt; epoch 2/15 - loss 0.9891</span></span>
+<span><span class="co">#&gt; epoch 3/15 - loss 0.9215</span></span>
+<span><span class="co">#&gt; epoch 4/15 - loss 0.8731</span></span>
+<span><span class="co">#&gt; epoch 5/15 - loss 0.8419</span></span>
+<span><span class="co">#&gt; epoch 6/15 - loss 0.7967</span></span>
+<span><span class="co">#&gt; epoch 7/15 - loss 0.7782</span></span>
+<span><span class="co">#&gt; epoch 8/15 - loss 0.7431</span></span>
+<span><span class="co">#&gt; epoch 9/15 - loss 0.7149</span></span>
+<span><span class="co">#&gt; epoch 10/15 - loss 0.6933</span></span>
+<span><span class="co">#&gt; epoch 11/15 - loss 0.6661</span></span>
+<span><span class="co">#&gt; epoch 12/15 - loss 0.6544</span></span>
+<span><span class="co">#&gt; epoch 13/15 - loss 0.6457</span></span>
+<span><span class="co">#&gt; epoch 14/15 - loss 0.6406</span></span>
+<span><span class="co">#&gt; epoch 15/15 - loss 0.6348</span></span>
 <span><span class="co">#&gt; --- ensemble run 2/3</span></span>
-<span><span class="co">#&gt; epoch 1/15 - loss 1.0171</span></span>
-<span><span class="co">#&gt; epoch 2/15 - loss 0.9837</span></span>
-<span><span class="co">#&gt; epoch 3/15 - loss 0.8962</span></span>
-<span><span class="co">#&gt; epoch 4/15 - loss 0.8319</span></span>
-<span><span class="co">#&gt; epoch 5/15 - loss 0.8007</span></span>
-<span><span class="co">#&gt; epoch 6/15 - loss 0.7842</span></span>
-<span><span class="co">#&gt; epoch 7/15 - loss 0.7704</span></span>
-<span><span class="co">#&gt; epoch 8/15 - loss 0.7505</span></span>
-<span><span class="co">#&gt; epoch 9/15 - loss 0.7225</span></span>
-<span><span class="co">#&gt; epoch 10/15 - loss 0.6955</span></span>
-<span><span class="co">#&gt; epoch 11/15 - loss 0.6678</span></span>
-<span><span class="co">#&gt; epoch 12/15 - loss 0.6546</span></span>
-<span><span class="co">#&gt; epoch 13/15 - loss 0.6490</span></span>
-<span><span class="co">#&gt; epoch 14/15 - loss 0.6426</span></span>
-<span><span class="co">#&gt; epoch 15/15 - loss 0.6371</span></span>
+<span><span class="co">#&gt; epoch 1/15 - loss 1.0231</span></span>
+<span><span class="co">#&gt; epoch 2/15 - loss 0.9750</span></span>
+<span><span class="co">#&gt; epoch 3/15 - loss 0.9075</span></span>
+<span><span class="co">#&gt; epoch 4/15 - loss 0.8590</span></span>
+<span><span class="co">#&gt; epoch 5/15 - loss 0.8150</span></span>
+<span><span class="co">#&gt; epoch 6/15 - loss 0.7697</span></span>
+<span><span class="co">#&gt; epoch 7/15 - loss 0.7355</span></span>
+<span><span class="co">#&gt; epoch 8/15 - loss 0.7218</span></span>
+<span><span class="co">#&gt; epoch 9/15 - loss 0.7096</span></span>
+<span><span class="co">#&gt; epoch 10/15 - loss 0.7007</span></span>
+<span><span class="co">#&gt; epoch 11/15 - loss 0.6946</span></span>
+<span><span class="co">#&gt; epoch 12/15 - loss 0.6890</span></span>
+<span><span class="co">#&gt; epoch 13/15 - loss 0.6856</span></span>
+<span><span class="co">#&gt; epoch 14/15 - loss 0.6827</span></span>
+<span><span class="co">#&gt; epoch 15/15 - loss 0.6790</span></span>
 <span><span class="co">#&gt; --- ensemble run 3/3</span></span>
-<span><span class="co">#&gt; epoch 1/15 - loss 1.0085</span></span>
-<span><span class="co">#&gt; epoch 2/15 - loss 0.9919</span></span>
-<span><span class="co">#&gt; epoch 3/15 - loss 0.9411</span></span>
-<span><span class="co">#&gt; epoch 4/15 - loss 0.8608</span></span>
-<span><span class="co">#&gt; epoch 5/15 - loss 0.8001</span></span>
-<span><span class="co">#&gt; epoch 6/15 - loss 0.7705</span></span>
-<span><span class="co">#&gt; epoch 7/15 - loss 0.7469</span></span>
-<span><span class="co">#&gt; epoch 8/15 - loss 0.7329</span></span>
-<span><span class="co">#&gt; epoch 9/15 - loss 0.7200</span></span>
-<span><span class="co">#&gt; epoch 10/15 - loss 0.7105</span></span>
-<span><span class="co">#&gt; epoch 11/15 - loss 0.7027</span></span>
-<span><span class="co">#&gt; epoch 12/15 - loss 0.6962</span></span>
-<span><span class="co">#&gt; epoch 13/15 - loss 0.6884</span></span>
-<span><span class="co">#&gt; epoch 14/15 - loss 0.6800</span></span>
-<span><span class="co">#&gt; epoch 15/15 - loss 0.6702</span></span></code></pre></div>
+<span><span class="co">#&gt; epoch 1/15 - loss 1.0117</span></span>
+<span><span class="co">#&gt; epoch 2/15 - loss 0.9780</span></span>
+<span><span class="co">#&gt; epoch 3/15 - loss 0.9113</span></span>
+<span><span class="co">#&gt; epoch 4/15 - loss 0.8499</span></span>
+<span><span class="co">#&gt; epoch 5/15 - loss 0.7968</span></span>
+<span><span class="co">#&gt; epoch 6/15 - loss 0.7511</span></span>
+<span><span class="co">#&gt; epoch 7/15 - loss 0.7292</span></span>
+<span><span class="co">#&gt; epoch 8/15 - loss 0.7152</span></span>
+<span><span class="co">#&gt; epoch 9/15 - loss 0.6936</span></span>
+<span><span class="co">#&gt; epoch 10/15 - loss 0.6646</span></span>
+<span><span class="co">#&gt; epoch 11/15 - loss 0.6514</span></span>
+<span><span class="co">#&gt; epoch 12/15 - loss 0.6428</span></span>
+<span><span class="co">#&gt; epoch 13/15 - loss 0.6324</span></span>
+<span><span class="co">#&gt; epoch 14/15 - loss 0.6231</span></span>
+<span><span class="co">#&gt; epoch 15/15 - loss 0.6146</span></span></code></pre></div>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">m</span></span>
 <span><span class="co">#&gt; qtldeep autoencoder</span></span>
 <span><span class="co">#&gt;   model: lstm_ae | runs: 3 </span></span>
 <span><span class="co">#&gt;   attributes: cont1, cont2, cont3, cont4, count1, bin1 </span></span>
-<span><span class="co">#&gt;   data: Reference to `trial` (3600 rows, 9 columns)</span></span>
+<span><span class="co">#&gt;   data: Reference to `trial` (3600 rows, 10 columns)</span></span>
 <span><span class="va">scr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/score.html">score</a></span><span class="op">(</span><span class="va">m</span>, method <span class="op">=</span> <span class="st">"ecdf"</span>,</span>
 <span>              directions <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="st">"two-sided"</span>, <span class="fl">4</span><span class="op">)</span>, <span class="st">"under"</span>, <span class="st">"under"</span><span class="op">)</span>,</span>
 <span>              labels <span class="op">=</span> <span class="va">sim</span><span class="op">$</span><span class="va">site_labels</span><span class="op">)</span></span>
 <span><span class="va">scr</span></span>
 <span><span class="co">#&gt; hsps: hierarchical study prediction scores</span></span>
-<span><span class="co">#&gt;   ecdf (g1: mean, g2: mean, alpha: 2.598, q: 0.635)</span></span>
+<span><span class="co">#&gt;   ecdf (g1: mean, g2: mean, alpha: 2.553, q: 0.685)</span></span>
 <span><span class="co">#&gt;   sites: 24 | patients: 600 | visits: 3600 </span></span>
-<span><span class="co">#&gt;   flagged sites: 8 of 24 </span></span>
-<span><span class="co">#&gt;    - S022 (score 2.922)</span></span>
-<span><span class="co">#&gt;    - S016 (score 2.693)</span></span>
-<span><span class="co">#&gt;    - S002 (score 2.625)</span></span>
-<span><span class="co">#&gt;    - S001 (score 2.62)</span></span>
-<span><span class="co">#&gt;    - S015 (score 2.619)</span></span>
-<span><span class="co">#&gt;    - S007 (score 2.606)</span></span>
-<span><span class="co">#&gt;    - S009 (score 2.602)</span></span>
-<span><span class="co">#&gt;    - S014 (score 2.601)</span></span></code></pre></div>
+<span><span class="co">#&gt;   flagged sites: 7 of 24 </span></span>
+<span><span class="co">#&gt;    - S022 (score 2.906)</span></span>
+<span><span class="co">#&gt;    - S002 (score 2.722)</span></span>
+<span><span class="co">#&gt;    - S001 (score 2.651)</span></span>
+<span><span class="co">#&gt;    - S009 (score 2.636)</span></span>
+<span><span class="co">#&gt;    - S016 (score 2.614)</span></span>
+<span><span class="co">#&gt;    - S007 (score 2.597)</span></span>
+<span><span class="co">#&gt;    - S015 (score 2.558)</span></span></code></pre></div>
 <p>Because true labels were supplied, the tail probability
 <code>q*</code> was tuned by five-fold cross-validation to maximize the
 F1 score.</p>
@@ -200,24 +201,24 @@ scores, so no data is needed.</p>
 <span><span class="va">dd</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/inspect.html">inspect</a></span><span class="op">(</span><span class="va">scr</span>, site_id <span class="op">=</span> <span class="va">flagged</span><span class="op">)</span></span>
 <span><span class="va">dd</span></span>
 <span><span class="co">#&gt; Inspection of site 'S001' (hsps_ecdf)</span></span>
-<span><span class="co">#&gt;   Site score (g2 = mean): 2.62, threshold 2.6 (flagged) </span></span>
+<span><span class="co">#&gt;   Site score (g2 = mean): 2.65, threshold 2.55 (flagged) </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Top patients:</span></span>
 <span><span class="co">#&gt;  patient_id E_patient n_visits site_id</span></span>
-<span><span class="co">#&gt;    S001-021      5.06        6    S001</span></span>
-<span><span class="co">#&gt;    S001-010      3.44        6    S001</span></span>
-<span><span class="co">#&gt;    S001-015      3.31        6    S001</span></span>
-<span><span class="co">#&gt;    S001-018      3.11        6    S001</span></span>
-<span><span class="co">#&gt;    S001-006      2.85        6    S001</span></span>
+<span><span class="co">#&gt;    S001-021      4.90        6    S001</span></span>
+<span><span class="co">#&gt;    S001-010      3.57        6    S001</span></span>
+<span><span class="co">#&gt;    S001-015      3.37        6    S001</span></span>
+<span><span class="co">#&gt;    S001-006      3.04        6    S001</span></span>
+<span><span class="co">#&gt;    S001-020      2.96        6    S001</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Top attributes (ratio to study mean contribution; share, %):</span></span>
 <span><span class="co">#&gt;  attribute direction ratio share</span></span>
-<span><span class="co">#&gt;      cont2 two-sided 1.240 21.77</span></span>
-<span><span class="co">#&gt;      cont4 two-sided 1.081 18.99</span></span>
-<span><span class="co">#&gt;      cont1 two-sided 1.050 18.43</span></span>
-<span><span class="co">#&gt;      cont3 two-sided 0.998 17.54</span></span>
-<span><span class="co">#&gt;     count1     under 0.855 15.02</span></span>
-<span><span class="co">#&gt;       bin1     under 0.469  8.24</span></span>
+<span><span class="co">#&gt;      cont2 two-sided 1.244 21.01</span></span>
+<span><span class="co">#&gt;     count1     under 1.124 18.98</span></span>
+<span><span class="co">#&gt;      cont1 two-sided 1.052 17.76</span></span>
+<span><span class="co">#&gt;      cont4 two-sided 1.039 17.54</span></span>
+<span><span class="co">#&gt;      cont3 two-sided 0.996 16.82</span></span>
+<span><span class="co">#&gt;       bin1     under 0.467  7.89</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">dd</span><span class="op">)</span></span></code></pre></div>
 <p><img src="qtldeep-workflow_files/figure-html/drilldown-1.png" class="r-plt" alt="" width="672"></p>
 </div>
@@ -233,8 +234,8 @@ on a rolling window while down-weighting historical scores:</p>
 <span>                               prior_weight <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span></span>
 <span><span class="va">thr_new</span></span>
 <span><span class="co">#&gt; Calibrated site alert threshold (qtldeep)</span></span>
-<span><span class="co">#&gt;   alpha: 2.693 </span></span>
-<span><span class="co">#&gt;   q: 0.635  </span></span>
+<span><span class="co">#&gt;   alpha: 2.722 </span></span>
+<span><span class="co">#&gt;   q: 0.685  </span></span>
 <span><span class="co">#&gt;   calibration sites: 36</span></span></code></pre></div>
 </div>
 <div class="section level2">
@@ -250,42 +251,42 @@ site labels:</p>
 <span>                                           seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>,</span>
 <span>                            ae <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>epochs <span class="op">=</span> <span class="fl">15</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; --- method: lstm_ae</span></span>
-<span><span class="co">#&gt; epoch 1/15 - loss 1.0037</span></span>
-<span><span class="co">#&gt; epoch 2/15 - loss 0.9753</span></span>
-<span><span class="co">#&gt; epoch 3/15 - loss 0.9117</span></span>
-<span><span class="co">#&gt; epoch 4/15 - loss 0.8612</span></span>
-<span><span class="co">#&gt; epoch 5/15 - loss 0.8232</span></span>
-<span><span class="co">#&gt; epoch 6/15 - loss 0.7928</span></span>
-<span><span class="co">#&gt; epoch 7/15 - loss 0.7689</span></span>
-<span><span class="co">#&gt; epoch 8/15 - loss 0.7266</span></span>
-<span><span class="co">#&gt; epoch 9/15 - loss 0.7078</span></span>
-<span><span class="co">#&gt; epoch 10/15 - loss 0.7012</span></span>
-<span><span class="co">#&gt; epoch 11/15 - loss 0.6934</span></span>
-<span><span class="co">#&gt; epoch 12/15 - loss 0.6834</span></span>
-<span><span class="co">#&gt; epoch 13/15 - loss 0.6674</span></span>
-<span><span class="co">#&gt; epoch 14/15 - loss 0.6483</span></span>
-<span><span class="co">#&gt; epoch 15/15 - loss 0.6380</span></span>
+<span><span class="co">#&gt; epoch 1/15 - loss 1.0109</span></span>
+<span><span class="co">#&gt; epoch 2/15 - loss 0.9693</span></span>
+<span><span class="co">#&gt; epoch 3/15 - loss 0.8668</span></span>
+<span><span class="co">#&gt; epoch 4/15 - loss 0.7988</span></span>
+<span><span class="co">#&gt; epoch 5/15 - loss 0.7580</span></span>
+<span><span class="co">#&gt; epoch 6/15 - loss 0.7315</span></span>
+<span><span class="co">#&gt; epoch 7/15 - loss 0.7191</span></span>
+<span><span class="co">#&gt; epoch 8/15 - loss 0.7102</span></span>
+<span><span class="co">#&gt; epoch 9/15 - loss 0.6978</span></span>
+<span><span class="co">#&gt; epoch 10/15 - loss 0.6895</span></span>
+<span><span class="co">#&gt; epoch 11/15 - loss 0.6753</span></span>
+<span><span class="co">#&gt; epoch 12/15 - loss 0.6572</span></span>
+<span><span class="co">#&gt; epoch 13/15 - loss 0.6452</span></span>
+<span><span class="co">#&gt; epoch 14/15 - loss 0.6385</span></span>
+<span><span class="co">#&gt; epoch 15/15 - loss 0.6334</span></span>
 <span><span class="co">#&gt; --- method: ae</span></span>
-<span><span class="co">#&gt; epoch 1/15 - loss 0.9701</span></span>
-<span><span class="co">#&gt; epoch 2/15 - loss 0.7690</span></span>
-<span><span class="co">#&gt; epoch 3/15 - loss 0.6918</span></span>
-<span><span class="co">#&gt; epoch 4/15 - loss 0.6639</span></span>
-<span><span class="co">#&gt; epoch 5/15 - loss 0.6366</span></span>
-<span><span class="co">#&gt; epoch 6/15 - loss 0.6101</span></span>
-<span><span class="co">#&gt; epoch 7/15 - loss 0.5764</span></span>
-<span><span class="co">#&gt; epoch 8/15 - loss 0.5621</span></span>
-<span><span class="co">#&gt; epoch 9/15 - loss 0.5300</span></span>
-<span><span class="co">#&gt; epoch 10/15 - loss 0.5015</span></span>
-<span><span class="co">#&gt; epoch 11/15 - loss 0.4934</span></span>
-<span><span class="co">#&gt; epoch 12/15 - loss 0.4821</span></span>
-<span><span class="co">#&gt; epoch 13/15 - loss 0.4787</span></span>
-<span><span class="co">#&gt; epoch 14/15 - loss 0.4675</span></span>
-<span><span class="co">#&gt; epoch 15/15 - loss 0.4665</span></span>
+<span><span class="co">#&gt; epoch 1/15 - loss 0.9428</span></span>
+<span><span class="co">#&gt; epoch 2/15 - loss 0.7522</span></span>
+<span><span class="co">#&gt; epoch 3/15 - loss 0.6290</span></span>
+<span><span class="co">#&gt; epoch 4/15 - loss 0.5670</span></span>
+<span><span class="co">#&gt; epoch 5/15 - loss 0.5453</span></span>
+<span><span class="co">#&gt; epoch 6/15 - loss 0.5367</span></span>
+<span><span class="co">#&gt; epoch 7/15 - loss 0.5287</span></span>
+<span><span class="co">#&gt; epoch 8/15 - loss 0.5222</span></span>
+<span><span class="co">#&gt; epoch 9/15 - loss 0.5132</span></span>
+<span><span class="co">#&gt; epoch 10/15 - loss 0.5119</span></span>
+<span><span class="co">#&gt; epoch 11/15 - loss 0.5062</span></span>
+<span><span class="co">#&gt; epoch 12/15 - loss 0.4986</span></span>
+<span><span class="co">#&gt; epoch 13/15 - loss 0.5011</span></span>
+<span><span class="co">#&gt; epoch 14/15 - loss 0.5031</span></span>
+<span><span class="co">#&gt; epoch 15/15 - loss 0.4915</span></span>
 <span><span class="co">#&gt; --- method: zscore</span></span>
 <span><span class="co">#&gt;    method       auc precision    recall  f1</span></span>
-<span><span class="co">#&gt; 1 lstm_ae 0.3809524         0 0.0000000 0.0</span></span>
-<span><span class="co">#&gt; 2      ae 0.6984127         0 0.0000000 0.0</span></span>
-<span><span class="co">#&gt; 3  zscore 1.0000000         1 0.6666667 0.8</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 lstm_ae 0.5079365       0.5 0.3333333 0.4</span></span>
+<span><span class="co">#&gt; 2      ae 0.8888889       0.5 0.3333333 0.4</span></span>
+<span><span class="co">#&gt; 3  zscore 1.0000000       1.0 0.6666667 0.8</span></span></code></pre></div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

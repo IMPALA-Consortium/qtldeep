@@ -18,7 +18,9 @@ simulate_site_scores(vs, seqs)
 
 - seqs:
 
-  The `qtldeep_seqs` object the scores were computed from.
+  Prepared data from
+  [`prep_apply()`](https://impala-consortium.github.io/qtldeep/reference/prep_apply.md)
+  the scores were computed from.
 
 ## Value
 

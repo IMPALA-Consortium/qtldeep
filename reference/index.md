@@ -5,7 +5,7 @@
 - [`as.data.frame(`*`<hsps>`*`)`](https://impala-consortium.github.io/qtldeep/reference/as.data.frame.hsps.md)
   : Visit-level deviation scores as a data frame
 - [`autoencoder()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
-  : Fit an autoencoder to long-format trial data
+  : Fit an autoencoder to trial data
 - [`benchmark()`](https://impala-consortium.github.io/qtldeep/reference/benchmark.md)
   : Benchmark anomaly-detection methods on a simulated trial
 - [`hsps()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md)

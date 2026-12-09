@@ -1,19 +1,22 @@
 # Fit an LSTM autoencoder for sequential visit data (Section 2.2.2)
 
-Trains a sequence-to-sequence LSTM autoencoder on per-subject visit
-sequences. The encoder compresses a patient's chronological visit
-vectors into a latent vector (the transformed final hidden state); the
-decoder unrolls from this code to reconstruct the visit sequence,
-optionally in reverse order, capturing cross-variable correlations and
-temporal patterns such as trends and abrupt shifts. An optional
-auxiliary head can simultaneously predict an outcome (e.g. a QTL metric)
-from the latent code.
+Trains a sequence-to-sequence LSTM autoencoder on per-participant visit
+sequences. The input of a visit is its values, which of them were
+observed and its two time inputs; the encoder compresses a participant's
+visits into a latent vector (the transformed final hidden state), and
+the decoder unrolls from this code to reconstruct the values, optionally
+in reverse order. The mean-squared error is computed on observed values
+only, see
+[`masked_mse()`](https://impala-consortium.github.io/qtldeep/reference/masked_mse.md)
+and ADR-0012. An optional auxiliary head can simultaneously predict an
+outcome (e.g. a QTL metric) from the latent code.
 
 ## Usage
 
 ``` r
 lstm_ae_fit(
-  seqs,
+  prepared,
+  attributes = NULL,
   latent_dim = 16L,
   hidden_dim = 32L,
   n_layers = 1L,
@@ -21,11 +24,9 @@ lstm_ae_fit(
   lr = 0.001,
   dropout = 0.2,
   batch_size = 16L,
-  loss = "mse",
   reverse = TRUE,
   aux_outcome = NULL,
   aux_weight = 0.5,
-  nb_theta = 10,
   device = "cpu",
   seed = NULL,
   verbose = TRUE
@@ -34,11 +35,15 @@ lstm_ae_fit(
 
 ## Arguments
 
-- seqs:
+- prepared:
 
-  A `qtldeep_seqs` object from
-  [`prep_sequences()`](https://impala-consortium.github.io/qtldeep/reference/prep_sequences.md),
-  or a list of per-subject numeric matrices (visits x attributes).
+  Prepared data from
+  [`prep_apply()`](https://impala-consortium.github.io/qtldeep/reference/prep_apply.md);
+  uses `x`, `mask` and `time`.
+
+- attributes:
+
+  Attribute names; `x1`, `x2`, ... if `NULL`.
 
 - latent_dim:
 
@@ -56,28 +61,18 @@ lstm_ae_fit(
 
   Training hyper-parameters.
 
-- loss:
-
-  Either a single loss type applied to all attributes, or a named
-  character vector mapping attribute names to `"mse"`, `"bce"`,
-  `"poisson"` or `"negbin"`.
-
 - reverse:
 
   Reconstruct the sequence in reverse order (composite task).
 
 - aux_outcome:
 
-  Optional numeric vector with one auxiliary outcome per subject;
+  Optional numeric vector with one auxiliary outcome per participant;
   enables the dual-headed decoder variant.
 
 - aux_weight:
 
   Weight of the auxiliary prediction loss.
-
-- nb_theta:
-
-  Dispersion (size) parameter of the negative-binomial loss.
 
 - device:
 

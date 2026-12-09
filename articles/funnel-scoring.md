@@ -61,14 +61,14 @@ week_of <- function(x) {
 weeks <- seq(0, 48, by = 4)
 tests <- c(alt = "ALT (SGPT)", ast = "AST (SGOT)", alb = "Albumin-QT")
 
-# Labs: one value per participant, visit and test.
+# Labs: one value per participant, visit and test. Visits with some labs
+# missing stay in; the missing labs are left missing.
 lab <- clindata::rawplus_lb |>
   filter(lbtstnam %in% tests, is.finite(siresn)) |>
   mutate(week = week_of(visnam), test = names(tests)[match(lbtstnam, tests)]) |>
   filter(week %in% weeks) |>
   summarise(value = mean(siresn), .by = c(subjid, week, test)) |>
-  pivot_wider(names_from = test, values_from = value) |>
-  drop_na()
+  pivot_wider(names_from = test, values_from = value)
 
 visits <- clindata::rawplus_visdt |>
   mutate(week = week_of(foldername), visit_dt = as.Date(visit_dt)) |>
@@ -93,16 +93,19 @@ ae_counts <- visits |>
   select(subjid, week, n_ae)
 
 trial <- lab |>
-  inner_join(select(visits, subjid, week), by = c("subjid", "week")) |>
+  inner_join(select(visits, subjid, week, visit_dt),
+             by = c("subjid", "week")) |>
   left_join(ae_counts, by = c("subjid", "week")) |>
   inner_join(
     select(clindata::rawplus_dm, subjid, siteid, agerep, sex),
     by = "subjid"
   ) |>
+  mutate(day = as.numeric(visit_dt - min(visit_dt)), .by = subjid) |>
   transmute(
     site_id = as.character(siteid),
     subject_id = subjid,
     visit = week,
+    day,
     age = as.numeric(agerep),
     sex,
     alt,
@@ -112,11 +115,12 @@ trial <- lab |>
   )
 attrs <- c("log_alt", "log_ast", "alb", "n_ae")
 glimpse(trial)
-#> Rows: 16,343
-#> Columns: 9
+#> Rows: 16,385
+#> Columns: 10
 #> $ site_id    <chr> "5", "5", "5", "5", "5", "5", "5", "5", "5", "5", "5", "5",…
 #> $ subject_id <chr> "0496", "0496", "0496", "0496", "0496", "0496", "0496", "04…
 #> $ visit      <dbl> 0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 0, 4, 8, 1…
+#> $ day        <dbl> 0, 28, 56, 84, 113, 140, 168, 196, 224, 252, 280, 308, 324,…
 #> $ age        <dbl> 38, 38, 38, 38, 38, 38, 38, 38, 38, 38, 38, 38, 38, 33, 33,…
 #> $ sex        <chr> "M", "M", "M", "M", "M", "M", "M", "M", "M", "M", "M", "M",…
 #> $ alt        <dbl> 128.0, 143.0, 116.0, 85.0, 66.0, 64.0, 80.0, 77.0, 66.0, 66…
@@ -134,7 +138,7 @@ site_sizes <- trial |>
   count(site_id, name = "n_patients")
 summary(site_sizes$n_patients)
 #>    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
-#>   1.000   2.000   4.000   7.375   8.000  69.000
+#>   1.000   2.000   4.000   7.381   8.000  69.000
 ggplot(site_sizes, aes(n_patients)) +
   geom_histogram(binwidth = 2) +
   labs(x = "Participants per site", y = "Sites") +
@@ -223,7 +227,7 @@ object; it holds scores only, not the model.
 ``` r
 
 m <- autoencoder(
-  trial, attributes = attrs,
+  trial, time = "day", attributes = attrs,
   model_args = list(epochs = 20L, latent_dim = 4L, hidden_dim = 16L),
   seed = 1, verbose = FALSE
 )
@@ -235,22 +239,20 @@ scr <- score(m, directions = directions, exposure = exposure)
 scr
 #> hsps: hierarchical study prediction scores
 #>   funnel (exposure: visits, transform: log1p, thresholds: -3/-2/2/3)
-#>   sites: 176 | patients: 1298 | visits: 16343 
-#>   flagged sites: 9 
+#>   sites: 176 | patients: 1299 | visits: 16385 
+#>   flagged sites: 7 
 #>    lower than expected:
-#>    - 140 (score -2.746)
+#>    - 140 (score -2.432)
 #>    higher than expected:
-#>    - 8 (score 5.373)
-#>    - 28 (score 3.587)
-#>    - 43 (score 2.804)
-#>    - 172 (score 2.627)
-#>    - 59 (score 2.283)
-#>    - 83 (score 2.177)
-#>    - 176 (score 2.123)
-#>    - 52 (score 2.08)
-#>   flagged site x attribute combinations: 22 
-#>   flagged patients: 61 (61 higher, 0 lower than expected) 
-#>   flagged patient x attribute combinations: 192
+#>    - 8 (score 6.646)
+#>    - 172 (score 4.228)
+#>    - 28 (score 2.832)
+#>    - 148 (score 2.549)
+#>    - 176 (score 2.4)
+#>    - 59 (score 2.128)
+#>   flagged site x attribute combinations: 20 
+#>   flagged patients: 55 (55 higher, 0 lower than expected) 
+#>   flagged patient x attribute combinations: 178
 ```
 
 The site funnel plots each site’s mean log deviation score against its
@@ -291,20 +293,20 @@ top_lab_site <- scr$site_funnel |>
 inspect(scr, site_id = top_lab_site) |>
   print(top_patients = 3)
 #> Inspection of site '8' (hsps)
-#>   Site deviation: mean 0.758, exposure 298, z = 5.37, flag +2 (flagged) 
+#>   Site deviation: mean 0.927, exposure 299, z = 6.65, flag +2 (flagged) 
 #> 
 #> Top patients:
 #>  patient_id E_patient n_visits    z flag
-#>        1145      3.90       13 4.71    2
-#>        1005      1.99       13 2.81    1
-#>        0678      2.42       13 2.59    1
+#>        1145      4.28       13 4.49    2
+#>        0678      2.91       13 3.64    2
+#>        1005      2.29       13 2.91    1
 #> 
 #> Top attributes (signed funnel z-score; ratio to study mean contribution; share, %):
-#>  attribute direction ratio share   metric       z flag
-#>    log_alt two-sided  1.91  23.8  0.13592  4.7080    2
-#>    log_ast two-sided  1.77  22.0 -0.11824 -2.2453   -1
-#>       n_ae     under  2.18  27.1 -0.00366 -0.0658    0
-#>        alb two-sided  2.17  27.0 -0.04043  0.0365    0
+#>  attribute direction ratio share  metric      z flag
+#>    log_alt two-sided 2.327  29.8  0.3878  5.671    2
+#>    log_ast two-sided 2.367  30.3 -0.4768 -5.255   -2
+#>        alb two-sided 2.210  28.3 -0.0706 -1.929    0
+#>       n_ae     under 0.902  11.6  0.1258  0.911    0
 ```
 
 Attribute `ratio` compares the site’s mean contribution with the study
@@ -323,22 +325,22 @@ top_patient <- scr$patient_funnel |>
   pull(patient_id)
 inspect(scr, patient_id = top_patient)
 #> Inspection of patient '1145' at site '8' (hsps)
-#>   Patient deviation: mean 1.34, exposure 13, z = 4.71, flag +2 (flagged) 
+#>   Patient deviation: mean 1.42, exposure 13, z = 4.49, flag +2 (flagged) 
 #> 
 #> Top visits:
 #>  visit score top_attribute
-#>      0 11.93           alb
-#>     28  9.48           alb
-#>      4  7.89           alb
-#>      8  6.06           alb
-#>     12  3.78           alb
+#>      0 13.81           alb
+#>     28  9.89           alb
+#>      4  7.92           alb
+#>      8  6.63           alb
+#>     12  4.46           alb
 #> 
 #> Top attributes (signed funnel z-score; ratio to study mean contribution; share, %):
-#>  attribute direction  ratio share  metric      z flag
-#>    log_alt two-sided  2.476 15.71  0.4770  3.775    2
-#>    log_ast two-sided  0.633  4.01 -0.2338 -1.415    0
-#>       n_ae     under  2.589 16.43 -0.3516 -0.861    0
-#>        alb two-sided 10.061 63.84 -0.0716 -0.255    0
+#>  attribute direction ratio share metric      z flag
+#>    log_alt two-sided  2.28  14.2  0.544  2.611    1
+#>    log_ast two-sided  1.97  12.2 -0.674 -2.392   -1
+#>        alb two-sided 10.12  62.9 -0.103 -0.783    0
+#>       n_ae     under  1.72  10.7 -0.290 -0.592    0
 ```
 
 The same funnel at patient level uses each participant’s visits as
@@ -373,6 +375,8 @@ plotted with the flags of the scored log ALT:
 plot(scr, "spaghetti", values_from = "alt", flags_from = "log_alt",
      site_id = lab_sites) +
   labs(y = "ALT (U/L)")
+#> Warning: Removed 9 rows containing missing values or values outside the scale range
+#> (`geom_line()`).
 ```
 
 ![](funnel-scoring_files/figure-html/lstm-spaghetti-1.png)
@@ -462,18 +466,18 @@ scr_glm <- hsps(trial, pred_glm, attributes = attrs,
 scr_glm
 #> hsps: hierarchical study prediction scores
 #>   funnel (exposure: visits, transform: log1p, thresholds: -3/-2/2/3)
-#>   sites: 176 | patients: 1298 | visits: 16343 
+#>   sites: 176 | patients: 1299 | visits: 16385 
 #>   flagged sites: 6 
 #>    higher than expected:
-#>    - 28 (score 5.423)
-#>    - 59 (score 2.931)
-#>    - 172 (score 2.879)
-#>    - 8 (score 2.76)
+#>    - 28 (score 5.421)
+#>    - 59 (score 2.93)
+#>    - 172 (score 2.876)
+#>    - 8 (score 2.781)
 #>    - 186 (score 2.636)
-#>    - 25 (score 2.173)
-#>   flagged site x attribute combinations: 22 
+#>    - 25 (score 2.171)
+#>   flagged site x attribute combinations: 23 
 #>   flagged patients: 53 (53 higher, 0 lower than expected) 
-#>   flagged patient x attribute combinations: 194
+#>   flagged patient x attribute combinations: 193
 ```
 
 ``` r
@@ -508,6 +512,8 @@ linear autoencoder; it predicts each attribute from the others.
 ``` r
 
 x <- scale(as.matrix(select(trial, all_of(attrs))))
+# prcomp() needs complete data: fill missing labs with the mean (0).
+x[is.na(x)] <- 0
 pc <- prcomp(x)
 k <- 2
 rec <- pc$x[, seq_len(k)] %*% t(pc$rotation[, seq_len(k)])
@@ -552,12 +558,12 @@ truth |>
 
 | site_id | anomaly | lstm | glm | pca |
 |:---|:---|:---|:---|:---|
-| 104 | ALT shift | \- \| z = 0.0 (+0) | \- \| z = 0.8 (+0) | \- \| z = 1.4 (+0) |
-| 8 | ALT shift | site flagged \| z = 4.7 (+2) | site flagged \| z = 3.0 (+2) | site flagged \| z = 5.9 (+2) |
-| 172 | ALT shift | site flagged \| z = 7.4 (+2) | site flagged \| z = 6.6 (+2) | site flagged \| z = 6.6 (+2) |
-| 62 | AE under-reporting | \- \| z = -1.6 (+0) | \- \| z = -1.7 (+0) | \- \| z = -0.8 (+0) |
-| 139 | AE under-reporting | \- \| z = -3.0 (-1) | \- \| z = -2.7 (-1) | \- \| z = -2.1 (-1) |
-| 140 | AE under-reporting | site flagged \| z = -2.7 (-1) | \- \| z = -3.0 (-2) | site flagged \| z = -1.5 (+0) |
+| 104 | ALT shift | \- \| z = 1.3 (+0) | \- \| z = 0.8 (+0) | \- \| z = 1.4 (+0) |
+| 8 | ALT shift | site flagged \| z = 5.7 (+2) | site flagged \| z = 3.0 (+1) | site flagged \| z = 5.9 (+2) |
+| 172 | ALT shift | site flagged \| z = 7.8 (+2) | site flagged \| z = 6.6 (+2) | site flagged \| z = 6.5 (+2) |
+| 62 | AE under-reporting | \- \| z = -1.7 (+0) | \- \| z = -1.8 (+0) | site flagged \| z = -0.8 (+0) |
+| 139 | AE under-reporting | \- \| z = -2.7 (-1) | \- \| z = -2.6 (-1) | \- \| z = -2.0 (-1) |
+| 140 | AE under-reporting | site flagged \| z = -2.9 (-1) | \- \| z = -3.1 (-2) | site flagged \| z = -1.6 (+0) |
 
 ``` r
 
@@ -566,7 +572,7 @@ scores |>
   map_int(\(scr) sum(scr$flags$flagged &
                        !scr$flags$site_id %in% truth$site_id))
 #> lstm  glm  pca 
-#>    6    4    6
+#>    4    4    6
 ```
 
 What to take from this:

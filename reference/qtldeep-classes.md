@@ -3,7 +3,7 @@
 Following the Advanced R pattern, `new_*()` constructors only set the
 class and `validate_*()` functions check the structure. User-facing
 helpers call both:
-[`prep_sequences()`](https://impala-consortium.github.io/qtldeep/reference/prep_sequences.md),
+[`prep_fit()`](https://impala-consortium.github.io/qtldeep/reference/prep_fit.md),
 [`ae_fit()`](https://impala-consortium.github.io/qtldeep/reference/ae_fit.md),
 [`lstm_ae_fit()`](https://impala-consortium.github.io/qtldeep/reference/lstm_ae_fit.md),
 [`calibrate_threshold()`](https://impala-consortium.github.io/qtldeep/reference/calibrate_threshold.md),
@@ -64,9 +64,9 @@ new_qtldeep_lstm_ae(x)
 
 validate_qtldeep_lstm_ae(x)
 
-new_qtldeep_seqs(x)
+new_qtldeep_prep(x)
 
-validate_qtldeep_seqs(x)
+validate_qtldeep_prep(x)
 ```
 
 ## Arguments

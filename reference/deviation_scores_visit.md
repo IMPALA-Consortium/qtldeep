@@ -58,8 +58,17 @@ deviation_scores_visit(
 ## Value
 
 An object of class `hsps_visit_deviation_scores`: a list with elements
-`score` (numeric vector of visit-level deviation scores), `residuals`
-(matrix of signed, unmasked residuals `obs - pred`), `masked_residuals`
-(matrix of direction-masked residuals), `contributions` (matrix of
-per-attribute contributions to each score, used for drill-down
-diagnostics), `directions` and `weight`.
+`score` (numeric vector of visit-level deviation scores), `n_observed`
+(number of observed attributes per visit), `residuals` (matrix of
+signed, unmasked residuals `obs - pred`), `masked_residuals` (matrix of
+direction-masked residuals), `contributions` (matrix of per-attribute
+contributions to each score, used for drill-down diagnostics),
+`directions` and `weight`.
+
+## Details
+
+Missing observations give missing residuals and contributions. The score
+uses the observed attributes and is rescaled to all attributes by
+`p / n_observed`; Mahalanobis weighting uses the block of `Sigma` of the
+observed attributes, and `top_k` picks among them. Visits without any
+observed attribute get a missing score.

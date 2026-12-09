@@ -1,7 +1,7 @@
 # Predictions of a fitted autoencoder
 
-`newdata` is normalized with the stored centre and scale, reconstructed
-by every run's model, averaged and returned on the data scale.
+`newdata` is prepared with the stored data preparation, reconstructed by
+every run's model, averaged and returned on the data scale.
 
 ## Usage
 
@@ -19,8 +19,7 @@ predict(object, newdata, ...)
 
 - newdata:
 
-  Long-format data frame with the identifier and attribute columns used
-  in
+  Data frame with the identifier, time and attribute columns used in
   [`autoencoder()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md).
 
 - ...:
@@ -29,5 +28,6 @@ predict(object, newdata, ...)
 
 ## Value
 
-A data frame with the identifier columns and one prediction column per
-attribute, ordered by subject and visit.
+A data frame with the identifier and time columns and one prediction
+column per attribute, ordered by participant and time, with predictions
+also for missing values.

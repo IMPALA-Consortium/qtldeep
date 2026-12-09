@@ -59,14 +59,14 @@ week_of <- function(x) {
 weeks <- seq(0, 48, by = 4)
 tests <- c(alt = "ALT (SGPT)", ast = "AST (SGOT)", alb = "Albumin-QT")
 
-# Labs: one value per participant, visit and test.
+# Labs: one value per participant, visit and test. Visits with some labs
+# missing stay in; the missing labs are left missing.
 lab <- clindata::rawplus_lb |>
   filter(lbtstnam %in% tests, is.finite(siresn)) |>
   mutate(week = week_of(visnam), test = names(tests)[match(lbtstnam, tests)]) |>
   filter(week %in% weeks) |>
   summarise(value = mean(siresn), .by = c(subjid, week, test)) |>
-  pivot_wider(names_from = test, values_from = value) |>
-  drop_na()
+  pivot_wider(names_from = test, values_from = value)
 
 visits <- clindata::rawplus_visdt |>
   mutate(week = week_of(foldername), visit_dt = as.Date(visit_dt)) |>
@@ -91,16 +91,19 @@ ae_counts <- visits |>
   select(subjid, week, n_ae)
 
 trial <- lab |>
-  inner_join(select(visits, subjid, week), by = c("subjid", "week")) |>
+  inner_join(select(visits, subjid, week, visit_dt),
+             by = c("subjid", "week")) |>
   left_join(ae_counts, by = c("subjid", "week")) |>
   inner_join(
     select(clindata::rawplus_dm, subjid, siteid, agerep, sex),
     by = "subjid"
   ) |>
+  mutate(day = as.numeric(visit_dt - min(visit_dt)), .by = subjid) |>
   transmute(
     site_id = as.character(siteid),
     subject_id = subjid,
     visit = week,
+    day,
     age = as.numeric(agerep),
     sex,
     alt,
@@ -110,11 +113,12 @@ trial <- lab |>
   )
 attrs <- c("log_alt", "log_ast", "alb", "n_ae")
 glimpse(trial)
-#> Rows: 16,343
-#> Columns: 9
+#> Rows: 16,385
+#> Columns: 10
 #> $ site_id    <chr> "5", "5", "5", "5", "5", "5", "5", "5", "5", "5", "5", "5",…
 #> $ subject_id <chr> "0496", "0496", "0496", "0496", "0496", "0496", "0496", "04…
 #> $ visit      <dbl> 0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 0, 4, 8, 1…
+#> $ day        <dbl> 0, 28, 56, 84, 113, 140, 168, 196, 224, 252, 280, 308, 324,…
 #> $ age        <dbl> 38, 38, 38, 38, 38, 38, 38, 38, 38, 38, 38, 38, 38, 33, 33,…
 #> $ sex        <chr> "M", "M", "M", "M", "M", "M", "M", "M", "M", "M", "M", "M",…
 #> $ alt        <dbl> 128.0, 143.0, 116.0, 85.0, 66.0, 64.0, 80.0, 77.0, 66.0, 66…
@@ -132,7 +136,7 @@ site_sizes <- trial |>
   count(site_id, name = "n_patients")
 summary(site_sizes$n_patients)
 #>    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
-#>   1.000   2.000   4.000   7.375   8.000  69.000
+#>   1.000   2.000   4.000   7.381   8.000  69.000
 ggplot(site_sizes, aes(n_patients)) +
   geom_histogram(binwidth = 2) +
   labs(x = "Participants per site", y = "Sites") +
@@ -210,7 +214,7 @@ selects empirical quantile scoring.
 ``` r
 
 m <- autoencoder(
-  trial, attributes = attrs,
+  trial, time = "day", attributes = attrs,
   model_args = list(epochs = 20L, latent_dim = 4L, hidden_dim = 16L),
   seed = 1, verbose = FALSE
 )
@@ -226,17 +230,17 @@ so about 5% of sites are flagged.
 scr_ecdf <- score(m, method = "ecdf", directions = directions, q = 0.95)
 scr_ecdf
 #> hsps: hierarchical study prediction scores
-#>   ecdf (g1: mean, g2: median, alpha: 1.319, q: 0.95)
-#>   sites: 176 | patients: 1298 | visits: 16343 
+#>   ecdf (g1: mean, g2: median, alpha: 1.634, q: 0.95)
+#>   sites: 176 | patients: 1299 | visits: 16385 
 #>   flagged sites: 8 of 176 
-#>    - 28 (score 2.781)
-#>    - 52 (score 2.182)
-#>    - 145 (score 1.969)
-#>    - 165 (score 1.941)
-#>    - 25 (score 1.782)
-#>    - 9 (score 1.771)
-#>    - 132 (score 1.589)
-#>    - 8 (score 1.339)
+#>    - 145 (score 3.725)
+#>    - 148 (score 2.671)
+#>    - 52 (score 2.148)
+#>    - 8 (score 1.812)
+#>    - 9 (score 1.805)
+#>    - 66 (score 1.743)
+#>    - 165 (score 1.703)
+#>    - 33 (score 1.64)
 ```
 
 The plot sorts the site scores and draws the threshold:
@@ -282,17 +286,17 @@ scr_max_median <- score(m, method = "ecdf", directions = directions,
                         q = 0.95, g1 = "max", g2 = "median")
 scr_max_median
 #> hsps: hierarchical study prediction scores
-#>   ecdf (g1: max, g2: median, alpha: 4.804, q: 0.95)
-#>   sites: 176 | patients: 1298 | visits: 16343 
+#>   ecdf (g1: max, g2: median, alpha: 4.28, q: 0.95)
+#>   sites: 176 | patients: 1299 | visits: 16385 
 #>   flagged sites: 8 of 176 
-#>    - 9 (score 9.25)
-#>    - 52 (score 7.149)
-#>    - 25 (score 7.014)
-#>    - 66 (score 6.093)
-#>    - 48 (score 5.742)
-#>    - 8 (score 5.53)
-#>    - 28 (score 5.388)
-#>    - 186 (score 5.221)
+#>    - 9 (score 10.27)
+#>    - 25 (score 7.061)
+#>    - 52 (score 7.006)
+#>    - 66 (score 5.597)
+#>    - 48 (score 5.51)
+#>    - 32 (score 5.288)
+#>    - 148 (score 5.024)
+#>    - 8 (score 4.775)
 ```
 
 ## 6. Top-k visit deviation scores
@@ -308,17 +312,17 @@ scr_top1 <- score(m, method = "ecdf", directions = directions, q = 0.95,
                   top_k = 1)
 scr_top1
 #> hsps: hierarchical study prediction scores
-#>   ecdf (g1: mean, g2: median, top_k: 1, alpha: 0.879, q: 0.95)
-#>   sites: 176 | patients: 1298 | visits: 16343 
+#>   ecdf (g1: mean, g2: median, top_k: 1, alpha: 1.049, q: 0.95)
+#>   sites: 176 | patients: 1299 | visits: 16385 
 #>   flagged sites: 8 of 176 
-#>    - 28 (score 1.922)
-#>    - 145 (score 1.702)
-#>    - 165 (score 1.469)
-#>    - 52 (score 1.382)
-#>    - 9 (score 1.181)
-#>    - 25 (score 1.15)
-#>    - 132 (score 0.9941)
-#>    - 8 (score 0.9459)
+#>    - 145 (score 2.828)
+#>    - 148 (score 1.81)
+#>    - 52 (score 1.277)
+#>    - 165 (score 1.255)
+#>    - 8 (score 1.19)
+#>    - 9 (score 1.159)
+#>    - 66 (score 1.141)
+#>    - 81 (score 1.074)
 ```
 
 ## 7. Threshold tuned by cross-validation
@@ -338,7 +342,7 @@ set.seed(1)
 scr_tuned <- score(m, method = "ecdf", directions = directions,
                    labels = site_labels, metric = "f1")
 scr_tuned$threshold$q
-#> [1] 0.945
+#> [1] 0.965
 ```
 
 ``` r
@@ -366,23 +370,19 @@ top_site_id <- scr_ecdf$flags |>
   pull(site_id)
 dd <- inspect(scr_ecdf, site_id = top_site_id)
 dd
-#> Inspection of site '28' (hsps_ecdf)
-#>   Site score (g2 = median): 2.78, threshold 1.32 (flagged) 
+#> Inspection of site '145' (hsps_ecdf)
+#>   Site score (g2 = median): 3.72, threshold 1.63 (flagged) 
 #> 
 #> Top patients:
 #>  patient_id E_patient n_visits site_id
-#>        1311    15.344        3      28
-#>        1024     4.143       13      28
-#>        0008     2.781        7      28
-#>        0490     0.544       13      28
-#>        0626     0.455       13      28
+#>        0603      3.72        1     145
 #> 
 #> Top attributes (ratio to study mean contribution; share, %):
 #>  attribute direction ratio share
-#>        alb two-sided 6.369 58.29
-#>    log_ast two-sided 2.093 19.16
-#>       n_ae     under 1.473 13.48
-#>    log_alt two-sided 0.991  9.07
+#>        alb two-sided  9.15  72.3
+#>    log_ast two-sided  3.31  26.2
+#>    log_alt two-sided  0.19   1.5
+#>       n_ae     under  0.00   0.0
 plot(dd)
 ```
 
@@ -427,7 +427,7 @@ variants |>
   map_int(\(scr) sum(scr$flags$flagged &
                        !scr$flags$site_id %in% truth$site_id))
 #>    default max_median       top1      tuned 
-#>          7          7          7          8
+#>          7          7          7          5
 ```
 
 The spread of site scores is much larger for small sites, so a single

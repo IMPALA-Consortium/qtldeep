@@ -90,6 +90,7 @@
 <span><span class="co"># scores keep summaries only; `trial` is referenced by name, not copied</span></span>
 <span><span class="va">trial</span> <span class="op">&lt;-</span> <span class="va">sim</span><span class="op">$</span><span class="va">data</span></span>
 <span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/autoencoder.html">autoencoder</a></span><span class="op">(</span><span class="va">trial</span>,</span>
+<span>                 time <span class="op">=</span> <span class="st">"day"</span>,</span>
 <span>                 attributes <span class="op">=</span> <span class="va">sim</span><span class="op">$</span><span class="va">attributes</span><span class="op">$</span><span class="va">name</span>,</span>
 <span>                 n_runs <span class="op">=</span> <span class="fl">3</span>, seed <span class="op">=</span> <span class="fl">123</span>,</span>
 <span>                 model_args <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>epochs <span class="op">=</span> <span class="fl">15</span><span class="op">)</span><span class="op">)</span></span>

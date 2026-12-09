@@ -68,8 +68,8 @@ simulate_trial(
 
 ## Value
 
-An object of class `qtldeep_sim`: a list with `data` (long-format data
-frame: `site_id`, `subject_id`, `visit`, then attribute columns),
-`site_labels` (named logical vector, `TRUE` = anomalous site),
-`attributes` (data frame of attribute names and types) and simulation
-parameters.
+An object of class `qtldeep_sim`: a list with `data` (data frame:
+`site_id`, `subject_id`, `visit`, `day` (study day, visits every 14
+days), then attribute columns), `site_labels` (named logical vector,
+`TRUE` = anomalous site), `attributes` (data frame of attribute names
+and types) and simulation parameters.

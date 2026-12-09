@@ -66,6 +66,7 @@ sim <- simulate_trial(n_sites = 24, subjects_per_site = 25, n_visits = 6,
 # scores keep summaries only; `trial` is referenced by name, not copied
 trial <- sim$data
 m <- autoencoder(trial,
+                 time = "day",
                  attributes = sim$attributes$name,
                  n_runs = 3, seed = 123,
                  model_args = list(epochs = 15))
@@ -121,7 +122,7 @@ coverage.
 - [`as.data.frame(`*`<hsps>`*`)`](https://impala-consortium.github.io/qtldeep/reference/as.data.frame.hsps.md)
   : Visit-level deviation scores as a data frame
 - [`autoencoder()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
-  : Fit an autoencoder to long-format trial data
+  : Fit an autoencoder to trial data
 - [`benchmark()`](https://impala-consortium.github.io/qtldeep/reference/benchmark.md)
   : Benchmark anomaly-detection methods on a simulated trial
 - [`hsps()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md)

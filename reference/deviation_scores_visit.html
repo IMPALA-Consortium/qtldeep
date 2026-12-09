@@ -105,10 +105,19 @@ estimated from the masked residuals if <code>NULL</code>.</p></dd>
     <p>An object of class <code>hsps_visit_deviation_scores</code>: a list with
 elements
 <code>score</code> (numeric vector of visit-level deviation scores),
+<code>n_observed</code> (number of observed attributes per visit),
 <code>residuals</code> (matrix of signed, unmasked residuals <code>obs - pred</code>),
 <code>masked_residuals</code> (matrix of direction-masked residuals),
 <code>contributions</code> (matrix of per-attribute contributions to each score,
 used for drill-down diagnostics), <code>directions</code> and <code>weight</code>.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>Missing observations give missing residuals and contributions. The score
+uses the observed attributes and is rescaled to all attributes by
+<code>p / n_observed</code>; Mahalanobis weighting uses the block of <code>Sigma</code> of the
+observed attributes, and <code>top_k</code> picks among them. Visits without any
+observed attribute get a missing score.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

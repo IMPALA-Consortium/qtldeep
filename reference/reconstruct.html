@@ -44,7 +44,7 @@
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">reconstruct</span><span class="op">(</span><span class="va">object</span>, <span class="va">newdata</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">reconstruct</span><span class="op">(</span><span class="va">object</span>, <span class="va">prepared</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -55,10 +55,8 @@
 <dd><p>A trained model (<code>qtldeep_ae</code> or <code>qtldeep_lstm_ae</code>).</p></dd>
 
 
-<dt id="arg-newdata">newdata<a class="anchor" aria-label="anchor" href="#arg-newdata"></a></dt>
-<dd><p>For <code>qtldeep_ae</code>, a numeric matrix of visits; for
-<code>qtldeep_lstm_ae</code>, a <code>qtldeep_seqs</code> object or list of per-subject
-matrices.</p></dd>
+<dt id="arg-prepared">prepared<a class="anchor" aria-label="anchor" href="#arg-prepared"></a></dt>
+<dd><p>Prepared data from <code><a href="prep_apply.html">prep_apply()</a></code>.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -67,8 +65,9 @@ matrices.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>Reconstructions in the input (e.g. normalized) space: a matrix for
-<code>qtldeep_ae</code>, a list of per-subject matrices for <code>qtldeep_lstm_ae</code>.</p>
+    <p>Reconstructions in the standardized space: a matrix with one row
+per visit for <code>qtldeep_ae</code>, a list of per-participant matrices for
+<code>qtldeep_lstm_ae</code>.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

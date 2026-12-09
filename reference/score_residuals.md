@@ -27,4 +27,5 @@ score_residuals(residuals, params, directions)
 
 ## Value
 
-`residuals` with `score` and per attribute `contrib_*` added.
+`residuals` with `score`, `n_observed` and per attribute `contrib_*`
+added.

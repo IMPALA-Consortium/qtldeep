@@ -38,4 +38,5 @@ aggregate_patient(
 ## Value
 
 A data frame with one row per patient: `patient_id`, `E_patient` and
-`n_visits`.
+`n_visits`. Visits with a missing score are left out, and patients
+without any scored visit are not listed.

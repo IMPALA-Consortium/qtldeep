@@ -20,4 +20,5 @@ data_fingerprint(data, columns)
 
 ## Value
 
-A list with `nrow`, `columns` and the sums of numeric columns.
+A list with `nrow`, `columns` and the sums and missing-value counts of
+numeric columns.

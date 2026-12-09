@@ -1,8 +1,8 @@
-# Fit an autoencoder to long-format trial data
+# Fit an autoencoder to trial data
 
-Prepares per-subject sequences, normalizes the attributes and fits a
-feed-forward or LSTM autoencoder, optionally as an ensemble of `n_runs`
-fits. The result is a model only:
+Prepares the data (see below), builds per-participant sequences and fits
+a feed-forward or LSTM autoencoder, optionally as an ensemble of
+`n_runs` fits. The result is a model only:
 [`predict()`](https://rdrr.io/r/stats/predict.html) returns
 reconstructions on the data scale and
 [`score()`](https://impala-consortium.github.io/qtldeep/reference/score.md)
@@ -17,12 +17,13 @@ autoencoder(
   site_id = "site_id",
   subject_id = "subject_id",
   visit = "visit",
+  time,
   attributes = NULL,
+  types = NULL,
   model = c("lstm_ae", "ae"),
   model_args = list(),
   n_runs = 1L,
   seed = NULL,
-  normalize = TRUE,
   verbose = TRUE
 )
 ```
@@ -31,16 +32,26 @@ autoencoder(
 
 - data:
 
-  Long-format data frame with one row per visit.
+  Data frame with one row per participant and visit.
 
 - site_id, subject_id, visit:
 
   Names of the identifier columns.
 
+- time:
+
+  Column with the visit date (`Date`) or study day (numeric).
+
 - attributes:
 
   Character vector of numeric attributes to model; defaults to all
-  numeric columns other than the identifiers.
+  numeric columns other than the identifiers and `time`.
+
+- types:
+
+  Named character vector of data types, `"continuous"` or `"skewed"`
+  (positive and skewed, e.g. most laboratory values); attributes not
+  named are continuous.
 
 - model:
 
@@ -64,10 +75,6 @@ autoencoder(
 
   Optional base random seed; run `r` uses `seed + r - 1`.
 
-- normalize:
-
-  Z-score normalize attributes before modeling.
-
 - verbose:
 
   Print progress.
@@ -75,7 +82,19 @@ autoencoder(
 ## Value
 
 An object of class `qtldeep_autoencoder` with the fitted `models` of all
-runs, `model_type`, `n_runs`, the normalization parameters (`prep`),
-`attributes`, the identifier columns (`keys`) and a reference to the
-training data (`data_ref`, see
+runs, `model_type`, `n_runs`, the data preparation (`prep`),
+`attributes`, the identifier columns (`keys`), the `time` column and a
+reference to the training data (`data_ref`, see
 [hsps_dataref](https://impala-consortium.github.io/qtldeep/reference/hsps_dataref.md)).
+
+## Details
+
+The data needs one row per participant and visit that took place, with
+the visit date or study day in `time` (see ADR-0009). Visits are ordered
+by `time`; the visit identifier does not have to encode order.
+Attributes of type `"skewed"` are log-transformed, and all attributes
+are standardized with parameters learned from `data` and reused for new
+data (see ADR-0011). Missing values are filled with the training mean;
+the models also receive which values were observed and the time since
+the first and the previous visit, and learn only from observed values
+(see ADR-0012).
