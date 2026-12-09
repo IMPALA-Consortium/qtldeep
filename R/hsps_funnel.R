@@ -100,7 +100,7 @@ hsps_funnel <- function(base,
 #' @keywords internal
 funnel_by_unit <- function(value, visit_df, exposure) {
   if (exposure == "patients") {
-    pat_mean <- tapply(value, visit_df$patient_id, mean)
+    pat_mean <- tapply(value, visit_df$patient_id, mean, na.rm = TRUE)
     site <- visit_df$site_id[match(names(pat_mean), visit_df$patient_id)]
     value <- as.numeric(pat_mean)
   } else {
@@ -121,7 +121,7 @@ transform_scores <- function(x, transform) {
   switch(transform,
     log1p = log1p(x),
     log = {
-      if (any(x <= 0)) {
+      if (any(x <= 0, na.rm = TRUE)) {
         stop("`transform = \"log\"` needs strictly positive deviation ",
              "scores; use \"log1p\".", call. = FALSE)
       }

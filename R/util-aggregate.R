@@ -12,7 +12,8 @@
 #' @param score_col Name of the visit-level deviation score column.
 #'
 #' @return A data frame with one row per patient: `patient_id`, `E_patient`
-#'   and `n_visits`.
+#'   and `n_visits`. Visits with a missing score are left out, and patients
+#'   without any scored visit are not listed.
 #' @keywords internal
 aggregate_patient <- function(visit_deviation_scores,
                               g1 = c("mean", "median", "sum", "max"),
@@ -27,8 +28,9 @@ aggregate_patient <- function(visit_deviation_scores,
     sum = sum,
     max = max
   )
-  ids <- visit_deviation_scores[[id_col]]
-  scores <- visit_deviation_scores[[score_col]]
+  scored <- !is.na(visit_deviation_scores[[score_col]])
+  ids <- visit_deviation_scores[[id_col]][scored]
+  scores <- visit_deviation_scores[[score_col]][scored]
   agg <- tapply(scores, ids, fun, simplify = TRUE)
   # table() and tapply() both sort by the coerced factor levels of `ids`, but
   # indexing by name keeps the counts aligned even if that ever changes.

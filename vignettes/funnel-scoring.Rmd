@@ -70,7 +70,7 @@ object; it holds scores only, not the model.
 
 ```{r lstm, results = "hide"}
 m <- autoencoder(
-  trial, attributes = attrs,
+  trial, time = "day", attributes = attrs,
   model_args = list(epochs = 20L, latent_dim = 4L, hidden_dim = 16L),
   seed = 1, verbose = FALSE
 )
@@ -250,6 +250,8 @@ autoencoder; it predicts each attribute from the others.
 
 ```{r pca}
 x <- scale(as.matrix(select(trial, all_of(attrs))))
+# prcomp() needs complete data: fill missing labs with the mean (0).
+x[is.na(x)] <- 0
 pc <- prcomp(x)
 k <- 2
 rec <- pc$x[, seq_len(k)] %*% t(pc$rotation[, seq_len(k)])

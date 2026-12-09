@@ -42,6 +42,7 @@ estimated from the masked residuals if \code{NULL}.}
 An object of class \code{hsps_visit_deviation_scores}: a list with
 elements
 \code{score} (numeric vector of visit-level deviation scores),
+\code{n_observed} (number of observed attributes per visit),
 \code{residuals} (matrix of signed, unmasked residuals \code{obs - pred}),
 \code{masked_residuals} (matrix of direction-masked residuals),
 \code{contributions} (matrix of per-attribute contributions to each score,
@@ -51,5 +52,12 @@ used for drill-down diagnostics), \code{directions} and \code{weight}.
 Computes the direction-masked, weighted deviation score for each visit from
 the residuals between observed attribute vectors and their model-predicted
 (or autoencoder-reconstructed) counterparts.
+}
+\details{
+Missing observations give missing residuals and contributions. The score
+uses the observed attributes and is rescaled to all attributes by
+\code{p / n_observed}; Mahalanobis weighting uses the block of \code{Sigma} of the
+observed attributes, and \code{top_k} picks among them. Visits without any
+observed attribute get a missing score.
 }
 \keyword{internal}

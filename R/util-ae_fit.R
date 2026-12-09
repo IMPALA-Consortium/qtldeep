@@ -1,63 +1,28 @@
-loss_types <- c("mse", "bce", "poisson", "negbin")
-
-#' Resolve the `loss` argument to one loss per attribute
+#' Reconstruction loss on observed values
 #'
-#' A single unnamed value applies everywhere; a named vector overrides the
-#' `"mse"` default for the listed attributes only.
+#' Squared errors are averaged over the observed cells of each attribute,
+#' then over the attributes with at least one observed cell, so missing
+#' values and padding contribute nothing and an often missing attribute keeps
+#' its weight. See ADR-0012.
 #'
-#' @param loss Loss type(s), see [ae_fit()].
-#' @param attributes Attribute names.
-#' @return Named character vector of loss types.
-#' @keywords internal
-build_loss_map <- function(loss, attributes) {
-  if (is.null(names(loss)) || length(loss) == 1L) {
-    loss <- match.arg(loss[[1L]], loss_types)
-    return(stats::setNames(rep(loss, length(attributes)), attributes))
-  }
-  if (!all(names(loss) %in% attributes)) {
-    stop("Named `loss` entries must match attribute names.")
-  }
-  loss <- match.arg(loss, loss_types, several.ok = TRUE)
-  out <- stats::setNames(rep("mse", length(attributes)), attributes)
-  out[names(loss)] <- loss
-  out
-}
-
-#' Reconstruction loss for one group of attributes
-#'
-#' The decoder emits unconstrained outputs: raw values for mse, logits for
-#' bce, log-rates for poisson and a pre-softplus mean for negbin, so losses
-#' can be mixed per column group without output activations.
-#'
-#' @param yhat,y Predicted and observed tensors.
-#' @param type Loss type.
-#' @param nb_theta Negative-binomial size parameter.
+#' @param yhat,y Predicted and observed tensors, (N, p) or (N, T, p).
+#' @param mask Tensor of the same shape, 1 where `y` was observed.
 #' @return A scalar loss tensor.
 #' @keywords internal
-group_loss <- function(yhat, y, type, nb_theta) {
-  switch(type,
-    mse = torch::nnf_mse_loss(yhat, y),
-    bce = torch::nnf_binary_cross_entropy_with_logits(yhat, y),
-    poisson = torch::nnf_poisson_nll_loss(yhat, y, log_input = TRUE),
-    negbin = {
-      # NB size r is fixed (nb_theta); only mu is learned. softplus keeps
-      # mu > 0; the eps guards log(mu) at the softplus asymptote.
-      mu <- torch::nnf_softplus(yhat) + 1e-6
-      r <- nb_theta
-      nll <- -(torch::torch_lgamma(y + r) - lgamma(r) -
-                 torch::torch_lgamma(y + 1) +
-                 r * torch::torch_log(r / (r + mu)) +
-                 y * torch::torch_log(mu / (r + mu)))
-      nll$mean()
-    }
-  )
+masked_mse <- function(yhat, y, mask) {
+  dims <- seq_len(y$dim() - 1L)
+  observed <- mask$sum(dim = dims)
+  per_attribute <- ((yhat - y)^2 * mask)$sum(dim = dims) /
+    observed$clamp(min = 1)
+  has_observed <- (observed > 0)$to(dtype = per_attribute$dtype)
+  (per_attribute * has_observed)$sum() / has_observed$sum()$clamp(min = 1)
 }
 
 ae_net <- torch::nn_module(
   classname = "qtldeep_ae_net",
-  initialize = function(p, latent_dim, hidden, dropout) {
+  initialize = function(input_dim, p, latent_dim, hidden, dropout) {
     enc <- list()
-    in_dim <- p
+    in_dim <- input_dim
     for (h in hidden) {
       enc <- c(enc, list(torch::nn_linear(in_dim, h), torch::nn_relu(),
                          torch::nn_dropout(dropout)))
@@ -90,22 +55,19 @@ ae_net <- torch::nn_module(
 
 #' Fit a feed-forward autoencoder (Section 2.2.1)
 #'
-#' Trains an encoder-decoder network to compress each visit's attribute vector
-#' into a latent code and reconstruct it, minimizing a reconstruction loss.
-#' The loss can be chosen per attribute: mean-squared error for continuous
-#' variables, binary cross-entropy for binary outcomes, or Poisson /
-#' negative-binomial negative log-likelihood for counts.
+#' Trains an encoder-decoder network to compress each visit into a latent
+#' code and reconstruct its attribute values. The input of a visit is its
+#' values, which of them were observed and the days since the participant's
+#' first visit; the mean-squared error is computed on observed values only,
+#' see [masked_mse()] and ADR-0012.
 #'
-#' @param x Numeric matrix with one row per visit (use normalized values, e.g.
-#'   from [prep_sequences()]).
+#' @param prepared Prepared data from [prep_apply()]; uses `rows`,
+#'   `rows_mask` and `rows_time`.
+#' @param attributes Attribute names; `x1`, `x2`, ... if `NULL`.
 #' @param latent_dim Size of the latent code `z`.
 #' @param hidden Integer vector of hidden layer widths for the encoder; the
 #'   decoder mirrors it.
 #' @param epochs,lr,dropout,batch_size Training hyper-parameters.
-#' @param loss Either a single loss type applied to all attributes, or a named
-#'   character vector mapping attribute names to one of `"mse"`, `"bce"`,
-#'   `"poisson"`, `"negbin"`.
-#' @param nb_theta Dispersion (size) parameter of the negative-binomial loss.
 #' @param device Torch device, e.g. `"cpu"` or `"cuda"`.
 #' @param seed Optional random seed.
 #' @param verbose Print training progress.
@@ -113,34 +75,34 @@ ae_net <- torch::nn_module(
 #' @return An object of class `qtldeep_ae` containing the trained network and
 #'   training configuration.
 #' @keywords internal
-ae_fit <- function(x,
+ae_fit <- function(prepared,
+                   attributes = NULL,
                    latent_dim = 8L,
                    hidden = c(64L, 32L),
                    epochs = 50L,
                    lr = 1e-3,
                    dropout = 0.2,
                    batch_size = 32L,
-                   loss = "mse",
-                   nb_theta = 10,
                    device = "cpu",
                    seed = NULL,
                    verbose = TRUE) {
   check_torch_backend()
-  x <- as.matrix(x)
-  storage.mode(x) <- "numeric"
+  x <- prepared$rows
   p <- ncol(x)
-  if (is.null(colnames(x))) colnames(x) <- paste0("x", seq_len(p))
-  loss_map <- build_loss_map(loss, colnames(x))
-  groups <- split(seq_len(p), loss_map)
+  attributes <- attributes %||% paste0("x", seq_len(p))
   if (!is.null(seed)) {
     set.seed(seed)
     torch::torch_manual_seed(seed)
   }
 
-  net <- ae_net(p, as.integer(latent_dim), as.integer(hidden), dropout)
+  input <- ae_input(prepared, device)
+  net <- ae_net(input$size(2L), p, as.integer(latent_dim),
+                as.integer(hidden), dropout)
   net$to(device = device)
   opt <- torch::optim_adam(net$parameters, lr = lr)
   xt <- torch::torch_tensor(x, dtype = torch::torch_float(), device = device)
+  mt <- torch::torch_tensor(prepared$rows_mask, dtype = torch::torch_float(),
+                            device = device)
   n <- nrow(x)
   history <- numeric(epochs)
 
@@ -153,16 +115,9 @@ ae_fit <- function(x,
     n_batches <- ceiling(n / batch_size)
     for (b in seq_len(n_batches)) {
       idx <- perm[((b - 1L) * batch_size + 1L):min(b * batch_size, n)]
-      xb <- xt[idx, ]
       opt$zero_grad()
-      yhat <- net(xb)
-      # Group losses are mean-reduced within each type and then summed, so a
-      # type covering few columns still contributes comparably to the total.
-      l <- 0
-      for (g in names(groups)) {
-        l <- l + group_loss(yhat[, groups[[g]]], xb[, groups[[g]]],
-                            g, nb_theta)
-      }
+      yhat <- net(input[idx, ])
+      l <- masked_mse(yhat, xt[idx, ], mt[idx, ])
       l$backward()
       opt$step()
       epoch_loss <- epoch_loss + l$item()
@@ -175,35 +130,44 @@ ae_fit <- function(x,
   }
 
   validate_qtldeep_ae(new_qtldeep_ae(
-    list(model = net, p = p, attributes = colnames(x),
-         latent_dim = latent_dim, hidden = hidden, loss_map = loss_map,
-         nb_theta = nb_theta, history = history, device = device)
+    list(model = net, p = p, attributes = attributes,
+         latent_dim = latent_dim, hidden = hidden, history = history,
+         device = device)
   ))
+}
+
+#' Network input of the feed-forward autoencoder
+#'
+#' @param prepared Prepared data from [prep_apply()].
+#' @param device Torch device.
+#' @return A (visits, 2p + 1) tensor: values, observed indicators and days
+#'   since the first visit.
+#' @keywords internal
+ae_input <- function(prepared, device) {
+  torch::torch_tensor(
+    cbind(prepared$rows, prepared$rows_mask, prepared$rows_time),
+    dtype = torch::torch_float(), device = device
+  )
 }
 
 #' Reconstruct observations with a trained autoencoder
 #'
 #' @param object A trained model (`qtldeep_ae` or `qtldeep_lstm_ae`).
-#' @param newdata For `qtldeep_ae`, a numeric matrix of visits; for
-#'   `qtldeep_lstm_ae`, a `qtldeep_seqs` object or list of per-subject
-#'   matrices.
+#' @param prepared Prepared data from [prep_apply()].
 #' @param ... Unused.
-#' @return Reconstructions in the input (e.g. normalized) space: a matrix for
-#'   `qtldeep_ae`, a list of per-subject matrices for `qtldeep_lstm_ae`.
+#' @return Reconstructions in the standardized space: a matrix with one row
+#'   per visit for `qtldeep_ae`, a list of per-participant matrices for
+#'   `qtldeep_lstm_ae`.
 #' @keywords internal
-reconstruct <- function(object, newdata, ...) {
+reconstruct <- function(object, prepared, ...) {
   UseMethod("reconstruct")
 }
 
 #' @export
-reconstruct.qtldeep_ae <- function(object, newdata, ...) {
-  newdata <- as.matrix(newdata)
-  storage.mode(newdata) <- "numeric"
+reconstruct.qtldeep_ae <- function(object, prepared, ...) {
   object$model$eval()
-  xt <- torch::torch_tensor(newdata, dtype = torch::torch_float(),
-                            device = object$device)
   torch::with_no_grad({
-    yhat <- object$model(xt)
+    yhat <- object$model(ae_input(prepared, object$device))
   })
   out <- as.matrix(yhat$cpu())
   colnames(out) <- object$attributes

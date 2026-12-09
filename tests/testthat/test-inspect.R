@@ -97,3 +97,32 @@ test_that("printed inspection shows only the top rows and explains the flag (#5)
   # Its printed inspection says it is not flagged
   expect_output(print(inspect(scr, site_id = calmest_site_id)), "not flagged")
 })
+
+test_that("inspection handles unscored visits and unobserved attributes", {
+  simulated <- make_scoring_data()
+  data <- simulated$data %>%
+    mutate(lab = if_else(subject_id == "p001", NA_real_, lab),
+           ae = if_else(subject_id == "p001" & visit == 1L, NA_integer_, ae))
+  pred <- simulated$pred
+  scr <- hsps(data, pred, attributes = c("lab", "ae"))
+  inspection <- inspect(scr, patient_id = "p001")
+  visit1_top_attribute <- inspection$visits %>%
+    filter(visit == 1L) %>%
+    pull(top_attribute)
+  expect_true(is.na(visit1_top_attribute))
+  other_top_attributes <- inspection$visits %>%
+    filter(visit != 1L) %>%
+    pull(top_attribute)
+  expect_equal(unique(other_top_attributes), "ae")
+  lab_share <- inspection$attributes %>%
+    filter(attribute == "lab") %>%
+    pull(share)
+  expect_true(is.na(lab_share))
+  ae_share <- inspection$attributes %>%
+    filter(attribute == "ae") %>%
+    pull(share)
+  expect_equal(ae_share, 100)
+  expect_no_error(inspect(scr, site_id = "site01"))
+  scr_ecdf <- hsps(data, pred, attributes = c("lab", "ae"), method = "ecdf")
+  expect_no_error(inspect(scr_ecdf, patient_id = "p001"))
+})

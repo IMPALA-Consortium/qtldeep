@@ -1,8 +1,10 @@
 lstm_ae_net <- torch::nn_module(
   classname = "qtldeep_lstm_ae_net",
-  initialize = function(p, hidden_dim, latent_dim, n_layers, dropout) {
+  initialize = function(input_dim, p, hidden_dim, latent_dim, n_layers,
+                        dropout) {
     rnn_dropout <- if (n_layers > 1L) dropout else 0
-    self$encoder <- torch::nn_lstm(input_size = p, hidden_size = hidden_dim,
+    self$encoder <- torch::nn_lstm(input_size = input_dim,
+                                   hidden_size = hidden_dim,
                                    num_layers = n_layers, batch_first = TRUE,
                                    dropout = rnn_dropout)
     self$to_latent <- torch::nn_linear(hidden_dim, latent_dim)
@@ -36,70 +38,28 @@ lstm_ae_net <- torch::nn_module(
   }
 )
 
-#' Masked reconstruction loss for one group of attributes
-#'
-#' Elementwise losses are multiplied by the (N, T, 1) padding mask and
-#' normalized by the number of real time points, so padded steps contribute
-#' no gradient whatever the mix of sequence lengths in a batch.
-#'
-#' @param yhat,y Predicted and observed (N, T, p) tensors.
-#' @param mask Padding mask tensor (N, T, 1).
-#' @param type Loss type.
-#' @param nb_theta Negative-binomial size parameter.
-#' @return A scalar loss tensor.
-#' @keywords internal
-masked_group_loss <- function(yhat, y, mask, type, nb_theta) {
-  switch(type,
-    mse = {
-      se <- (yhat - y)^2 * mask
-      se$sum() / (mask$sum() * y$size(3L))
-    },
-    bce = {
-      l <- torch::nnf_binary_cross_entropy_with_logits(yhat, y,
-                                                       reduction = "none")
-      (l * mask)$sum() / (mask$sum() * y$size(3L))
-    },
-    poisson = {
-      l <- torch::nnf_poisson_nll_loss(yhat, y, log_input = TRUE,
-                                       reduction = "none")
-      (l * mask)$sum() / (mask$sum() * y$size(3L))
-    },
-    negbin = {
-      mu <- torch::nnf_softplus(yhat) + 1e-6
-      r <- nb_theta
-      nll <- -(torch::torch_lgamma(y + r) - lgamma(r) -
-                 torch::torch_lgamma(y + 1) +
-                 r * torch::torch_log(r / (r + mu)) +
-                 y * torch::torch_log(mu / (r + mu)))
-      (nll * mask)$sum() / (mask$sum() * y$size(3L))
-    }
-  )
-}
-
 #' Fit an LSTM autoencoder for sequential visit data (Section 2.2.2)
 #'
-#' Trains a sequence-to-sequence LSTM autoencoder on per-subject visit
-#' sequences. The encoder compresses a patient's chronological visit vectors
-#' into a latent vector (the transformed final hidden state); the decoder
-#' unrolls from this code to reconstruct the visit sequence, optionally in
-#' reverse order, capturing cross-variable correlations and temporal patterns
-#' such as trends and abrupt shifts. An optional auxiliary head can
-#' simultaneously predict an outcome (e.g. a QTL metric) from the latent code.
+#' Trains a sequence-to-sequence LSTM autoencoder on per-participant visit
+#' sequences. The input of a visit is its values, which of them were observed
+#' and its two time inputs; the encoder compresses a participant's visits
+#' into a latent vector (the transformed final hidden state), and the decoder
+#' unrolls from this code to reconstruct the values, optionally in reverse
+#' order. The mean-squared error is computed on observed values only, see
+#' [masked_mse()] and ADR-0012. An optional auxiliary head can simultaneously
+#' predict an outcome (e.g. a QTL metric) from the latent code.
 #'
-#' @param seqs A `qtldeep_seqs` object from [prep_sequences()], or a list of
-#'   per-subject numeric matrices (visits x attributes).
+#' @param prepared Prepared data from [prep_apply()]; uses `x`, `mask` and
+#'   `time`.
+#' @param attributes Attribute names; `x1`, `x2`, ... if `NULL`.
 #' @param latent_dim Size of the latent code `z`.
 #' @param hidden_dim Width of the LSTM hidden state.
 #' @param n_layers Number of stacked LSTM layers.
 #' @param epochs,lr,dropout,batch_size Training hyper-parameters.
-#' @param loss Either a single loss type applied to all attributes, or a named
-#'   character vector mapping attribute names to `"mse"`, `"bce"`,
-#'   `"poisson"` or `"negbin"`.
 #' @param reverse Reconstruct the sequence in reverse order (composite task).
 #' @param aux_outcome Optional numeric vector with one auxiliary outcome per
-#'   subject; enables the dual-headed decoder variant.
+#'   participant; enables the dual-headed decoder variant.
 #' @param aux_weight Weight of the auxiliary prediction loss.
-#' @param nb_theta Dispersion (size) parameter of the negative-binomial loss.
 #' @param device Torch device, e.g. `"cpu"` or `"cuda"`.
 #' @param seed Optional random seed.
 #' @param verbose Print training progress.
@@ -107,7 +67,8 @@ masked_group_loss <- function(yhat, y, mask, type, nb_theta) {
 #' @return An object of class `qtldeep_lstm_ae` containing the trained network
 #'   and training configuration.
 #' @keywords internal
-lstm_ae_fit <- function(seqs,
+lstm_ae_fit <- function(prepared,
+                        attributes = NULL,
                         latent_dim = 16L,
                         hidden_dim = 32L,
                         n_layers = 1L,
@@ -115,49 +76,35 @@ lstm_ae_fit <- function(seqs,
                         lr = 1e-3,
                         dropout = 0.2,
                         batch_size = 16L,
-                        loss = "mse",
                         reverse = TRUE,
                         aux_outcome = NULL,
                         aux_weight = 0.5,
-                        nb_theta = 10,
                         device = "cpu",
                         seed = NULL,
                         verbose = TRUE) {
   check_torch_backend()
-  if (inherits(seqs, "qtldeep_seqs")) {
-    arr <- seqs$array
-    mask <- seqs$mask
-    attributes <- seqs$attributes
-  } else if (is.list(seqs)) {
-    padded <- pad_list(seqs)
-    arr <- padded$array
-    mask <- padded$mask
-    attributes <- colnames(seqs[[1L]])
-    if (is.null(attributes)) attributes <- paste0("x", seq_len(dim(arr)[3L]))
-  } else {
-    stop("`seqs` must be a qtldeep_seqs object or a list of matrices.")
-  }
-  p <- dim(arr)[3L]
-  loss_map <- build_loss_map(loss, attributes)
-  groups <- split(seq_len(p), loss_map)
+  p <- dim(prepared$x)[3L]
+  attributes <- attributes %||% paste0("x", seq_len(p))
   if (!is.null(seed)) {
     set.seed(seed)
     torch::torch_manual_seed(seed)
   }
 
-  net <- lstm_ae_net(p, as.integer(hidden_dim), as.integer(latent_dim),
-                     as.integer(n_layers), dropout)
+  input <- lstm_input(prepared, device)
+  net <- lstm_ae_net(input$size(3L), p, as.integer(hidden_dim),
+                     as.integer(latent_dim), as.integer(n_layers), dropout)
   net$to(device = device)
   opt <- torch::optim_adam(net$parameters, lr = lr)
 
-  xt <- torch::torch_tensor(arr, dtype = torch::torch_float(), device = device)
-  mt <- torch::torch_tensor(mask, dtype = torch::torch_float(),
-                            device = device)$unsqueeze(3L)
+  xt <- torch::torch_tensor(prepared$x, dtype = torch::torch_float(),
+                            device = device)
+  mt <- torch::torch_tensor(prepared$mask, dtype = torch::torch_float(),
+                            device = device)
   aux_t <- if (!is.null(aux_outcome)) {
     torch::torch_tensor(as.numeric(aux_outcome), dtype = torch::torch_float(),
                         device = device)
   }
-  n <- dim(arr)[1L]
+  n <- dim(prepared$x)[1L]
   history <- numeric(epochs)
 
   for (epoch in seq_len(epochs)) {
@@ -169,19 +116,13 @@ lstm_ae_fit <- function(seqs,
       idx <- perm[((b - 1L) * batch_size + 1L):min(b * batch_size, n)]
       xb <- xt[idx, , ]
       mb <- mt[idx, , ]
-      # Reverse-order reconstruction: flipping both the batch and its mask
-      # along time keeps real visits aligned (padding stays at the tail of
-      # the flipped tensor), so the same masked loss applies unchanged.
+      # Values and their mask are flipped together, so the mask still marks
+      # the observed values of the reversed target.
       target <- if (reverse) torch::torch_flip(xb, dims = 2L) else xb
       mtarget <- if (reverse) torch::torch_flip(mb, dims = 2L) else mb
       opt$zero_grad()
-      out <- net(xb)
-      l <- 0
-      for (g in names(groups)) {
-        l <- l + masked_group_loss(out$recon[, , groups[[g]]],
-                                   target[, , groups[[g]]],
-                                   mtarget, g, nb_theta)
-      }
+      out <- net(input[idx, , ])
+      l <- masked_mse(out$recon, target, mtarget)
       if (!is.null(aux_t)) {
         l <- l + aux_weight *
           torch::nnf_mse_loss(out$aux, aux_t[idx])
@@ -200,45 +141,39 @@ lstm_ae_fit <- function(seqs,
   validate_qtldeep_lstm_ae(new_qtldeep_lstm_ae(
     list(model = net, p = p, attributes = attributes,
          latent_dim = latent_dim, hidden_dim = hidden_dim,
-         n_layers = n_layers, reverse = reverse, loss_map = loss_map,
-         nb_theta = nb_theta, history = history, device = device,
-         max_len = dim(arr)[2L],
-         center = if (inherits(seqs, "qtldeep_seqs")) seqs$center,
-         scale = if (inherits(seqs, "qtldeep_seqs")) seqs$scale)
+         n_layers = n_layers, reverse = reverse, history = history,
+         device = device, max_len = dim(prepared$x)[2L])
   ))
 }
 
-#' @export
-reconstruct.qtldeep_lstm_ae <- function(object, newdata, ...) {
-  if (inherits(newdata, "qtldeep_seqs")) {
-    arr <- newdata$array
-    lengths <- newdata$lengths
-  } else if (is.list(newdata)) {
-    if (!is.null(object$center) && !is.null(object$scale)) {
-      newdata <- lapply(newdata, function(m) {
-        sweep(sweep(as.matrix(m), 2L, object$center, `-`), 2L,
-              object$scale, `/`)
-      })
-    }
-    padded <- pad_list(newdata, max_len = object$max_len)
-    arr <- padded$array
-    lengths <- padded$lengths
-  } else {
-    stop("`newdata` must be a qtldeep_seqs object or a list of matrices.")
+#' Network input of the LSTM autoencoder
+#'
+#' @param prepared Prepared data from [prep_apply()].
+#' @param device Torch device.
+#' @return An (N, T, 2p + 2) tensor: values, observed indicators and the two
+#'   time inputs.
+#' @keywords internal
+lstm_input <- function(prepared, device) {
+  as_tensor <- function(a) {
+    torch::torch_tensor(a, dtype = torch::torch_float(), device = device)
   }
+  torch::torch_cat(list(as_tensor(prepared$x), as_tensor(prepared$mask),
+                        as_tensor(prepared$time)), dim = 3L)
+}
+
+#' @export
+reconstruct.qtldeep_lstm_ae <- function(object, prepared, ...) {
   object$model$eval()
-  xt <- torch::torch_tensor(arr, dtype = torch::torch_float(),
-                            device = object$device)
   torch::with_no_grad({
-    out <- object$model(xt)
+    out <- object$model(lstm_input(prepared, object$device))
   })
   recon <- out$recon$cpu()
   # Undo the reverse-order training target so row t aligns with visit t.
   if (object$reverse) recon <- torch::torch_flip(recon, dims = 2L)
   recon <- as.array(recon)
-  n <- dim(recon)[1L]
-  result <- vector("list", n)
-  for (i in seq_len(n)) {
+  lengths <- prepared$lengths
+  result <- vector("list", length(lengths))
+  for (i in seq_along(lengths)) {
     len <- lengths[i]
     m <- recon[i, seq_len(len), , drop = FALSE]
     # drop = FALSE keeps 3 dims for len == 1; restore the matrix shape.

@@ -33,6 +33,21 @@ test_that("plot spaghetti draws all patients or site facets", {
   expect_error(spag(flags_from = "lab", site_id = "nope"), "Unknown sites")
 })
 
+test_that("trajectory plots build with missing values", {
+  simulated <- make_scoring_data()
+  data <- simulated$data %>%
+    mutate(lab = if_else(visit == 2L, NA_real_, lab),
+           ae = if_else(visit == 3L, NA_integer_, ae))
+  pred <- simulated$pred
+  scr <- hsps(data, pred, attributes = c("lab", "ae"))
+  suppressWarnings({
+    expect_plot_builds(plot(scr, "spaghetti", flags_from = "lab",
+                            show_predicted = TRUE, predictions = pred))
+    expect_plot_builds(plot(scr, "cumcounts", attribute = "ae",
+                            predictions = pred))
+  })
+})
+
 test_that("cumulative count data averages over patients still on study", {
   obs <- data.frame(
     site_id = c("a", "a", "a", "b", "b"),

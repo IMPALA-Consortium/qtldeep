@@ -9,16 +9,17 @@
 \arguments{
 \item{object}{A \code{qtldeep_autoencoder} object from \code{\link[=autoencoder]{autoencoder()}}.}
 
-\item{newdata}{Long-format data frame with the identifier and attribute
-columns used in \code{\link[=autoencoder]{autoencoder()}}.}
+\item{newdata}{Data frame with the identifier, time and attribute columns
+used in \code{\link[=autoencoder]{autoencoder()}}.}
 
 \item{...}{Unused.}
 }
 \value{
-A data frame with the identifier columns and one prediction column
-per attribute, ordered by subject and visit.
+A data frame with the identifier and time columns and one
+prediction column per attribute, ordered by participant and time, with
+predictions also for missing values.
 }
 \description{
-\code{newdata} is normalized with the stored centre and scale, reconstructed by
+\code{newdata} is prepared with the stored data preparation, reconstructed by
 every run's model, averaged and returned on the data scale.
 }

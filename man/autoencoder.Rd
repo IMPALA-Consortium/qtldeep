@@ -2,29 +2,36 @@
 % Please edit documentation in R/autoencoder.R
 \name{autoencoder}
 \alias{autoencoder}
-\title{Fit an autoencoder to long-format trial data}
+\title{Fit an autoencoder to trial data}
 \usage{
 autoencoder(
   data,
   site_id = "site_id",
   subject_id = "subject_id",
   visit = "visit",
+  time,
   attributes = NULL,
+  types = NULL,
   model = c("lstm_ae", "ae"),
   model_args = list(),
   n_runs = 1L,
   seed = NULL,
-  normalize = TRUE,
   verbose = TRUE
 )
 }
 \arguments{
-\item{data}{Long-format data frame with one row per visit.}
+\item{data}{Data frame with one row per participant and visit.}
 
 \item{site_id, subject_id, visit}{Names of the identifier columns.}
 
+\item{time}{Column with the visit date (\code{Date}) or study day (numeric).}
+
 \item{attributes}{Character vector of numeric attributes to model;
-defaults to all numeric columns other than the identifiers.}
+defaults to all numeric columns other than the identifiers and \code{time}.}
+
+\item{types}{Named character vector of data types, \code{"continuous"} or
+\code{"skewed"} (positive and skewed, e.g. most laboratory values);
+attributes not named are continuous.}
 
 \item{model}{\code{"lstm_ae"} (default, captures within-subject temporal
 dependencies) or \code{"ae"} (feed-forward, visits independent).}
@@ -37,19 +44,27 @@ dependencies) or \code{"ae"} (feed-forward, visits independent).}
 
 \item{seed}{Optional base random seed; run \code{r} uses \code{seed + r - 1}.}
 
-\item{normalize}{Z-score normalize attributes before modeling.}
-
 \item{verbose}{Print progress.}
 }
 \value{
 An object of class \code{qtldeep_autoencoder} with the fitted \code{models}
-of all runs, \code{model_type}, \code{n_runs}, the normalization parameters
-(\code{prep}), \code{attributes}, the identifier columns (\code{keys}) and a reference
-to the training data (\code{data_ref}, see \link{hsps_dataref}).
+of all runs, \code{model_type}, \code{n_runs}, the data preparation (\code{prep}),
+\code{attributes}, the identifier columns (\code{keys}), the \code{time} column and a
+reference to the training data (\code{data_ref}, see \link{hsps_dataref}).
 }
 \description{
-Prepares per-subject sequences, normalizes the attributes and fits a
+Prepares the data (see below), builds per-participant sequences and fits a
 feed-forward or LSTM autoencoder, optionally as an ensemble of \code{n_runs}
 fits. The result is a model only: \code{\link[=predict]{predict()}} returns reconstructions on
 the data scale and \code{\link[=score]{score()}} scores them with \code{\link[=hsps]{hsps()}}.
+}
+\details{
+The data needs one row per participant and visit that took place, with
+the visit date or study day in \code{time} (see ADR-0009). Visits are ordered by
+\code{time}; the visit identifier does not have to encode order. Attributes of
+type \code{"skewed"} are log-transformed, and all attributes are standardized
+with parameters learned from \code{data} and reused for new data (see
+ADR-0011). Missing values are filled with the training mean; the models
+also receive which values were observed and the time since the first and
+the previous visit, and learn only from observed values (see ADR-0012).
 }

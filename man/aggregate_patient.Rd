@@ -23,7 +23,8 @@ containing at least a patient identifier column and a score column.}
 }
 \value{
 A data frame with one row per patient: \code{patient_id}, \code{E_patient}
-and \code{n_visits}.
+and \code{n_visits}. Visits with a missing score are left out, and patients
+without any scored visit are not listed.
 }
 \description{
 Aggregates visit-level deviation scores within each patient using the

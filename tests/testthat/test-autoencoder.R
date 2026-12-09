@@ -4,7 +4,7 @@ test_that("score() supports funnel and ecdf scoring with averaged runs", {
   sim <- simulate_trial(n_sites = 10L, subjects_per_site = 6L, n_visits = 4L,
                         anomaly = "under", seed = 4)
   args <- list(epochs = 2L, latent_dim = 4L, hidden_dim = 8L)
-  fit <- autoencoder(sim$data, attributes = sim$attributes$name,
+  fit <- autoencoder(sim$data, time = "day", attributes = sim$attributes$name,
                      n_runs = 2L, seed = 1, model_args = args,
                      verbose = FALSE)
   scr_funnel <- score(fit, sim$data,
@@ -46,12 +46,8 @@ test_that("score() supports funnel and ecdf scoring with averaged runs", {
   expect_true("Site expected" %in% lt$get_labels())
   expect_equal(nrow(scr_funnel$patient_attribute_scores),
                length(unique(sim$data$subject_id)) * 6L)
-  expect_warning(
-    autoencoder(sim$data, attributes = sim$attributes$name, seed = 1,
-                model_args = c(args, list(loss = "poisson")),
-                verbose = FALSE),
-    "link-scale"
-  )
+  expect_error(autoencoder(sim$data, attributes = sim$attributes$name),
+               "`time` is required")
 })
 
 test_that("feed-forward autoencoder fits, reports runs and predicts", {
@@ -61,13 +57,17 @@ test_that("feed-forward autoencoder fits, reports runs and predicts", {
                         seed = 5)
   trial <- sim$data
   capture.output(expect_message(
-    fit_ae <- autoencoder(trial, attributes = sim$attributes$name,
+    fit_ae <- autoencoder(trial, time = "day",
+                          attributes = sim$attributes$name,
                           model = "ae", n_runs = 2L, seed = 1,
                           model_args = list(epochs = 2L), verbose = TRUE),
     "ensemble run 1/2"
   ))
   predicted <- predict(fit_ae, newdata = trial)
   expect_equal(nrow(predicted), nrow(trial))
+  fit_default <- autoencoder(trial, time = "day", model = "ae",
+                             model_args = list(epochs = 1L), verbose = FALSE)
+  expect_equal(fit_default$attributes, sim$attributes$name)
 })
 
 test_that("predict() rejects new data the model cannot handle", {
@@ -76,7 +76,7 @@ test_that("predict() rejects new data the model cannot handle", {
   sim <- simulate_trial(n_sites = 4L, subjects_per_site = 5L, n_visits = 3L,
                         seed = 6)
   trial <- sim$data
-  fit <- autoencoder(trial, attributes = sim$attributes$name,
+  fit <- autoencoder(trial, time = "day", attributes = sim$attributes$name,
                      model_args = list(epochs = 2L, latent_dim = 2L,
                                        hidden_dim = 4L),
                      seed = 1, verbose = FALSE)
@@ -87,13 +87,101 @@ test_that("predict() rejects new data the model cannot handle", {
   extra_visit <- trial %>%
     filter(subject_id == first_subject_id) %>%
     slice_max(visit, n = 1) %>%
-    mutate(visit = visit + 1L)
+    mutate(visit = visit + 1L, day = day + 14L)
   expect_error(predict(fit, newdata = bind_rows(trial, extra_visit)),
                "more visits")
 })
 
 test_that("autoencoder validator requires a data reference", {
   model <- list(model_type = "ae", models = list(), n_runs = 1L, prep = list(),
-                attributes = "x", keys = c(), data_ref = list())
+                attributes = "x", keys = c(), time = "day", data_ref = list())
   expect_error(validate_qtldeep_autoencoder(model), "hsps_dataref")
+})
+
+test_that("the models receive which values were observed and when visits took place (#8)", {
+  # Strategy: fit both models on data with two attributes. The LSTM input
+  # must have 2 * 2 + 2 = 6 columns (values, observed indicators, days since
+  # the first and the previous visit), the feed-forward input 2 * 2 + 1 = 5
+  # (values, observed indicators, days since the first visit). Both output
+  # the 2 attributes.
+  skip_if_not_installed("torch")
+  skip_if(!torch::torch_is_installed(), "torch backend not installed")
+
+  # Simulated study data: lab values and adverse event (ae) counts
+  simulated <- make_scoring_data()
+  data <- simulated$data
+  # Fit an LSTM autoencoder for one epoch
+  fit_lstm <- autoencoder(data, time = "day", attributes = c("lab", "ae"),
+                          model_args = list(epochs = 1L), verbose = FALSE)
+  # Fit a feed-forward autoencoder for one epoch
+  fit_ae <- autoencoder(data, time = "day", attributes = c("lab", "ae"),
+                        model = "ae", model_args = list(epochs = 1L),
+                        verbose = FALSE)
+
+  # LSTM network
+  lstm_network <- fit_lstm$models[[1]]$model
+  # The LSTM reads 6 input columns
+  expect_equal(lstm_network$encoder$input_size, 6L)
+  # and outputs 2 attributes
+  expect_equal(lstm_network$output$weight$shape[1], 2L)
+  # Feed-forward network
+  ae_network <- fit_ae$models[[1]]$model
+  # Its first layer reads 5 input columns
+  expect_equal(ae_network$encoder[[1]]$weight$shape[2], 5L)
+  # Predictions hold the 2 attributes
+  expect_named(predict(fit_ae, data), c("site_id", "subject_id", "visit",
+                                        "day", "lab", "ae"))
+})
+
+test_that("predictions are returned for every visit, including visits with missing values (#8)", {
+  # Strategy: remove about 10% of all values of a simulated study, fit the
+  # LSTM autoencoder and score it. Every visit must get predictions, also
+  # for the missing values; their residuals must be missing, and every
+  # visit with an observed value must be scored.
+  skip_if_not_installed("torch")
+  skip_if(!torch::torch_is_installed(), "torch backend not installed")
+
+  # Simulated study with six attributes
+  sim <- simulate_trial(n_sites = 6L, subjects_per_site = 5L, n_visits = 4L,
+                        seed = 8)
+  # Fix the random numbers so the test is reproducible
+  set.seed(8)
+  # Remove about 10% of the values of every attribute
+  trial <- sim$data %>%
+    mutate(across(all_of(sim$attributes$name),
+                  ~ if_else(runif(n()) < 0.1, NA_real_, as.numeric(.x))))
+  # Visit with a missing first continuous attribute
+  missing_visit <- trial %>%
+    filter(is.na(cont1)) %>%
+    slice(1)
+  # Fit the LSTM autoencoder
+  fit <- autoencoder(trial, time = "day", attributes = sim$attributes$name,
+                     model_args = list(epochs = 2L, latent_dim = 4L,
+                                       hidden_dim = 8L),
+                     seed = 1, verbose = FALSE)
+
+  # Predictions for all visits
+  predicted <- predict(fit, trial)
+  # One prediction row per visit
+  expect_equal(nrow(predicted), nrow(trial))
+  # Prediction of cont1 at the visit where it is missing
+  missing_cont1_prediction <- predicted %>%
+    semi_join(missing_visit, by = c("subject_id", "visit")) %>%
+    pull(cont1)
+  # The model predicts a value there
+  expect_true(is.finite(missing_cont1_prediction))
+
+  # Score the predictions
+  scr <- score(fit)
+  # Visit deviation scores
+  visit_scores <- as.data.frame(scr)
+  # Residual of cont1 at that visit
+  missing_cont1_residual <- visit_scores %>%
+    semi_join(rename(missing_visit, patient_id = subject_id),
+              by = c("patient_id", "visit")) %>%
+    pull(resid_cont1)
+  # The missing value has no residual
+  expect_true(is.na(missing_cont1_residual))
+  # Every visit has a score
+  expect_false(anyNA(visit_scores %>% pull(score)))
 })

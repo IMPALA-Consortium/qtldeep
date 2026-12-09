@@ -17,14 +17,14 @@ week_of <- function(x) {
 weeks <- seq(0, 48, by = 4)
 tests <- c(alt = "ALT (SGPT)", ast = "AST (SGOT)", alb = "Albumin-QT")
 
-# Labs: one value per participant, visit and test.
+# Labs: one value per participant, visit and test. Visits with some labs
+# missing stay in; the missing labs are left missing.
 lab <- clindata::rawplus_lb |>
   filter(lbtstnam %in% tests, is.finite(siresn)) |>
   mutate(week = week_of(visnam), test = names(tests)[match(lbtstnam, tests)]) |>
   filter(week %in% weeks) |>
   summarise(value = mean(siresn), .by = c(subjid, week, test)) |>
-  pivot_wider(names_from = test, values_from = value) |>
-  drop_na()
+  pivot_wider(names_from = test, values_from = value)
 
 visits <- clindata::rawplus_visdt |>
   mutate(week = week_of(foldername), visit_dt = as.Date(visit_dt)) |>
@@ -49,16 +49,19 @@ ae_counts <- visits |>
   select(subjid, week, n_ae)
 
 trial <- lab |>
-  inner_join(select(visits, subjid, week), by = c("subjid", "week")) |>
+  inner_join(select(visits, subjid, week, visit_dt),
+             by = c("subjid", "week")) |>
   left_join(ae_counts, by = c("subjid", "week")) |>
   inner_join(
     select(clindata::rawplus_dm, subjid, siteid, agerep, sex),
     by = "subjid"
   ) |>
+  mutate(day = as.numeric(visit_dt - min(visit_dt)), .by = subjid) |>
   transmute(
     site_id = as.character(siteid),
     subject_id = subjid,
     visit = week,
+    day,
     age = as.numeric(agerep),
     sex,
     alt,

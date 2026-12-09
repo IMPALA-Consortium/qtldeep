@@ -5,7 +5,8 @@
 \title{Fit an LSTM autoencoder for sequential visit data (Section 2.2.2)}
 \usage{
 lstm_ae_fit(
-  seqs,
+  prepared,
+  attributes = NULL,
   latent_dim = 16L,
   hidden_dim = 32L,
   n_layers = 1L,
@@ -13,19 +14,19 @@ lstm_ae_fit(
   lr = 0.001,
   dropout = 0.2,
   batch_size = 16L,
-  loss = "mse",
   reverse = TRUE,
   aux_outcome = NULL,
   aux_weight = 0.5,
-  nb_theta = 10,
   device = "cpu",
   seed = NULL,
   verbose = TRUE
 )
 }
 \arguments{
-\item{seqs}{A \code{qtldeep_seqs} object from \code{\link[=prep_sequences]{prep_sequences()}}, or a list of
-per-subject numeric matrices (visits x attributes).}
+\item{prepared}{Prepared data from \code{\link[=prep_apply]{prep_apply()}}; uses \code{x}, \code{mask} and
+\code{time}.}
+
+\item{attributes}{Attribute names; \code{x1}, \code{x2}, ... if \code{NULL}.}
 
 \item{latent_dim}{Size of the latent code \code{z}.}
 
@@ -35,18 +36,12 @@ per-subject numeric matrices (visits x attributes).}
 
 \item{epochs, lr, dropout, batch_size}{Training hyper-parameters.}
 
-\item{loss}{Either a single loss type applied to all attributes, or a named
-character vector mapping attribute names to \code{"mse"}, \code{"bce"},
-\code{"poisson"} or \code{"negbin"}.}
-
 \item{reverse}{Reconstruct the sequence in reverse order (composite task).}
 
 \item{aux_outcome}{Optional numeric vector with one auxiliary outcome per
-subject; enables the dual-headed decoder variant.}
+participant; enables the dual-headed decoder variant.}
 
 \item{aux_weight}{Weight of the auxiliary prediction loss.}
-
-\item{nb_theta}{Dispersion (size) parameter of the negative-binomial loss.}
 
 \item{device}{Torch device, e.g. \code{"cpu"} or \code{"cuda"}.}
 
@@ -59,12 +54,13 @@ An object of class \code{qtldeep_lstm_ae} containing the trained network
 and training configuration.
 }
 \description{
-Trains a sequence-to-sequence LSTM autoencoder on per-subject visit
-sequences. The encoder compresses a patient's chronological visit vectors
-into a latent vector (the transformed final hidden state); the decoder
-unrolls from this code to reconstruct the visit sequence, optionally in
-reverse order, capturing cross-variable correlations and temporal patterns
-such as trends and abrupt shifts. An optional auxiliary head can
-simultaneously predict an outcome (e.g. a QTL metric) from the latent code.
+Trains a sequence-to-sequence LSTM autoencoder on per-participant visit
+sequences. The input of a visit is its values, which of them were observed
+and its two time inputs; the encoder compresses a participant's visits
+into a latent vector (the transformed final hidden state), and the decoder
+unrolls from this code to reconstruct the values, optionally in reverse
+order. The mean-squared error is computed on observed values only, see
+\code{\link[=masked_mse]{masked_mse()}} and ADR-0012. An optional auxiliary head can simultaneously
+predict an outcome (e.g. a QTL metric) from the latent code.
 }
 \keyword{internal}

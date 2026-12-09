@@ -12,7 +12,8 @@ data_fingerprint(data, columns)
 \item{columns}{Columns to include.}
 }
 \value{
-A list with \code{nrow}, \code{columns} and the sums of numeric columns.
+A list with \code{nrow}, \code{columns} and the sums and missing-value
+counts of numeric columns.
 }
 \description{
 Fingerprint of a data frame

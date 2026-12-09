@@ -5,23 +5,24 @@
 \title{Fit a feed-forward autoencoder (Section 2.2.1)}
 \usage{
 ae_fit(
-  x,
+  prepared,
+  attributes = NULL,
   latent_dim = 8L,
   hidden = c(64L, 32L),
   epochs = 50L,
   lr = 0.001,
   dropout = 0.2,
   batch_size = 32L,
-  loss = "mse",
-  nb_theta = 10,
   device = "cpu",
   seed = NULL,
   verbose = TRUE
 )
 }
 \arguments{
-\item{x}{Numeric matrix with one row per visit (use normalized values, e.g.
-from \code{\link[=prep_sequences]{prep_sequences()}}).}
+\item{prepared}{Prepared data from \code{\link[=prep_apply]{prep_apply()}}; uses \code{rows},
+\code{rows_mask} and \code{rows_time}.}
+
+\item{attributes}{Attribute names; \code{x1}, \code{x2}, ... if \code{NULL}.}
 
 \item{latent_dim}{Size of the latent code \code{z}.}
 
@@ -29,12 +30,6 @@ from \code{\link[=prep_sequences]{prep_sequences()}}).}
 decoder mirrors it.}
 
 \item{epochs, lr, dropout, batch_size}{Training hyper-parameters.}
-
-\item{loss}{Either a single loss type applied to all attributes, or a named
-character vector mapping attribute names to one of \code{"mse"}, \code{"bce"},
-\code{"poisson"}, \code{"negbin"}.}
-
-\item{nb_theta}{Dispersion (size) parameter of the negative-binomial loss.}
 
 \item{device}{Torch device, e.g. \code{"cpu"} or \code{"cuda"}.}
 
@@ -47,10 +42,10 @@ An object of class \code{qtldeep_ae} containing the trained network and
 training configuration.
 }
 \description{
-Trains an encoder-decoder network to compress each visit's attribute vector
-into a latent code and reconstruct it, minimizing a reconstruction loss.
-The loss can be chosen per attribute: mean-squared error for continuous
-variables, binary cross-entropy for binary outcomes, or Poisson /
-negative-binomial negative log-likelihood for counts.
+Trains an encoder-decoder network to compress each visit into a latent
+code and reconstruct its attribute values. The input of a visit is its
+values, which of them were observed and the days since the participant's
+first visit; the mean-squared error is computed on observed values only,
+see \code{\link[=masked_mse]{masked_mse()}} and ADR-0012.
 }
 \keyword{internal}

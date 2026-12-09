@@ -359,3 +359,116 @@ test_that("log and untransformed deviation scores are scored and plotted", {
   scr_over <- hsps(data, pred, c("lab", "ae"), directions = c("over", "under"))
   expect_plot_builds(plot(scr_over, "site_attribute_funnel"))
 })
+
+test_that("missing values are not counted as exposure (#9)", {
+  # Strategy: remove two lab values of the first participant of site01. The
+  # lab funnel exposure of site01 must drop by two, while its adverse event
+  # exposure and its deviation score exposure keep all visits.
+
+  # Simulated study: lab values and adverse event (ae) counts
+  simulated <- make_scoring_data()
+  # Observed data and model predictions
+  data <- simulated$data
+  pred <- simulated$pred
+
+  # Number of visits of site01
+  site01_n_visits <- data %>%
+    filter(site_id == "site01") %>%
+    nrow()
+  # First participant of site01
+  first_subject_id <- data %>%
+    filter(site_id == "site01") %>%
+    pull(subject_id) %>%
+    first()
+  # Remove the lab values of this participant at visits 1 and 2
+  data <- data %>%
+    mutate(lab = if_else(subject_id == first_subject_id & visit <= 2L,
+                         NA_real_, lab))
+
+  # Score both attributes
+  scr <- hsps(data, pred, attributes = c("lab", "ae"))
+
+  # lab exposure of site01
+  site01_lab_exposure <- scr$attribute_scores %>%
+    filter(site_id == "site01", attribute == "lab") %>%
+    pull(exposure)
+  # Two lab values fewer than visits
+  expect_equal(site01_lab_exposure, site01_n_visits - 2L)
+
+  # ae exposure of site01
+  site01_ae_exposure <- scr$attribute_scores %>%
+    filter(site_id == "site01", attribute == "ae") %>%
+    pull(exposure)
+  # All visits have an ae count
+  expect_equal(site01_ae_exposure, site01_n_visits)
+
+  # Deviation score exposure of site01
+  site01_exposure <- scr$site_funnel %>%
+    filter(site_id == "site01") %>%
+    pull(exposure)
+  # Every visit still has a deviation score
+  expect_equal(site01_exposure, site01_n_visits)
+})
+
+test_that("a site anomaly is still flagged when some values are missing (#9)", {
+  # Strategy: one site reports lab values that are too high, and about 10%
+  # of all lab and adverse event values in the study are missing. The site
+  # must still be flagged high for lab and on its overall deviation score.
+
+  # Simulated study with 30 sites: lab values and adverse event (ae) counts
+  simulated <- make_scoring_data(n_sites = 30L)
+  # Observed data and model predictions
+  data <- simulated$data
+  pred <- simulated$pred
+
+  # site01 reports lab values 30 units too high
+  data <- data %>%
+    mutate(lab = if_else(site_id == "site01", lab + 30, lab))
+  # Fix the random numbers so the test is reproducible
+  set.seed(9)
+  # About 10% of lab values are missing
+  data <- data %>%
+    mutate(lab = if_else(runif(n()) < 0.1, NA_real_, lab))
+  # About 10% of ae counts are missing
+  data <- data %>%
+    mutate(ae = if_else(runif(n()) < 0.1, NA_integer_, ae))
+
+  # Score both attributes
+  scr <- hsps(data, pred, attributes = c("lab", "ae"))
+
+  # lab z-score of site01
+  site01_lab_z <- scr$attribute_scores %>%
+    filter(site_id == "site01", attribute == "lab") %>%
+    pull(z)
+  # lab is too high: z is beyond the cut-off 2
+  expect_gt(site01_lab_z, 2)
+
+  # Sites flagged on their overall deviation score
+  flagged_site_ids <- scr$flags %>%
+    filter(flagged) %>%
+    pull(site_id)
+  # site01 is one of them
+  expect_true("site01" %in% flagged_site_ids)
+})
+
+test_that("missing values work with log transform and patient exposure", {
+  simulated <- make_scoring_data()
+  data <- simulated$data %>%
+    mutate(lab = if_else(subject_id == "p001", NA_real_, lab),
+           ae = if_else(subject_id == "p001" & visit == 1L, NA_integer_, ae))
+  pred <- simulated$pred
+  scr_log <- hsps(data, pred, c("lab", "ae"), transform = "log")
+  p001_visit1_score <- as.data.frame(scr_log, patient_id = "p001") %>%
+    filter(visit == 1L) %>%
+    pull(score)
+  expect_true(is.na(p001_visit1_score))
+  scr_patients <- hsps(data, pred, c("lab", "ae"), exposure = "patients")
+  site01_lab_exposure <- scr_patients$attribute_scores %>%
+    filter(site_id == "site01", attribute == "lab") %>%
+    pull(exposure)
+  site01_n_patients <- data %>%
+    filter(site_id == "site01") %>%
+    summarise(n = n_distinct(subject_id)) %>%
+    pull(n)
+  expect_equal(site01_lab_exposure, site01_n_patients - 1L)
+})
