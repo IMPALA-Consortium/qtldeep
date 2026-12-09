@@ -35,6 +35,11 @@
 #' visits without any observed attribute are not scored. Funnel exposure
 #' counts observed values only. See ADR-0010.
 #'
+#' Attributes declared `"skewed"` in `types` are scored on the log scale:
+#' observations and predictions are transformed with `log(x + offset)`, so a
+#' residual is a log ratio and a doubling counts the same at low and high
+#' values. Predictions below 0 are set to 0 with a warning. See ADR-0013.
+#'
 #' @param data Long-format data frame of observed values, one row per visit.
 #' @param predictions Data frame with the same identifier columns and one
 #'   column per attribute holding predictions on the observation scale.
@@ -52,6 +57,12 @@
 #' @param standardize Divide observations and predictions by the pooled
 #'   standard deviation of each observed attribute so attributes measured in
 #'   different units are comparable.
+#' @param types Optional named character vector of data types,
+#'   `"continuous"` or `"skewed"` (positive and skewed, e.g. most laboratory
+#'   values); attributes not named are continuous.
+#' @param offsets Optional named offsets of skewed attributes for
+#'   `log(x + offset)`; skewed attributes not named get half their smallest
+#'   positive observed value.
 #' @param method Scoring method: `"funnel"` or `"ecdf"`.
 #' @param ... Options of the selected method.
 #'
@@ -103,13 +114,16 @@ hsps <- function(data,
                  directions = "two-sided",
                  weight = c("identity", "mahalanobis"),
                  standardize = TRUE,
+                 types = NULL,
+                 offsets = NULL,
                  method = c("funnel", "ecdf"),
                  ...) {
   keys <- c(site_id = site_id, subject_id = subject_id, visit = visit)
   ref <- data_ref(data, substitute(data), c(unname(keys), attributes))
   hsps_build(data, predictions, attributes, keys, ref,
              directions = directions, weight = weight,
-             standardize = standardize, method = method, ...)
+             standardize = standardize, types = types, offsets = offsets,
+             method = method, ...)
 }
 
 #' Score data and predictions with a given data reference
@@ -126,12 +140,14 @@ hsps_build <- function(data, predictions, attributes, keys, ref,
                        directions = "two-sided",
                        weight = c("identity", "mahalanobis"),
                        standardize = TRUE,
+                       types = NULL,
+                       offsets = NULL,
                        method = c("funnel", "ecdf"),
                        ...) {
   weight <- match.arg(weight)
   method <- match.arg(method)
   base <- hsps_base(data, predictions, attributes, keys, ref, directions,
-                    weight, standardize)
+                    weight, standardize, types, offsets)
   switch(method,
     funnel = hsps_funnel(base, ...),
     ecdf = hsps_ecdf(base, ...)
@@ -145,15 +161,18 @@ hsps_build <- function(data, predictions, attributes, keys, ref,
 #'   `data_ref` and `counts`.
 #' @keywords internal
 hsps_base <- function(data, predictions, attributes, keys, ref, directions,
-                      weight, standardize) {
+                      weight, standardize, types = NULL, offsets = NULL) {
   directions <- check_directions(directions, length(attributes))
   names(directions) <- attributes
   m <- merge_predictions(data, predictions, keys, attributes)
-  params <- learn_scoring_params(m$obs, m$pred, directions, weight,
+  logged <- log_skewed(m$obs, m$pred, types, offsets)
+  params <- learn_scoring_params(logged$obs, logged$pred, directions, weight,
                                  standardize)
   params$keys <- keys
   params$weight <- weight
-  resid <- sweep(m$obs - m$pred, 2L, params$scale, `/`)
+  params$types <- logged$types
+  params$offset <- logged$offset
+  resid <- sweep(logged$obs - logged$pred, 2L, params$scale, `/`)
   colnames(resid) <- paste0("resid_", attributes)
   residuals <- cbind(m$ids, as.data.frame(resid))
   rownames(residuals) <- NULL
@@ -231,6 +250,12 @@ print_hsps_header <- function(x, settings) {
   cat("  ", settings, "\n", sep = "")
   cat("  sites:", x$counts[["sites"]], "| patients:",
       x$counts[["patients"]], "| visits:", x$counts[["visits"]], "\n")
+  offset <- x$params$offset
+  if (length(offset) > 0L) {
+    cat("  log scale:", paste0(names(offset), " (offset ",
+                               signif(offset, 3), ")", collapse = ", "),
+        "\n")
+  }
   invisible(x)
 }
 

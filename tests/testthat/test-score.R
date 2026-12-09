@@ -28,3 +28,56 @@ test_that("autoencoder fits a model that score() scores without attaching it", {
   trial <- trial %>% mutate(visit = visit + 1L)
   expect_error(score(fit), "has changed")
 })
+
+test_that("a model's skewed attributes are scored on its own log scale (#12)", {
+  # Strategy: fit a model with ALT declared skewed. score() must use the
+  # model's offset, and the ALT residual of a visit must be the log ratio of
+  # observation and prediction (plus offset), divided by the standard
+  # deviation of log ALT. Declaring ALT continuous in score() scores it on
+  # the data scale instead.
+  skip_if_not_installed("torch")
+  skip_if(!torch::torch_is_installed(), "torch backend not installed")
+
+  # Simulated study: lab values, adverse events (ae) and ALT
+  simulated <- make_scoring_data()
+  data <- simulated$data
+  # Fit an autoencoder with ALT declared positive and skewed
+  fit <- autoencoder(data, time = "day", attributes = c("lab", "ae", "alt"),
+                     types = c(alt = "skewed"), model = "ae",
+                     model_args = list(epochs = 2L), seed = 1,
+                     verbose = FALSE)
+  # Score the model on its training data
+  scr <- score(fit)
+
+  # The model's ALT offset
+  model_offset <- fit$prep$offset[["alt"]]
+  # score() uses it
+  expect_equal(scr$params$offset, c(alt = model_offset))
+
+  # Observed and predicted ALT of p001 at visit 1
+  observed_alt <- data %>%
+    filter(subject_id == "p001", visit == 1L) %>%
+    pull(alt)
+  predicted_alt <- predict(fit, data) %>%
+    filter(subject_id == "p001", visit == 1L) %>%
+    pull(alt)
+  # Standard deviation of log ALT used for standardizing
+  log_alt_sd <- scr$params$scale[["alt"]]
+  # Stored ALT residual of that visit
+  stored_residual <- scr$residuals %>%
+    filter(patient_id == "p001", visit == 1L) %>%
+    pull(resid_alt)
+  # It is the standardized log ratio
+  expect_equal(stored_residual,
+               (log(observed_alt + model_offset) -
+                  log(predicted_alt + model_offset)) / log_alt_sd,
+               tolerance = 1e-5)
+
+  # Score with ALT declared continuous instead
+  scr_continuous <- score(fit, types = c(alt = "continuous"))
+  # No attribute is on the log scale
+  expect_length(scr_continuous$params$offset, 0L)
+  # A given offset overrides the model's
+  scr_offset <- score(fit, offsets = c(alt = 1))
+  expect_equal(scr_offset$params$offset, c(alt = 1))
+})

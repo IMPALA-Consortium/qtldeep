@@ -50,6 +50,15 @@ qtldeep scores predictions from **any** model this way:
 * signed residuals per attribute give a z-score per site and attribute, so a
   drill-down can tell under- from over-reporting.
 
+```{r clindata-trial-interactive, include = FALSE, eval = FALSE}
+# Interactive use from the package root: run the shared data child.
+source(
+  knitr::purl("vignettes/_clindata-trial.md",
+              output = tempfile(fileext = ".R"), quiet = TRUE),
+  echo = TRUE
+)
+```
+
 ```{r clindata-trial, child = "_clindata-trial.md"}
 ```
 
@@ -70,7 +79,7 @@ object; it holds scores only, not the model.
 
 ```{r lstm, results = "hide"}
 m <- autoencoder(
-  trial, time = "day", attributes = attrs,
+  trial, time = "day", attributes = attrs, types = types,
   model_args = list(epochs = 20L, latent_dim = 4L, hidden_dim = 16L),
   seed = 1, verbose = FALSE
 )
@@ -144,12 +153,10 @@ Trajectories show the shift directly. Each injected site gets a facet with
 its participants coloured by their ALT flag, all other participants in grey
 and the study mean in gold. Raw values are read from `trial`, which `scr`
 references by name and checks for changes (pass `data =` inside functions
-or when the name differs), so raw ALT in U/L can be plotted with the flags
-of the scored log ALT:
+or when the name differs):
 
 ```{r lstm-spaghetti, fig.height = 3.5}
-plot(scr, "spaghetti", values_from = "alt", flags_from = "log_alt",
-     site_id = lab_sites) +
+plot(scr, "spaghetti", flags_from = "alt", site_id = lab_sites) +
   labs(y = "ALT (U/L)")
 ```
 
@@ -204,25 +211,33 @@ observation scale.
 ### Regression, y ~ X
 
 Each attribute gets its own model from visit, age and sex: linear models for
-the labs and a Poisson GLM for the AE count. The model never sees the value it
+the labs and a Poisson GLM for the AE count. ALT and AST are modelled on the
+log scale and predicted back with `exp()`; `types` tells `hsps()` to score
+them on the log scale as well. The model never sees the value it
 predicts, so a site that reports fewer AEs than expected for its participants
 leaves a negative residual.
 
 ```{r glm}
-lab_attrs <- c("log_alt", "log_ast", "alb")
+lab_attrs <- c("alt", "ast", "alb")
+skewed <- names(types)
+lab_formula <- function(a) {
+  response <- if (a %in% skewed) paste0("log(", a, ")") else a
+  reformulate(c("factor(visit)", "age", "sex"), response)
+}
 lab_fits <- lab_attrs |>
   set_names() |>
-  map(\(a) lm(reformulate(c("factor(visit)", "age", "sex"), a), data = trial))
+  map(\(a) lm(lab_formula(a), data = trial))
 fit_ae <- glm(n_ae ~ factor(visit) + age + sex, family = poisson,
               data = trial)
 
 pred_glm <- trial |>
   mutate(
     across(all_of(lab_attrs), \(x) predict(lab_fits[[cur_column()]], trial)),
+    across(all_of(skewed), exp),
     n_ae = predict(fit_ae, newdata = trial, type = "response")
   )
 
-scr_glm <- hsps(trial, pred_glm, attributes = attrs,
+scr_glm <- hsps(trial, pred_glm, attributes = attrs, types = types,
                 directions = directions, exposure = exposure)
 scr_glm
 ```
@@ -246,10 +261,14 @@ plot(scr_glm, "cumcounts", attribute = "n_ae", predictions = pred_glm)
 ### PCA reconstruction
 
 Keeping the first two principal components and projecting back is a linear
-autoencoder; it predicts each attribute from the others.
+autoencoder; it predicts each attribute from the others. ALT and AST enter
+on the log scale.
 
 ```{r pca}
-x <- scale(as.matrix(select(trial, all_of(attrs))))
+logged <- trial |>
+  select(all_of(attrs)) |>
+  mutate(across(all_of(skewed), log))
+x <- scale(as.matrix(logged))
 # prcomp() needs complete data: fill missing labs with the mean (0).
 x[is.na(x)] <- 0
 pc <- prcomp(x)
@@ -257,11 +276,12 @@ k <- 2
 rec <- pc$x[, seq_len(k)] %*% t(pc$rotation[, seq_len(k)])
 rec <- sweep(rec, 2, attr(x, "scaled:scale"), `*`)
 rec <- sweep(rec, 2, attr(x, "scaled:center"), `+`)
+rec[, skewed] <- exp(rec[, skewed])
 pred_pca <- trial |>
   select(-all_of(attrs)) |>
   bind_cols(as_tibble(rec))
 
-scr_pca <- hsps(trial, pred_pca, attributes = attrs,
+scr_pca <- hsps(trial, pred_pca, attributes = attrs, types = types,
                 directions = directions, exposure = exposure)
 plot(scr_pca, "site_funnel")
 ```

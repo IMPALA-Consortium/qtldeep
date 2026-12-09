@@ -8,6 +8,9 @@
 #' @param data Data to score; if `NULL`, the model's training
 #'   data, looked up by name in `env` (see [hsps_dataref]).
 #' @param env Environment to look up the training data in.
+#' @param types,offsets Optional data types and log offsets, see [hsps()];
+#'   by default those of the model, so skewed attributes are scored on the
+#'   log scale the model was trained on.
 #' @param ... Passed to [hsps()]: `directions`, `weight`, `standardize`,
 #'   `method` and the options of the selected method.
 #'
@@ -20,7 +23,7 @@ score <- function(x, ...) {
 #' @rdname score
 #' @export
 score.qtldeep_autoencoder <- function(x, data = NULL, env = parent.frame(),
-                                      ...) {
+                                      types = NULL, offsets = NULL, ...) {
   cols <- c(unname(x$keys), x$time, x$attributes)
   if (is.null(data)) {
     ref <- x$data_ref
@@ -28,6 +31,13 @@ score.qtldeep_autoencoder <- function(x, data = NULL, env = parent.frame(),
   } else {
     ref <- data_ref(data, substitute(data), cols)
   }
+  prep <- x$prep
+  types <- types %||% prep$types
+  if (is.null(offsets)) {
+    skewed <- check_prep_types(types, x$attributes) == "skewed" &
+      prep$types == "skewed"
+    offsets <- prep$offset[skewed]
+  }
   hsps_build(data, stats::predict(x, newdata = data), x$attributes, x$keys,
-             ref, ...)
+             ref, types = types, offsets = offsets, ...)
 }

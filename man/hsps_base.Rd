@@ -12,7 +12,9 @@ hsps_base(
   ref,
   directions,
   weight,
-  standardize
+  standardize,
+  types = NULL,
+  offsets = NULL
 )
 }
 \arguments{
@@ -43,6 +45,14 @@ can be negative, so \code{\link[=inspect]{inspect()}} ratios and shares are appr
 \item{standardize}{Divide observations and predictions by the pooled
 standard deviation of each observed attribute so attributes measured in
 different units are comparable.}
+
+\item{types}{Optional named character vector of data types,
+\code{"continuous"} or \code{"skewed"} (positive and skewed, e.g. most laboratory
+values); attributes not named are continuous.}
+
+\item{offsets}{Optional named offsets of skewed attributes for
+\code{log(x + offset)}; skewed attributes not named get half their smallest
+positive observed value.}
 }
 \value{
 A list with \code{residuals}, \code{params}, \code{directions}, \code{attributes},
