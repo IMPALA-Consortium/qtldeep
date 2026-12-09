@@ -80,8 +80,10 @@ visit_table <- function(object, sub) {
 #' @param scores Attribute funnel scores of the site or patient, or `NULL`.
 #' @return A data frame with `attribute`, `direction`, `ratio` (mean
 #'   contribution relative to the study mean), `share` (% of summed ratios)
-#'   and, with `scores`, `metric`, `z` and `flag`; ordered by absolute
-#'   z-score, or by share without `scores`.
+#'   and, with `scores`, `level` (only with nominal attributes), `metric`,
+#'   `z` and `flag`, for nominal attributes of the level with the largest
+#'   absolute z-score; ordered by absolute z-score, or by share without
+#'   `scores`.
 #' @keywords internal
 attribute_table <- function(object, sub, scores = NULL) {
   attrs <- object$attributes
@@ -103,9 +105,12 @@ attribute_table <- function(object, sub, scores = NULL) {
     rownames(out) <- NULL
     return(out)
   }
-  out <- merge(out, scores[, c("attribute", "metric", "z", "flag")],
+  scores <- scores[order(-abs(scores$z)), , drop = FALSE]
+  scores <- scores[!duplicated(scores$attribute), , drop = FALSE]
+  out <- merge(out, scores[, c("attribute", "level", "metric", "z", "flag")],
                by = "attribute", all.x = TRUE, sort = FALSE)
   out <- out[order(-abs(out$z)), , drop = FALSE]
+  if (all(is.na(out$level))) out$level <- NULL
   rownames(out) <- NULL
   out
 }

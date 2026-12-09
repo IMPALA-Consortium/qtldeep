@@ -80,7 +80,7 @@ object; it holds scores only, not the model.
 
 ```{r lstm, results = "hide"}
 m <- autoencoder(
-  trial, time = "day", attributes = attrs, types = types,
+  trial, time = "day", attributes = attrs, skewed = skewed,
   model = lstm(epochs = 20L, latent_dim = 4L, hidden_dim = 16L),
   seed = 1, verbose = FALSE
 )
@@ -123,9 +123,10 @@ inspect(scr, site_id = top_lab_site) |>
 
 Attribute `ratio` compares the site's mean contribution with the study
 mean, so an attribute the model fits poorly everywhere stays near 1;
-`share` expresses the ratios as percentages. Here all ratios are about 2:
-the site fits worse than average on every attribute, and the signed z-score
-shows that only ALT is shifted. The same inspection works for a single
+`share` expresses the ratios as percentages. Here all ratios are about 2: the site fits worse than average on every
+attribute. The signed z-scores show ALT high and AST low: the model
+reconstructs the two correlated labs from each other, so the shifted ALT
+pulls the AST reconstruction up and leaves AST below its prediction. The same inspection works for a single
 participant, listing their visits with the attribute that deviates most
 relative to the study:
 
@@ -167,17 +168,22 @@ these follow the observed values closely: an autoencoder sees each value it
 reconstructs, so a shift shows up only where it breaks the relation to the
 other attributes (here ALT vs AST), not as a visible gap per participant.
 
-AE counts behave differently. In the cumulative AE counts, the LSTM's
-expected count (dashed) stays near the study mean while the observed count
-(solid) of under-reporting sites falls far behind. The right panel shows the
-sites flagged for AEs. z-scores stay moderate because AE counts vary widely
-between sites, which widens the funnel limits; one injected site is not
-flagged:
+AE counts behave differently. The right panel shows the three
+under-reporting sites with their cumulative AE counts, observed (solid) and
+expected by the LSTM (dashed):
 
 ```{r lstm-cumcounts, fig.width = 9, fig.height = 5}
 pred_lstm <- predict(m, trial)
-plot(scr, "cumcounts", attribute = "n_ae", predictions = pred_lstm)
+plot(scr, "cumcounts", attribute = "cum_ae", site_id = ae_sites,
+     predictions = pred_lstm)
 ```
+
+The LSTM reads each participant's cumulative count and largely
+reconstructs the low counts of these sites: the expected count stays close
+to the observed one, far below the study mean (gold), so their AE z-scores
+stay moderate. Two of the sites are flagged low on their overall deviation
+score instead: their counts are easy to reconstruct, so the model fits them
+unusually well.
 
 ## 4. Why not a single empirical quantile?
 
@@ -213,15 +219,14 @@ observation scale.
 ### Regression, y ~ X
 
 Each attribute gets its own model from visit, age and sex: linear models for
-the labs and a Poisson GLM for the AE count. ALT and AST are modelled on the
-log scale and predicted back with `exp()`; `types` tells `hsps()` to score
-them on the log scale as well. The model never sees the value it
-predicts, so a site that reports fewer AEs than expected for its participants
-leaves a negative residual.
+the labs and a Poisson GLM for the cumulative AE count. ALT and AST are
+modelled on the log scale and predicted back with `exp()`; `skewed` tells
+`hsps()` to score them on the log scale as well. The model never sees the
+value it predicts, so a site that reports fewer AEs than expected for its
+participants leaves a negative residual.
 
 ```{r glm}
 lab_attrs <- c("alt", "ast", "alb")
-skewed <- names(types)
 lab_formula <- function(a) {
   response <- if (a %in% skewed) paste0("log(", a, ")") else a
   reformulate(c("factor(visit)", "age", "sex"), response)
@@ -229,17 +234,17 @@ lab_formula <- function(a) {
 m_labs <- lab_attrs |>
   set_names() |>
   map(\(a) lm(lab_formula(a), data = trial))
-m_ae <- glm(n_ae ~ factor(visit) + age + sex, family = poisson,
+m_ae <- glm(cum_ae ~ factor(visit) + age + sex, family = poisson,
             data = trial)
 
 pred_glm <- trial |>
   mutate(
     across(all_of(lab_attrs), \(x) predict(m_labs[[cur_column()]], trial)),
     across(all_of(skewed), exp),
-    n_ae = predict(m_ae, newdata = trial, type = "response")
+    cum_ae = predict(m_ae, newdata = trial, type = "response")
   )
 
-scr_glm <- hsps(trial, pred_glm, attributes = attrs, types = types,
+scr_glm <- hsps(trial, pred_glm, attributes = attrs, skewed = skewed,
                 directions = directions, method = scoring)
 scr_glm
 ```
@@ -257,7 +262,7 @@ sites flagged for AEs, with participants coloured by their own AE flag. `hsps` o
 do not keep predictions, so they are passed for the expected count:
 
 ```{r glm-cumcounts, fig.width = 9, fig.height = 5}
-plot(scr_glm, "cumcounts", attribute = "n_ae", predictions = pred_glm)
+plot(scr_glm, "cumcounts", attribute = "cum_ae", predictions = pred_glm)
 ```
 
 ### PCA reconstruction
@@ -283,7 +288,7 @@ pred_pca <- trial |>
   select(-all_of(attrs)) |>
   bind_cols(as_tibble(rec))
 
-scr_pca <- hsps(trial, pred_pca, attributes = attrs, types = types,
+scr_pca <- hsps(trial, pred_pca, attributes = attrs, skewed = skewed,
                 directions = directions, method = scoring)
 plot(scr_pca, "site_funnel")
 ```
@@ -326,10 +331,11 @@ What to take from this:
 * **AE under-reporting** is a level shift of one attribute. The regression
   model predicts AEs without seeing them, so the residual is negative.
   Reconstruction models can partly reconstruct each participant's own low
-  counts; here the LSTM still expects counts near the study mean, so its AE
-  signal is similar to the regression's. Wide variation in AE counts between
-  sites keeps all z-scores moderate; more visits per site (longer follow-up)
-  helps.
+  counts; here the LSTM follows the low counts, so its AE z-scores are
+  weaker than the regression's, and two under-reporting sites show up as
+  unusually good fits in the site deviation funnel instead. Wide variation
+  in AE counts between sites keeps all z-scores moderate; more visits per
+  site (longer follow-up) helps.
 * The scoring, funnels, flags and drill-down are the same for every model;
   only the predictions differ.
 

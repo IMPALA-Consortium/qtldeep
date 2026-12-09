@@ -48,14 +48,14 @@ test_that("trajectory plots build with missing values", {
   })
 })
 
-test_that("cumulative count data averages over patients still on study", {
+test_that("cumulative count data averages counts as given over patients still on study", {
   obs <- data.frame(
     site_id = c("a", "a", "a", "b", "b"),
     patient_id = c("p1", "p1", "p2", "p3", "p3"),
     visit = c(1, 2, 1, 1, 2),
-    value = c(1, 2, 3, 0, 1)
+    value = c(1, 3, 3, 0, 1)
   )
-  pred <- obs %>% filter(site_id == "b") %>% mutate(value = 1)
+  pred <- obs %>% filter(site_id == "b") %>% mutate(value = c(1, 2))
   cc <- qtldeep:::cumcount_data(obs, pred)
   sm <- cc$site_mean
   site_a_visit1 <- sm %>% filter(site_id == "a", visit_index == 1)

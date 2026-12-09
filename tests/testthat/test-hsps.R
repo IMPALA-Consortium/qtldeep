@@ -273,7 +273,7 @@ test_that("a doubling counts the same at low and high values of a skewed attribu
     mutate(alt = c(5, 100, 30, 50))
   # Score alt as skewed with offset 1, without standardizing
   scr_skewed <- hsps(data, pred, attributes = "alt", standardize = FALSE,
-                     types = c(alt = "skewed"), offsets = c(alt = 1))
+                     skewed = "alt", offsets = c(alt = 1))
   # Score alt as continuous, without standardizing
   scr_continuous <- hsps(data, pred, attributes = "alt", standardize = FALSE)
 
@@ -305,37 +305,135 @@ test_that("skewed scoring checks offsets, observations and predictions", {
   simulated <- make_scoring_data()
   data <- simulated$data
   pred <- simulated$pred
-  types <- c(alt = "skewed")
-  scr <- hsps(data, pred, c("lab", "alt"), types = types)
+  skewed <- "alt"
+  scr <- hsps(data, pred, c("lab", "alt"), skewed = skewed)
   smallest_alt <- data %>% pull(alt) %>% min()
   expect_equal(scr$params$offset, c(alt = smallest_alt / 2))
   expect_equal(scr$params$types, c(lab = "continuous", alt = "skewed"))
   expect_output(print(scr), "log scale: alt \\(offset")
-  scr_given <- hsps(data, pred, c("lab", "alt"), types = types,
+  scr_given <- hsps(data, pred, c("lab", "alt"), skewed = skewed,
                     offsets = c(alt = 2))
   expect_equal(scr_given$params$offset, c(alt = 2))
   scr_plain <- hsps(data, pred, c("lab", "alt"))
   expect_length(scr_plain$params$offset, 0L)
   expect_false(any(grepl("log scale", capture.output(print(scr_plain)))))
 
-  expect_error(hsps(data, pred, c("lab", "alt"), types = types,
+  expect_error(hsps(data, pred, c("lab", "alt"), skewed = skewed,
                     offsets = c(lab = 1)), "not skewed: lab")
-  expect_error(hsps(data, pred, c("lab", "alt"), types = types,
+  expect_error(hsps(data, pred, c("lab", "alt"), skewed = skewed,
                     offsets = c(alt = 0)), "must be positive")
-  expect_error(hsps(data, pred, "alt", types = c(alt = "binary")),
-               "Unsupported data types")
+  expect_error(hsps(data, pred, "alt", skewed = "lab"),
+               "not modelled: lab")
   negative_data <- data %>% mutate(alt = if_else(row_number() == 1L, -1, alt))
-  expect_error(hsps(negative_data, pred, "alt", types = types),
+  expect_error(hsps(negative_data, pred, "alt", skewed = skewed),
                "negative observed values")
   zero_data <- data %>% mutate(alt = 0)
-  expect_error(hsps(zero_data, pred, "alt", types = types),
+  expect_error(hsps(zero_data, pred, "alt", skewed = skewed),
                "no positive values")
-  expect_no_error(hsps(zero_data, pred, "alt", types = types,
+  expect_no_error(hsps(zero_data, pred, "alt", skewed = skewed,
                        offsets = c(alt = 1)))
   negative_pred <- pred %>% mutate(alt = if_else(row_number() <= 2L, -5, alt))
   expect_warning(
-    scr_clamped <- hsps(data, negative_pred, "alt", types = types),
+    scr_clamped <- hsps(data, negative_pred, "alt", skewed = skewed),
     "2 predictions of `alt` below 0 were set to 0"
   )
   expect_false(anyNA(scr_clamped$residuals %>% pull(resid_alt)))
+})
+
+test_that("a nominal attribute counts once with half the sum of its squared level residuals (#18)", {
+  # Strategy: visit status with the levels ok, late and missed, predicted ok
+  # with probability 0.75 and late or missed with 0.125 each. Without
+  # standardizing, an ok visit contributes (0.25^2 + 2 * 0.125^2) / 2 =
+  # 0.047 and a late visit (0.75^2 + 0.875^2 + 0.125^2) / 2 = 0.672. Next to
+  # lab, status counts as one attribute, not as three level columns.
+
+  # Two participants at two sites with one visit each: p1 ok, p2 late
+  data <- data.frame(
+    site_id = c("site01", "site02"),
+    subject_id = c("p1", "p2"),
+    visit = 1,
+    lab = c(100, 100),
+    status = factor(c("ok", "late"), levels = c("ok", "late", "missed"))
+  )
+  # Predictions: lab as observed, one probability column per status level
+  pred <- data %>%
+    mutate(status_ok = 0.75, status_late = 0.125, status_missed = 0.125)
+  # Score without standardizing
+  scr <- hsps(data, pred, attributes = c("lab", "status"),
+              standardize = FALSE)
+  # Visit deviation scores with contributions and residuals
+  visit_scores <- as.data.frame(scr)
+
+  # Status contribution of the ok visit
+  p1_status <- visit_scores %>%
+    filter(patient_id == "p1") %>%
+    pull(contrib_status)
+  expect_equal(p1_status, 0.046875)
+  # Status contribution of the late visit
+  p2_status <- visit_scores %>%
+    filter(patient_id == "p2") %>%
+    pull(contrib_status)
+  expect_equal(p2_status, 0.671875)
+  # The late visit has a signed residual per level: late is 1 - 0.125
+  p2_late <- visit_scores %>%
+    filter(patient_id == "p2") %>%
+    pull(resid_status_late)
+  expect_equal(p2_late, 0.875)
+  # ok is 0 - 0.75
+  p2_ok <- visit_scores %>%
+    filter(patient_id == "p2") %>%
+    pull(resid_status_ok)
+  expect_equal(p2_ok, -0.75)
+  # Two attributes are observed per visit: lab and status
+  n_observed <- visit_scores %>%
+    pull(n_observed)
+  expect_equal(n_observed, c(2L, 2L))
+  # lab fits exactly, so the late visit's score is the status contribution
+  p2_score <- visit_scores %>%
+    filter(patient_id == "p2") %>%
+    pull(score)
+  expect_equal(p2_score, 0.671875)
+})
+
+test_that("binary and ordinal attributes are scored on their codes", {
+  data <- data.frame(
+    site_id = c("site01", "site02"),
+    subject_id = c("p1", "p2"),
+    visit = 1,
+    dose_reduced = c(TRUE, FALSE),
+    grade = factor(c("severe", "mild"), levels = c("mild", "severe"),
+                   ordered = TRUE)
+  )
+  pred <- data %>% mutate(dose_reduced = 0.2, grade = 1.5)
+  scr <- hsps(data, pred, c("dose_reduced", "grade"), standardize = FALSE)
+  residuals <- scr$residuals %>% arrange(patient_id)
+  expect_equal(residuals %>% pull(resid_dose_reduced), c(0.8, -0.2))
+  expect_equal(residuals %>% pull(resid_grade), c(0.5, -0.5))
+  expect_equal(scr$params$types,
+               c(dose_reduced = "binary", grade = "ordinal"))
+})
+
+test_that("predictions of categorical attributes are checked", {
+  data <- data.frame(
+    site_id = c("site01", "site02", "site03"),
+    subject_id = c("p1", "p2", "p3"),
+    visit = 1,
+    dose_reduced = c(TRUE, FALSE, TRUE),
+    status = factor(c("ok", "late", "missed"))
+  )
+  pred <- data %>%
+    mutate(dose_reduced = 0.2, status_late = 0.2, status_missed = 0.2,
+           status_ok = 0.6)
+  attributes <- c("dose_reduced", "status")
+  expect_s3_class(hsps(data, pred, attributes), "hsps_funnel")
+  expect_error(hsps(data, select(pred, -status_ok), attributes),
+               "`predictions` is missing columns: status_ok")
+  expect_error(hsps(data, mutate(pred, dose_reduced = 2), attributes),
+               "probabilities between 0 and 1")
+  expect_error(hsps(data, mutate(pred, status_ok = 0.5), attributes),
+               "`status` must sum to 1")
+  expect_error(hsps(data, mutate(pred, dose_reduced = "yes"), attributes),
+               "must be numeric: dose_reduced")
+  expect_error(hsps(data, pred, attributes, directions = c("over", "over")),
+               "two-sided only")
 })

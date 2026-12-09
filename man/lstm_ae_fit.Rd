@@ -25,10 +25,10 @@ lstm_ae_fit(
 )
 }
 \arguments{
-\item{prepared}{Prepared data from \code{\link[=prep_apply]{prep_apply()}}; uses \code{x}, \code{mask} and
-\code{time}.}
+\item{prepared}{Prepared data from \code{\link[=prep_apply]{prep_apply()}}; uses \code{x}, \code{mask},
+\code{time}, \code{types} and \code{columns}.}
 
-\item{attributes}{Attribute names; \code{x1}, \code{x2}, ... if \code{NULL}.}
+\item{attributes}{Attribute names; those of \code{prepared} if \code{NULL}.}
 
 \item{latent_dim}{Size of the latent code \code{z}.}
 
@@ -38,9 +38,9 @@ lstm_ae_fit(
 
 \item{epochs, lr, dropout, batch_size}{Training hyper-parameters.}
 
-\item{loss}{\code{"huber"} (default) or \code{"mse"} for all attributes, or a
-vector named by attribute overriding the default, e.g.
-\code{c(lab = "mse")}.}
+\item{loss}{\code{"huber"} (default) or \code{"mse"} for all numeric attributes,
+or a vector named by attribute overriding the default, e.g.
+\code{c(lab = "mse")}; binary and nominal attributes use cross-entropy.}
 
 \item{huber_delta}{Huber threshold on the standardized scale (standard
 deviations); default 1.}

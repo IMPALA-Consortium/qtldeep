@@ -22,6 +22,11 @@
 #'   `weight = "identity"`.
 #' @param Sigma Residual covariance matrix used when `weight = "mahalanobis"`;
 #'   estimated from the masked residuals if `NULL`.
+#' @param groups Optional attribute of every column. Attributes with
+#'   several columns are nominal attributes with one residual per level;
+#'   they are scored two-sided and contribute half the sum of their squared
+#'   level residuals (half Brier score), also with Mahalanobis weighting.
+#'   By default every column is an attribute.
 #'
 #' @details Missing observations give missing residuals and contributions. The score
 #' uses the observed attributes and is rescaled to all attributes by
@@ -43,18 +48,25 @@ deviation_scores_visit <- function(obs,
                                    directions = "two-sided",
                                    weight = c("identity", "mahalanobis"),
                                    top_k = NULL,
-                                   Sigma = NULL) {
+                                   Sigma = NULL,
+                                   groups = NULL) {
   weight <- match.arg(weight)
   obs <- as.matrix(obs)
   pred <- as.matrix(pred)
-  p <- ncol(obs)
-  if (is.null(colnames(obs))) colnames(obs) <- paste0("x", seq_len(p))
+  if (is.null(colnames(obs))) colnames(obs) <- paste0("x", seq_len(ncol(obs)))
+  groups <- groups %||% colnames(obs)
+  attributes <- unique(groups)
+  p <- length(attributes)
   directions <- check_directions(directions, p)
+  names(directions) <- attributes
+  # See ADR-0016: level residuals of a nominal attribute are pooled.
+  single <- !groups %in% groups[duplicated(groups)]
+  if (any(directions[groups[!single]] != "two-sided")) {
+    stop("Nominal attributes are scored two-sided only.", call. = FALSE)
+  }
 
-  r <- obs - pred                            # Eq. (1)
-  r_masked <- direction_mask(r, directions)  # Eq. (2), r_hat
-  observed <- !is.na(r_masked)
-  n_observed <- as.integer(rowSums(observed))
+  r <- obs - pred                                          # Eq. (1)
+  r_masked <- direction_mask(r, directions[groups])        # Eq. (2), r_hat
 
   if (!is.null(top_k)) {
     # "Mean-of-top-k" requires per-attribute contributions to be separable,
@@ -65,29 +77,42 @@ deviation_scores_visit <- function(obs,
     top_k <- min(max(1L, as.integer(top_k)), p)
   }
 
-  # Per-attribute decomposition of the quadratic form r' W r (Eq. 3), kept
+  # Per-column decomposition of the quadratic form r' W r (Eq. 3), kept
   # for drill-down attribution. For full W, rowSums still gives the exact
   # form because r' W r = sum_j r_j (W r)_j.
-  if (weight == "identity") {
-    contrib <- r_masked^2
-  } else {
+  contrib_columns <- r_masked^2
+  if (weight == "mahalanobis" && any(single)) {
+    r_single <- r_masked[, single, drop = FALSE]
+    observed_single <- !is.na(r_single)
     # Small ridge keeps Sigma positive-definite even when the masked
     # residual covariance is (nearly) singular, e.g. p close to n or
     # zeroed-out columns from one-sided masks.
-    S <- Sigma %||% stats::cov(r_masked, use = "pairwise.complete.obs")
-    S <- S + diag(1e-8, p)
+    S <- Sigma %||% stats::cov(r_single, use = "pairwise.complete.obs")
+    S <- S + diag(1e-8, sum(single))
     # Each pattern of observed attributes uses its block of Sigma.
-    contrib <- matrix(NA_real_, nrow(r_masked), p)
-    patterns <- apply(observed, 1L, paste, collapse = "")
+    contrib_single <- matrix(NA_real_, nrow(r_single), sum(single))
+    patterns <- apply(observed_single, 1L, paste, collapse = "")
     for (pattern in unique(patterns)) {
       rows <- patterns == pattern
-      cols <- observed[which(rows)[1L], ]
+      cols <- observed_single[which(rows)[1L], ]
       if (!any(cols)) next
-      r_sub <- r_masked[rows, cols, drop = FALSE]
-      contrib[rows, cols] <- r_sub *
+      r_sub <- r_single[rows, cols, drop = FALSE]
+      contrib_single[rows, cols] <- r_sub *
         (r_sub %*% solve(S[cols, cols, drop = FALSE]))
     }
+    contrib_columns[, single] <- contrib_single
   }
+  contrib <- vapply(attributes, function(a) {
+    in_group <- groups == a
+    if (sum(in_group) == 1L) {
+      contrib_columns[, in_group]
+    } else {
+      rowSums(contrib_columns[, in_group, drop = FALSE]) / 2
+    }
+  }, numeric(nrow(r)))
+  contrib <- matrix(contrib, nrow(r), p, dimnames = list(NULL, attributes))
+  observed <- !is.na(contrib)
+  n_observed <- as.integer(rowSums(observed))
 
   # See ADR-0010: missing attributes are scored like the observed ones.
   if (is.null(top_k)) {
@@ -99,7 +124,7 @@ deviation_scores_visit <- function(obs,
   }
   score[n_observed == 0L] <- NA_real_
 
-  colnames(contrib) <- colnames(r_masked) <- colnames(r) <- colnames(obs)
+  colnames(r_masked) <- colnames(r) <- colnames(obs)
   validate_hsps_visit_deviation_scores(new_hsps_visit_deviation_scores(
     list(
       score = unname(score),

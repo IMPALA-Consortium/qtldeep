@@ -2,23 +2,24 @@
 % Please edit documentation in R/util-plot_trajectories.R
 \name{cumcount_data}
 \alias{cumcount_data}
-\title{Cumulative counts per patient, site and study}
+\title{Counts per patient, site and study}
 \usage{
 cumcount_data(obs, pred = NULL)
 }
 \arguments{
-\item{obs}{Observed values: \code{site_id}, \code{patient_id}, \code{visit}, \code{value}.}
+\item{obs}{Observed cumulative counts: \code{site_id}, \code{patient_id}, \code{visit},
+\code{value}.}
 
 \item{pred}{Optional predictions in the same format, e.g. for selected
 sites only.}
 }
 \value{
-A list with \code{patients} (cumulative observed counts per visit
-index), \code{study} (mean per visit index) and \code{site_mean} (observed and,
-where available, predicted mean per site and visit index). Means at
-visit index \code{k} use the patients with at least \code{k} visits.
+A list with \code{patients} (observed counts per visit index), \code{study}
+(mean per visit index) and \code{site_mean} (observed and, where available,
+predicted mean per site and visit index). Means at visit index \code{k} use
+the patients with at least \code{k} visits.
 }
 \description{
-Cumulative counts per patient, site and study
+Counts per patient, site and study
 }
 \keyword{internal}

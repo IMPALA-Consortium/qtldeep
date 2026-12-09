@@ -2,13 +2,16 @@ loss_valid <- c("huber", "mse")
 
 #' Reconstruction loss per attribute
 #'
-#' @param loss `"huber"` (default) or `"mse"` for all attributes, or a
-#'   named vector overriding the default for the named attributes.
+#' @param loss `"huber"` (default) or `"mse"` for all numeric attributes,
+#'   or a named vector overriding the default for the named attributes.
 #' @param attributes Attribute names.
 #' @param huber_delta Huber threshold on the standardized scale.
+#' @param types Optional data types named by attribute; binary attributes
+#'   get `"bce"` (binary cross-entropy) and nominal attributes
+#'   `"cross_entropy"`.
 #' @return Named character vector with the loss of every attribute.
 #' @keywords internal
-build_loss_map <- function(loss, attributes, huber_delta) {
+build_loss_map <- function(loss, attributes, huber_delta, types = NULL) {
   if (!is.numeric(huber_delta) || length(huber_delta) != 1L ||
       !(huber_delta > 0)) {
     stop("`huber_delta` must be a single positive number.", call. = FALSE)
@@ -33,41 +36,83 @@ build_loss_map <- function(loss, attributes, huber_delta) {
     stop("Unsupported losses: ", paste(unsupported, collapse = ", "),
          "; use \"huber\" or \"mse\".", call. = FALSE)
   }
+  categorical <- names(types)[types %in% c("binary", "nominal")]
+  overridden <- intersect(names(loss), categorical)
+  if (length(overridden) > 0L) {
+    stop("`loss` applies to numeric attributes only: ",
+         paste(overridden, collapse = ", "), call. = FALSE)
+  }
+  out[names(types)[types == "binary"]] <- "bce"
+  out[names(types)[types == "nominal"]] <- "cross_entropy"
   out
 }
 
 #' Reconstruction loss on observed values
 #'
-#' The elementwise loss of an attribute is the squared error or the Huber
-#' loss scaled to equal the squared error below `huber_delta`:
-#' `e^2` if `|e| <= delta`, else `2 * delta * |e| - delta^2`. Losses are
-#' averaged over the observed cells of each attribute, then over the
-#' attributes with at least one observed cell, so missing values and padding
-#' contribute nothing and an often missing attribute keeps its weight.
+#' The elementwise loss of a numeric attribute is the squared error or the
+#' Huber loss scaled to equal the squared error below `huber_delta`:
+#' `e^2` if `|e| <= delta`, else `2 * delta * |e| - delta^2`. Binary
+#' attributes use the binary cross-entropy of their logit, nominal
+#' attributes the cross-entropy of the softmax over their level columns.
+#' Losses are averaged over the observed cells of each attribute, then over
+#' the attributes with at least one observed cell, so missing values and
+#' padding contribute nothing, an often missing attribute keeps its weight
+#' and a nominal attribute counts once.
 #'
-#' @param yhat,y Predicted and observed tensors, (N, p) or (N, T, p).
+#' @param yhat,y Predicted and observed tensors, (N, columns) or
+#'   (N, T, columns).
 #' @param mask Tensor of the same shape, 1 where `y` was observed.
 #' @param loss_map Loss of every attribute, see [build_loss_map()].
 #' @param huber_delta Huber threshold on the standardized scale.
+#' @param column_attribute Position in `loss_map` of the attribute of every
+#'   column; by default one column per attribute.
 #' @return A scalar loss tensor.
 #' @keywords internal
-masked_loss <- function(yhat, y, mask, loss_map, huber_delta = 1) {
-  # See ADR-0012 and ADR-0014.
+masked_loss <- function(yhat, y, mask, loss_map, huber_delta = 1,
+                        column_attribute = seq_along(loss_map)) {
+  # See ADR-0012, ADR-0014 and ADR-0016.
+  column_loss <- unname(loss_map)[column_attribute]
+  is_loss <- function(name) {
+    torch::torch_tensor(column_loss == name, dtype = torch::torch_bool(),
+                        device = y$device)
+  }
   error <- yhat - y
   squared <- error^2
   absolute <- error$abs()
   huber <- torch::torch_where(absolute <= huber_delta, squared,
                               2 * huber_delta * absolute - huber_delta^2)
-  is_huber <- torch::torch_tensor(loss_map == "huber",
-                                  dtype = torch::torch_bool(),
-                                  device = y$device)
-  elementwise <- torch::torch_where(is_huber, huber, squared)
+  bce <- torch::nnf_binary_cross_entropy_with_logits(yhat, y,
+                                                     reduction = "none")
+  elementwise <- torch::torch_where(is_loss("huber"), huber, squared)
+  elementwise <- torch::torch_where(is_loss("bce"), bce, elementwise)
+  single <- torch::torch_tensor(1 * (column_loss != "cross_entropy"),
+                                dtype = mask$dtype, device = y$device)
+  single_mask <- mask * single
   dims <- seq_len(y$dim() - 1L)
-  observed <- mask$sum(dim = dims)
-  per_attribute <- (elementwise * mask)$sum(dim = dims) /
+  observed <- single_mask$sum(dim = dims)
+  per_column <- (elementwise * single_mask)$sum(dim = dims) /
     observed$clamp(min = 1)
-  has_observed <- (observed > 0)$to(dtype = per_attribute$dtype)
-  (per_attribute * has_observed)$sum() / has_observed$sum()$clamp(min = 1)
+  has_observed <- (observed > 0)$to(dtype = per_column$dtype)
+  total <- (per_column * has_observed)$sum()
+  n_attributes <- has_observed$sum()
+  nominal <- unique(column_attribute[column_loss == "cross_entropy"])
+  as_index <- function(i) {
+    torch::torch_tensor(i, dtype = torch::torch_long(), device = y$device)
+  }
+  for (a in nominal) {
+    level_columns <- which(column_attribute == a)
+    level_y <- y$index_select(-1L, as_index(level_columns))
+    level_yhat <- yhat$index_select(-1L, as_index(level_columns))
+    cross_entropy <- -(level_y * torch::nnf_log_softmax(level_yhat, dim = -1L))$
+      sum(dim = -1L)
+    level_mask <- mask$index_select(-1L, as_index(level_columns[1L]))$
+      squeeze(-1L)
+    n_observed <- level_mask$sum()
+    total <- total + (cross_entropy * level_mask)$sum() /
+      n_observed$clamp(min = 1)
+    n_attributes <- n_attributes + (n_observed > 0)$to(dtype = total$dtype)
+  }
+  total / n_attributes$clamp(min = 1)
 }
 
 ae_net <- torch::nn_module(
@@ -114,15 +159,15 @@ ae_net <- torch::nn_module(
 #' [masked_loss()].
 #'
 #' @param prepared Prepared data from [prep_apply()]; uses `rows`,
-#'   `rows_mask` and `rows_time`.
-#' @param attributes Attribute names; `x1`, `x2`, ... if `NULL`.
+#'   `rows_mask`, `rows_time`, `types` and `columns`.
+#' @param attributes Attribute names; those of `prepared` if `NULL`.
 #' @param latent_dim Size of the latent code `z`.
 #' @param hidden Integer vector of hidden layer widths for the encoder; the
 #'   decoder mirrors it.
 #' @param epochs,lr,dropout,batch_size Training hyper-parameters.
-#' @param loss `"huber"` (default) or `"mse"` for all attributes, or a
-#'   vector named by attribute overriding the default, e.g.
-#'   `c(lab = "mse")`.
+#' @param loss `"huber"` (default) or `"mse"` for all numeric attributes,
+#'   or a vector named by attribute overriding the default, e.g.
+#'   `c(lab = "mse")`; binary and nominal attributes use cross-entropy.
 #' @param huber_delta Huber threshold on the standardized scale (standard
 #'   deviations); default 1.
 #' @param device Torch device, e.g. `"cpu"` or `"cuda"`.
@@ -148,8 +193,9 @@ ae_fit <- function(prepared,
   check_torch_backend()
   x <- prepared$rows
   p <- ncol(x)
-  attributes <- attributes %||% paste0("x", seq_len(p))
-  loss_map <- build_loss_map(loss, attributes, huber_delta)
+  attributes <- attributes %||% names(prepared$types)
+  loss_map <- build_loss_map(loss, attributes, huber_delta, prepared$types)
+  column_attribute <- match(unname(prepared$columns), attributes)
   if (!is.null(seed)) {
     set.seed(seed)
     torch::torch_manual_seed(seed)
@@ -177,7 +223,8 @@ ae_fit <- function(prepared,
       idx <- perm[((b - 1L) * batch_size + 1L):min(b * batch_size, n)]
       opt$zero_grad()
       yhat <- net(input[idx, ])
-      l <- masked_loss(yhat, xt[idx, ], mt[idx, ], loss_map, huber_delta)
+      l <- masked_loss(yhat, xt[idx, ], mt[idx, ], loss_map, huber_delta,
+                       column_attribute)
       l$backward()
       opt$step()
       epoch_loss <- epoch_loss + l$item()
@@ -191,6 +238,7 @@ ae_fit <- function(prepared,
 
   validate_qtldeep_ae(new_qtldeep_ae(
     list(model = net, p = p, attributes = attributes,
+         columns = names(prepared$columns),
          latent_dim = latent_dim, hidden = hidden, loss_map = loss_map,
          huber_delta = huber_delta, history = history, device = device)
   ))
@@ -200,8 +248,8 @@ ae_fit <- function(prepared,
 #'
 #' @param prepared Prepared data from [prep_apply()].
 #' @param device Torch device.
-#' @return A (visits, 2p + 1) tensor: values, observed indicators and days
-#'   since the first visit.
+#' @return A (visits, 2 columns + 1) tensor: values, observed indicators and
+#'   days since the first visit.
 #' @keywords internal
 ae_input <- function(prepared, device) {
   torch::torch_tensor(
@@ -215,9 +263,10 @@ ae_input <- function(prepared, device) {
 #' @param object A trained model (`qtldeep_ae` or `qtldeep_lstm_ae`).
 #' @param prepared Prepared data from [prep_apply()].
 #' @param ... Unused.
-#' @return Reconstructions in the standardized space: a matrix with one row
-#'   per visit for `qtldeep_ae`, a list of per-participant matrices for
-#'   `qtldeep_lstm_ae`.
+#' @return Model outputs in the standardized space, logits for binary and
+#'   nominal attributes: a matrix with one row per visit and one column per
+#'   encoded column for `qtldeep_ae`, a list of per-participant matrices
+#'   for `qtldeep_lstm_ae`.
 #' @keywords internal
 reconstruct <- function(object, prepared, ...) {
   UseMethod("reconstruct")
@@ -230,7 +279,7 @@ reconstruct.qtldeep_ae <- function(object, prepared, ...) {
     yhat <- object$model(ae_input(prepared, object$device))
   })
   out <- as.matrix(yhat$cpu())
-  colnames(out) <- object$attributes
+  colnames(out) <- object$columns
   out
 }
 

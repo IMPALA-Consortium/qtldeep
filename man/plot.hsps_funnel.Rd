@@ -49,15 +49,18 @@ limits. Limits widen for small exposure, so a small site or a patient
 with few visits needs a larger deviation to be flagged.
 \item \code{"site_attribute_funnel"}, \code{"patient_attribute_funnel"}: signed mean
 residual per site or patient and attribute, with limits on the side(s)
-given by the attribute's risk direction.
+given by the attribute's risk direction; nominal attributes get one
+panel per level.
 \item \code{"spaghetti"}: patient trajectories of a data column, see the
 \code{values_from}, \code{flags_from} and \code{show_predicted} options.
 \item \code{"cumcounts"}: cumulative counts per site and patient, as in
-\code{{simaerep}}, with the expected count from \code{predictions}.
+\code{{simaerep}}, with the expected count from \code{predictions}. The attribute
+holds cumulative counts per participant.
 }
 
 Plots of raw values (\code{"spaghetti"}, \code{"cumcounts"}) read the data used for
-scoring through its \link{hsps_dataref}. Predictions are not stored; pass them
+scoring through its \link{hsps_dataref} and need a numeric, ordinal or binary
+attribute. Predictions are not stored; pass them
 as \code{predictions} to draw expected values, e.g. \code{predict(m, data)} for an
 \code{\link[=autoencoder]{autoencoder()}}.
 }

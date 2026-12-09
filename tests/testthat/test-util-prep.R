@@ -92,7 +92,7 @@ test_that("skewed attributes are log-transformed and transformed back exactly (#
     mutate(alt = c(0, 10, 40, 100, 20))
   # Fit with alt declared as skewed and apply to the same data
   prep <- prep_fit(data, keys, time = "day", attributes = "alt",
-                   types = c(alt = "skewed"))
+                   skewed = "alt")
   prepared <- prep_apply(prep, data)
 
   # The offset is half the smallest positive value: 10 / 2
@@ -137,9 +137,9 @@ test_that("input that breaks the data requirements is rejected (#10)", {
   # Valid data
   data <- make_prep_data()
   # Prepare data with lab and alt
-  prepare <- function(data, types = NULL) {
+  prepare <- function(data, skewed = NULL) {
     prep_fit(data, keys, time = "day", attributes = c("lab", "alt"),
-             types = types)
+             skewed = skewed)
   }
 
   # The same participant and visit twice
@@ -157,31 +157,36 @@ test_that("input that breaks the data requirements is rejected (#10)", {
   # A negative value of a skewed attribute
   negative <- data %>%
     mutate(alt = if_else(subject_id == "B" & visit == 1, -1, alt))
-  expect_error(prepare(negative, types = c(alt = "skewed")),
+  expect_error(prepare(negative, skewed = "alt"),
                "Negative values")
   # A visit without any observed attribute
   empty_visit <- data %>%
     mutate(alt = if_else(subject_id == "A" & visit == 2, NA_real_, alt))
   expect_error(prepare(empty_visit), "without any observed attribute")
-  # A data type that is not supported
-  expect_error(prepare(data, types = c(alt = "binary")),
-               "Unsupported data types")
+  # A skewed attribute that is not numeric
+  categorical_alt <- data %>%
+    mutate(alt = alt > 15)
+  expect_error(prepare(categorical_alt, skewed = "alt"),
+               "Skewed attributes must be numeric")
 })
 
 test_that("preparation checks columns, types and time", {
   data <- make_prep_data()
   expect_error(prep_fit(data, keys, "day", c("lab", "nope")),
                "missing columns: nope")
-  expect_error(prep_fit(mutate(data, lab = as.character(lab)), keys, "day",
-                        "lab"), "must be numeric: lab")
-  expect_error(prep_fit(data, keys, "day", "lab", types = c(nope = "skewed")),
+  expect_error(prep_fit(mutate(data, lab = as.Date("2026-01-01") + day),
+                        keys, "day", "lab"),
+               "must be numeric, logical, factor or character: lab")
+  expect_error(prep_fit(data, keys, "day", "lab", skewed = "nope"),
                "not modelled: nope")
+  expect_error(prep_fit(data, keys, "day", "lab", skewed = TRUE),
+               "character vector")
   expect_error(prep_fit(mutate(data, day = as.character(day)), keys, "day",
                         "lab"), "must be a date or a numeric study day")
   expect_error(prep_fit(mutate(data, day = if_else(visit == 1, NA, day)),
                         keys, "day", "lab"), "Missing visit date")
   expect_error(prep_fit(mutate(data, alt = 0), keys, "day", "alt",
-                        types = c(alt = "skewed")), "no positive values")
+                        skewed = "alt"), "no positive values")
 })
 
 test_that("dates are counted in days", {
@@ -196,7 +201,7 @@ test_that("dates are counted in days", {
 test_that("preparation prints and validates", {
   data <- make_prep_data()
   prep <- prep_fit(data, keys, "day", c("lab", "alt"),
-                   types = c(alt = "skewed"))
+                   skewed = "alt")
   expect_output(print(prep), "alt \\(skewed\\)")
   expect_output(print(prep), "log offsets: alt = 10")
   prep_continuous <- prep_fit(data, keys, "day", "alt")
@@ -204,4 +209,74 @@ test_that("preparation prints and validates", {
                          capture.output(print(prep_continuous)))))
   prep$scale <- NULL
   expect_error(validate_qtldeep_prep(prep), "missing: scale")
+})
+
+test_that("nominal attributes with more levels than the limit are rejected (#18)", {
+  # Strategy: a nominal attribute with eight levels. With the default limit
+  # of seven levels the preparation stops; with the limit raised to eight
+  # it gives one column per level.
+
+  # A category with eight levels, five of them used
+  eight_levels <- letters[1:8]
+  data <- make_prep_data() %>%
+    mutate(category = factor(eight_levels[1:5], levels = eight_levels))
+
+  # The default limit of seven levels stops the preparation
+  expect_error(prep_fit(data, keys, "day", c("lab", "category")),
+               "more than 7 levels: category \\(8\\)")
+  # A limit of eight levels accepts the category
+  prep <- prep_fit(data, keys, "day", c("lab", "category"), max_levels = 8)
+  # lab has one column, the category one per level
+  expect_equal(names(prep$columns),
+               c("lab", paste0("category_", eight_levels)))
+})
+
+test_that("categorical attributes are prepared as indicators filled with their training share", {
+  data <- make_prep_data() %>%
+    mutate(
+      dose_reduced = c(FALSE, TRUE, NA, FALSE, FALSE),
+      status = factor(c("ok", "late", "ok", "missed", NA)),
+      grade = factor(c("mild", "severe", "mild", "moderate", "mild"),
+                     levels = c("mild", "moderate", "severe"),
+                     ordered = TRUE)
+    )
+  attributes <- c("lab", "dose_reduced", "status", "grade")
+  prep <- prep_fit(data, keys, "day", attributes)
+  expect_equal(prep$types, c(lab = "continuous", dose_reduced = "binary",
+                             status = "nominal", grade = "ordinal"))
+  expect_output(print(prep), "levels of status: late, missed, ok")
+  prepared <- prep_apply(prep, data)
+  b_visit2 <- prepared$data %>%
+    mutate(row = row_number()) %>%
+    filter(subject_id == "B", visit == 2) %>%
+    pull(row)
+  expect_equal(prepared$rows[b_visit2, c("status_late", "status_missed",
+                                         "status_ok")],
+               c(status_late = 0.25, status_missed = 0.25, status_ok = 0.5))
+  expect_equal(prepared$rows_mask[b_visit2, "status_ok"], c(status_ok = 0))
+  expect_equal(prepared$rows[, "dose_reduced"], c(0, 1, 0.25, 0, 0))
+  grade_ranks <- c(1, 3, 1, 2, 1)
+  expect_equal(prepared$rows[, "grade"],
+               (grade_ranks - mean(grade_ranks)) / sd(grade_ranks))
+
+  logits <- matrix(0, nrow(data), ncol(prepared$rows),
+                   dimnames = list(NULL, names(prep$columns)))
+  logits[, "status_missed"] <- log(2)
+  back <- prep_inverse(prep, logits)
+  expect_equal(back %>% pull(dose_reduced), rep(0.5, nrow(data)))
+  expect_equal(back %>% pull(status_missed), rep(0.5, nrow(data)))
+  expect_equal(as.character(back %>% pull(status)), rep("missed", 5L))
+
+  new_status <- data %>% mutate(status = factor("cancelled"))
+  expect_error(prep_apply(prep, new_status), "unknown levels: cancelled")
+  numeric_lab <- data %>% mutate(lab = as.character(lab))
+  expect_error(prep_apply(prep, numeric_lab), "must be numeric: lab")
+  expect_error(prep_fit(data, keys, "day", c("lab", "status"),
+                        max_levels = 2), "at least 3")
+  one_level <- data %>% mutate(status = factor("ok"))
+  expect_error(prep_fit(one_level, keys, "day", c("lab", "status")),
+               "needs at least two levels")
+  clash <- data %>% mutate(status_ok = 1)
+  expect_error(prep_fit(clash, keys, "day", c("lab", "status")),
+               "clash with data columns: status_ok")
 })

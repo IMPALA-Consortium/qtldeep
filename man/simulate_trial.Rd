@@ -51,8 +51,9 @@ parameters.
 }
 \description{
 Generates a synthetic trial with a study/site/subject/visit hierarchy and a
-mixture of continuous (AR(1) longitudinal), count (Poisson) and binary
-(Bernoulli) attributes, modeled on real-world trial structures. A fraction
+mixture of continuous (AR(1) longitudinal), count (Poisson events per
+visit, given as cumulative counts per subject) and binary (Bernoulli,
+logical) attributes, modeled on real-world trial structures. A fraction
 of sites can be made anomalous via under-reporting, over-reporting,
 gradual drift or abrupt shifts, enabling benchmark evaluations.
 }

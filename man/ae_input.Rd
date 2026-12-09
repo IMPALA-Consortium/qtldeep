@@ -12,8 +12,8 @@ ae_input(prepared, device)
 \item{device}{Torch device.}
 }
 \value{
-A (visits, 2p + 1) tensor: values, observed indicators and days
-since the first visit.
+A (visits, 2 columns + 1) tensor: values, observed indicators and
+days since the first visit.
 }
 \description{
 Network input of the feed-forward autoencoder

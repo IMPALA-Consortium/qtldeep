@@ -15,7 +15,8 @@ autoencoder(
   visit = "visit",
   time,
   attributes = NULL,
-  types = NULL,
+  skewed = NULL,
+  max_levels = 7L,
   model = lstm(),
   n_runs = 1L,
   seed = NULL,
@@ -63,12 +64,14 @@ section Data.}
 \item{time}{Column with the visit date (\code{Date}) or study day (numeric).
 Required.}
 
-\item{attributes}{Character vector of numeric attributes to model;
-defaults to all numeric columns other than the identifiers and \code{time}.}
+\item{attributes}{Character vector of attributes to model; defaults to
+all numeric, logical and factor columns other than the identifiers and
+\code{time}.}
 
-\item{types}{Optional named character vector of data types,
-\code{"continuous"} or \code{"skewed"} (positive and skewed, e.g. most laboratory
-values); attributes not named are continuous.}
+\item{skewed}{Optional character vector of positive, skewed numeric
+attributes, e.g. most laboratory values.}
+
+\item{max_levels}{Largest number of levels of a nominal attribute.}
 
 \item{model}{Model settings from \code{lstm()} (default) or \code{feedforward()},
 see section Models.}
@@ -104,9 +107,10 @@ decoder mirrors them.}
 \item{batch_size}{Training batch size: participants for \code{lstm()}, visits
 for \code{feedforward()}.}
 
-\item{loss}{Reconstruction loss, \code{"huber"} or \code{"mse"} (squared error) for
-all attributes, or a vector named by attribute overriding the default,
-e.g. \code{c(alt = "mse")}.}
+\item{loss}{Reconstruction loss of numeric and ordinal attributes,
+\code{"huber"} or \code{"mse"} (squared error) for all of them, or a vector named
+by attribute overriding the default, e.g. \code{c(alt = "mse")}. Binary and
+nominal attributes always use cross-entropy.}
 
 \item{huber_delta}{Huber threshold in standard deviations; smaller errors
 are squared, larger ones grow linearly.}
@@ -134,7 +138,11 @@ preparation (\code{prep}), \code{attributes}, the identifier columns (\code{keys
 
 \code{predict()} returns a data frame with the identifier and time columns
 and one prediction column per attribute, ordered by participant and
-time, with predictions also where values are missing.
+time, with predictions also where values are missing. Predictions are
+on the data scale; ordinal attributes get rank scores, binary
+attributes the probability of their second level, and nominal
+attributes the most likely level followed by one probability column
+per level, \verb{<attribute>_<level>}.
 
 \code{lstm()} and \code{feedforward()} return the settings as objects of class
 \code{qtldeep_lstm} or \code{qtldeep_feedforward}.
@@ -154,18 +162,24 @@ column per attribute:
 \item \code{time} holds the visit date or study day. Visits are ordered by it; the
 visit identifier does not have to encode order, and skipped, delayed or
 unscheduled visits keep their spacing.
-\item Attributes are numeric and as collected. Declare positive, skewed
-attributes such as most laboratory values in \code{types}; they are modelled
-and scored on the log scale. Event counts are given as cumulative counts
-per participant.
+\item Numeric attributes are given as collected. Name positive, skewed
+attributes such as most laboratory values in \code{skewed}; they are
+modelled and scored on the log scale. Event counts are given as
+cumulative counts per participant.
+\item Categorical attributes are factors, logical or character columns. With
+two levels they are binary, with more levels nominal; ordered factors
+are ordinal. Convert numeric codes of categories to factors.
 \item Missing values are allowed and left missing; every visit needs at least
 one observed attribute.
 }
 
 The data preparation is learned from \code{data} and reused unchanged for new
-data: skewed attributes are transformed with \code{log(x + offset)}, all
-attributes are standardized, and missing values are filled with the
-training mean. The models also receive which values were
+data: skewed attributes are transformed with \code{log(x + offset)}, ordinal
+attributes are coded by rank, numeric and ordinal attributes are
+standardized and their missing values filled with the training mean.
+Binary attributes are coded 0 and 1 and nominal attributes as one
+indicator per level; their missing values are filled with the training
+share of each level. The models also receive which values were
 observed and the days since the first and the previous visit, and learn
 only from observed values.
 }
@@ -182,7 +196,9 @@ reconstructs every visit from it.
 participant's first visit as time input.
 }
 
-Both are trained with the Huber loss by default.
+Both are trained with the Huber loss for numeric and ordinal attributes by
+default, the binary cross-entropy for binary and the cross-entropy over
+the levels for nominal attributes.
 }
 
 \examples{

@@ -4,19 +4,17 @@
 \alias{attribute_limits}
 \title{Direction-aware control limits per attribute}
 \usage{
-attribute_limits(x, df, params, attributes)
+attribute_limits(x, df, params)
 }
 \arguments{
 \item{x}{An \code{hsps} object.}
 
-\item{df}{Attribute scores with \code{attribute} and \code{exposure}.}
+\item{df}{Attribute scores with \code{panel}, \code{direction} and \code{exposure}.}
 
-\item{params}{Funnel parameters per attribute.}
-
-\item{attributes}{Attributes to include.}
+\item{params}{Funnel parameters per panel.}
 }
 \value{
-Output of \code{\link[=funnel_limits]{funnel_limits()}} with an \code{attribute} column.
+Output of \code{\link[=funnel_limits]{funnel_limits()}} with a \code{panel} column.
 }
 \description{
 Direction-aware control limits per attribute

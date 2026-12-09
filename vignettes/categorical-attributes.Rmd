@@ -1,0 +1,276 @@
+---
+title: "Binary, nominal and ordinal attributes"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Binary, nominal and ordinal attributes}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+run <- requireNamespace("dplyr", quietly = TRUE) &&
+  requireNamespace("tidyr", quietly = TRUE) &&
+  torch::torch_is_installed()
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
+                      fig.height = 4.5, eval = run)
+```
+
+```{r not-run, eval = !run, echo = FALSE, results = "asis"}
+cat("> This vignette needs dplyr, tidyr and the torch backend",
+    "(`torch::install_torch()`); code is shown but not run.\n")
+```
+
+```{r library}
+library(qtldeep)
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+```
+
+Trial data are not only numbers. An adverse event grade, whether a dose
+was reduced or how a visit took place are categories. qtldeep models and
+scores them next to numeric attributes. You only store them with the right
+column type; nothing has to be encoded:
+
+| Column | Kind | Modelled as | Scored as |
+|---|---|---|---|
+| numeric | continuous (or skewed, see `skewed`) | value | residual |
+| logical, or factor/character with 2 levels | binary | probability of the second level (`TRUE`) | observed 0/1 minus probability |
+| factor/character with more levels | nominal | probability per level | one residual per level, pooled into one contribution |
+| ordered factor | ordinal | rank 1 to k | rank minus predicted rank |
+
+Numeric codes of categories, e.g. 1 = clinic, 2 = remote, are numbers to R.
+Convert them to factors first, ordered when the levels have an order.
+
+## 1. A trial with categorical attributes
+
+`simulate_trial()` gives three continuous attributes and a cumulative count.
+We add three categorical attributes per visit:
+
+* `grade`: the adverse event grade, an ordered factor from `none` to
+  `severe`. It rises with `cont1`, so a model can learn it from the other
+  attributes.
+* `dose_reduced`: a logical; doses are reduced more often at higher grades.
+* `visit_mode`: how the visit took place, `clinic`, `remote` or `phone`,
+  a nominal factor. Remote visits become more common later in the study.
+
+```{r data}
+sim <- simulate_trial(n_sites = 30, subjects_per_site = 12, n_visits = 8,
+                      p_cont = 3, p_count = 1, p_binary = 0,
+                      anomaly = "none", seed = 7)
+set.seed(7)
+grade_levels <- c("none", "mild", "moderate", "severe")
+trial <- sim$data |>
+  mutate(
+    grade = cut(cont1 + rnorm(n(), sd = 0.5), c(-Inf, 0.5, 1.5, 2.5, Inf),
+                labels = grade_levels, ordered_result = TRUE),
+    dose_reduced = runif(n()) < plogis(-4 + 1.5 * as.integer(grade)),
+    mode_draw = runif(n()),
+    visit_mode = case_when(
+      mode_draw < 0.05 ~ "phone",
+      mode_draw < 0.05 + 0.04 * visit ~ "remote",
+      .default = "clinic"
+    ),
+    visit_mode = factor(visit_mode, levels = c("clinic", "remote", "phone"))
+  ) |>
+  select(-mode_draw)
+
+trial |>
+  select(grade, dose_reduced, visit_mode) |>
+  summary()
+```
+
+## 2. Inject known anomalies
+
+Three sites each misreport one categorical attribute:
+
+* `S004` grades every adverse event one level too low (under-grading);
+* `S011` records 60% of its visits as phone visits;
+* `S020` never records a dose reduction.
+
+```{r inject}
+grade_site <- "S004"
+mode_site <- "S011"
+dose_site <- "S020"
+
+trial <- trial |>
+  mutate(
+    grade_rank = as.integer(grade),
+    grade_rank = if_else(site_id == grade_site, pmax(1L, grade_rank - 1L),
+                         grade_rank),
+    grade = factor(grade_levels[grade_rank], levels = grade_levels,
+                   ordered = TRUE),
+    visit_mode = if_else(site_id == mode_site & runif(n()) < 0.6,
+                         factor("phone", levels = levels(visit_mode)),
+                         visit_mode),
+    dose_reduced = if_else(site_id == dose_site, FALSE, dose_reduced)
+  ) |>
+  select(-grade_rank)
+```
+
+Under-grading and missing dose reductions are risks on the low side, so
+`grade` and `dose_reduced` get the direction `"under"`, like the
+cumulative count. Nominal attributes have no low or high side and are
+always scored two-sided.
+
+```{r directions}
+attrs <- c("cont1", "cont2", "cont3", "count1", "grade", "dose_reduced",
+           "visit_mode")
+directions <- c("two-sided", "two-sided", "two-sided", "under", "under",
+                "under", "two-sided")
+```
+
+## 3. Fit the autoencoder
+
+`autoencoder()` derives the kind of every attribute from its column. Printing
+the model shows the kinds and the losses: Huber for numeric and ordinal
+attributes, the binary cross-entropy for `dose_reduced` and the
+cross-entropy over the levels for `visit_mode`.
+
+```{r fit, results = "hide"}
+m <- autoencoder(trial, time = "day", attributes = attrs,
+                 model = lstm(epochs = 30L, latent_dim = 4L,
+                              hidden_dim = 16L),
+                 seed = 1, verbose = FALSE)
+```
+
+```{r print-model}
+m
+```
+
+Predictions are on the data scale. `grade` gets a predicted rank between 1
+(`none`) and 4 (`severe`), `dose_reduced` the probability of `TRUE`, and
+`visit_mode` its most likely level followed by one probability column per
+level:
+
+```{r predict}
+pred <- predict(m, trial)
+pred |>
+  select(subject_id, visit, grade, dose_reduced, starts_with("visit_mode")) |>
+  head()
+```
+
+## 4. Score
+
+`score()` predicts and scores in one step. A nominal attribute gets one
+signed residual per level: the indicator of the observed level minus its
+predicted probability. Its contribution to the visit deviation score is half
+the sum of its squared level residuals (half the Brier score), so it counts
+as one attribute however many levels it has; with two levels this equals the
+score of a binary attribute.
+
+```{r score}
+scr <- score(m, directions = directions)
+scr
+```
+
+The attribute scores have one row per site and attribute, and per level for
+`visit_mode`. For the three injected sites:
+
+```{r attribute-scores}
+injected <- tibble(
+  site_id = c(grade_site, mode_site, dose_site),
+  attribute = c("grade", "visit_mode", "dose_reduced")
+)
+scr$attribute_scores |>
+  semi_join(injected, by = c("site_id", "attribute")) |>
+  select(site_id, attribute, level, direction, metric, z, flag)
+```
+
+All three are flagged on the injected side: `S004` low on `grade`, `S020`
+low on `dose_reduced`, and `S011` high on `phone` and low on `clinic` and
+`remote`.
+
+The attribute funnel of `visit_mode` has one panel per level, so it shows
+which level a site over- or under-reports:
+
+```{r mode-funnel, fig.height = 3.5}
+plot(scr, "site_attribute_funnel", attributes = "visit_mode")
+```
+
+Binary and ordinal attributes have one funnel each. Only the low side is
+flagged, following their direction:
+
+```{r grade-dose-funnel, fig.height = 3.5}
+plot(scr, "site_attribute_funnel", attributes = c("grade", "dose_reduced"))
+```
+
+## 5. Inspect a site
+
+`inspect()` shows a nominal attribute at its most extreme level:
+
+```{r inspect}
+inspect(scr, site_id = mode_site)
+```
+
+Trajectories and cumulative count plots work for binary and ordinal
+attributes, plotted as their codes (0/1, rank). A nominal attribute has no
+single value per visit; use its level funnels instead.
+
+```{r spaghetti, fig.height = 3.5}
+plot(scr, "spaghetti", flags_from = "grade", site_id = grade_site) +
+  labs(y = "Grade (rank)")
+```
+
+## 6. Bring your own model
+
+`hsps()` scores predictions from any model. For categorical attributes they
+are probabilities:
+
+* binary: one column named like the attribute with the probability of the
+  second level (`TRUE`);
+* nominal: one column per level, `<attribute>_<level>`, summing to 1 per
+  visit;
+* ordinal: one column with the predicted rank.
+
+A simple model predicts every attribute by its study mean, or share, at each
+visit:
+
+```{r shares}
+mode_shares <- trial |>
+  count(visit, visit_mode) |>
+  mutate(share = n / sum(n), .by = visit) |>
+  select(-n) |>
+  pivot_wider(names_from = visit_mode, values_from = share,
+              names_prefix = "visit_mode_", values_fill = 0)
+
+pred_shares <- trial |>
+  mutate(
+    across(c(cont1, cont2, cont3, count1), \(x) mean(x)),
+    grade = mean(as.integer(grade)),
+    dose_reduced = mean(dose_reduced),
+    .by = visit
+  ) |>
+  select(-visit_mode) |>
+  left_join(mode_shares, by = "visit")
+
+pred_shares |>
+  select(subject_id, visit, grade, dose_reduced, starts_with("visit_mode")) |>
+  head()
+```
+
+```{r shares-score}
+scr_shares <- hsps(trial, pred_shares, attributes = attrs,
+                   directions = directions)
+scr_shares$attribute_scores |>
+  semi_join(injected, by = c("site_id", "attribute")) |>
+  select(site_id, attribute, level, metric, z, flag)
+```
+
+The shares find the phone visits and the missing dose reductions as well,
+but not the under-grading: they do not know that grades follow `cont1`, so
+lower grades at one site disappear in the variation between participants.
+The autoencoder predicts each grade from the other attributes of the visit
+and finds it.
+
+## Assumptions
+
+* The kind of an attribute follows from its column type. Check the types
+  before modelling: numeric codes of categories are treated as numbers.
+* Ordinal attributes are coded by rank, so the distance between neighbouring
+  levels is the same everywhere.
+* Nominal attributes have at most 7 levels by default
+  (`autoencoder(max_levels = )`); group rare levels rather than raising the
+  limit far, since rare levels are estimated from few values.
+* Levels are fixed when the model is fitted; new data with other levels are
+  rejected.

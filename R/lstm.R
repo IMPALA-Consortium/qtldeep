@@ -8,9 +8,10 @@
 #' @param dropout Dropout rate.
 #' @param batch_size Training batch size: participants for `lstm()`, visits
 #'   for `feedforward()`.
-#' @param loss Reconstruction loss, `"huber"` or `"mse"` (squared error) for
-#'   all attributes, or a vector named by attribute overriding the default,
-#'   e.g. `c(alt = "mse")`.
+#' @param loss Reconstruction loss of numeric and ordinal attributes,
+#'   `"huber"` or `"mse"` (squared error) for all of them, or a vector named
+#'   by attribute overriding the default, e.g. `c(alt = "mse")`. Binary and
+#'   nominal attributes always use cross-entropy.
 #' @param huber_delta Huber threshold in standard deviations; smaller errors
 #'   are squared, larger ones grow linearly.
 #' @param reverse Reconstruct each sequence in reverse order.

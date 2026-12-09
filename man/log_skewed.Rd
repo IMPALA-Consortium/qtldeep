@@ -4,20 +4,19 @@
 \alias{log_skewed}
 \title{Log scale for positive skewed attributes}
 \usage{
-log_skewed(obs, pred, types = NULL, offsets = NULL)
+log_skewed(obs, pred, types, offsets = NULL)
 }
 \arguments{
 \item{obs, pred}{Observed and predicted matrices on the data scale.}
 
-\item{types}{Named data types, \code{"continuous"} or \code{"skewed"}; attributes
-not named are continuous.}
+\item{types}{Data types named by attribute, see \code{\link[=attribute_kinds]{attribute_kinds()}}.}
 
 \item{offsets}{Named offsets of skewed attributes; skewed attributes not
 named get half their smallest positive observed value.}
 }
 \value{
-A list with the transformed \code{obs} and \code{pred}, the data \code{types} of
-all attributes and the \code{offset} of each skewed attribute.
+A list with the transformed \code{obs} and \code{pred} and the \code{offset} of
+each skewed attribute.
 }
 \description{
 Transforms observations and predictions of \code{"skewed"} attributes with

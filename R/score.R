@@ -8,9 +8,10 @@
 #' @param data Data to score; if `NULL`, the model's training
 #'   data, looked up by name in `env` (see [hsps_dataref]).
 #' @param env Environment to look up the training data in.
-#' @param types,offsets Optional data types and log offsets, see [hsps()];
-#'   by default those of the model, so skewed attributes are scored on the
-#'   log scale the model was trained on.
+#' @param skewed,offsets Optional skewed attributes and log offsets, see
+#'   [hsps()]; by default those of the model, so skewed attributes are
+#'   scored on the log scale the model was trained on. `character(0)`
+#'   scores all numeric attributes on the data scale.
 #' @param ... Passed to [hsps()]: `directions`, `weight`, `standardize` and
 #'   `method`, e.g. `method = quantile_threshold(q = 0.95)`.
 #'
@@ -23,7 +24,7 @@ score <- function(x, ...) {
 #' @rdname score
 #' @export
 score.qtldeep_autoencoder <- function(x, data = NULL, env = parent.frame(),
-                                      types = NULL, offsets = NULL, ...) {
+                                      skewed = NULL, offsets = NULL, ...) {
   cols <- c(unname(x$keys), x$time, x$attributes)
   if (is.null(data)) {
     ref <- x$data_ref
@@ -32,12 +33,17 @@ score.qtldeep_autoencoder <- function(x, data = NULL, env = parent.frame(),
     ref <- data_ref(data, substitute(data), cols)
   }
   prep <- x$prep
-  types <- types %||% prep$types
+  model_skewed <- names(prep$types)[prep$types == "skewed"]
+  skewed <- skewed %||% model_skewed
   if (is.null(offsets)) {
-    skewed <- check_prep_types(types, x$attributes) == "skewed" &
-      prep$types == "skewed"
-    offsets <- prep$offset[skewed]
+    offsets <- prep$offset[intersect(skewed, model_skewed)]
   }
-  hsps_build(data, stats::predict(x, newdata = data), x$attributes, x$keys,
-             ref, types = types, offsets = offsets, ...)
+  predictions <- stats::predict(x, newdata = data)
+  # Categorical attributes are scored with the levels of the model.
+  for (a in names(prep$levels)) {
+    data[[a]] <- factor(as.character(data[[a]]), levels = prep$levels[[a]],
+                        ordered = prep$types[[a]] == "ordinal")
+  }
+  hsps_build(data, predictions, x$attributes, x$keys, ref, skewed = skewed,
+             offsets = offsets, ...)
 }

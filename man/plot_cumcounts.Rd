@@ -36,7 +36,8 @@ list of two \code{ggplot} objects, \code{study} and \code{sites}.
 }
 \description{
 Recreates the \code{{simaerep}} study plot for any attribute scored by
-\code{\link[=hsps]{hsps()}}. The left panel shows the mean cumulative count per
+\code{\link[=hsps]{hsps()}}; the attribute holds cumulative counts per participant, plotted
+as given. The left panel shows the mean cumulative count per
 site over each patient's visit index (1, 2, ...) against the study mean
 (gold); flagged sites are coloured. The right panel has one facet per
 selected site with each patient's cumulative count coloured by the

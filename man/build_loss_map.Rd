@@ -4,15 +4,19 @@
 \alias{build_loss_map}
 \title{Reconstruction loss per attribute}
 \usage{
-build_loss_map(loss, attributes, huber_delta)
+build_loss_map(loss, attributes, huber_delta, types = NULL)
 }
 \arguments{
-\item{loss}{\code{"huber"} (default) or \code{"mse"} for all attributes, or a
-named vector overriding the default for the named attributes.}
+\item{loss}{\code{"huber"} (default) or \code{"mse"} for all numeric attributes,
+or a named vector overriding the default for the named attributes.}
 
 \item{attributes}{Attribute names.}
 
 \item{huber_delta}{Huber threshold on the standardized scale.}
+
+\item{types}{Optional data types named by attribute; binary attributes
+get \code{"bce"} (binary cross-entropy) and nominal attributes
+\code{"cross_entropy"}.}
 }
 \value{
 Named character vector with the loss of every attribute.

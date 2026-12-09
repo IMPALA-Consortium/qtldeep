@@ -7,7 +7,7 @@
 \usage{
 score(x, ...)
 
-\method{score}{qtldeep_autoencoder}(x, data = NULL, env = parent.frame(), types = NULL, offsets = NULL, ...)
+\method{score}{qtldeep_autoencoder}(x, data = NULL, env = parent.frame(), skewed = NULL, offsets = NULL, ...)
 }
 \arguments{
 \item{x}{A fitted model, e.g. from \code{\link[=autoencoder]{autoencoder()}}.}
@@ -20,9 +20,10 @@ data, looked up by name in \code{env} (see \link{hsps_dataref}).}
 
 \item{env}{Environment to look up the training data in.}
 
-\item{types, offsets}{Optional data types and log offsets, see \code{\link[=hsps]{hsps()}};
-by default those of the model, so skewed attributes are scored on the
-log scale the model was trained on.}
+\item{skewed, offsets}{Optional skewed attributes and log offsets, see
+\code{\link[=hsps]{hsps()}}; by default those of the model, so skewed attributes are
+scored on the log scale the model was trained on. \code{character(0)}
+scores all numeric attributes on the data scale.}
 }
 \value{
 An \code{hsps_funnel} or \code{hsps_ecdf} object, see \code{\link[=hsps]{hsps()}}.

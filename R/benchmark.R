@@ -32,13 +32,16 @@ benchmark <- function(sim,
 
   keys <- c(site_id = "site_id", subject_id = "subject_id", visit = "visit")
   prepared <- prep_apply(prep_fit(data, keys, "day", attributes), data)
+  # Binary outputs are logits; observations are coded 0 and 1.
+  is_binary <- prepared$types[prepared$columns] == "binary"
   site_scores <- list()
 
   for (method in methods) {
     if (verbose) message("--- method: ", method)
     if (method == "zscore") {
       obs <- prepared$rows
-      pred <- matrix(0, nrow = nrow(obs), ncol = ncol(obs))
+      pred <- matrix(colMeans(obs), nrow = nrow(obs), ncol = ncol(obs),
+                     byrow = TRUE)
       vs <- deviation_scores_visit(obs, pred, directions = directions)
       site_scores[[method]] <- simulate_site_scores(vs, prepared)
     } else if (method == "ae") {
@@ -49,6 +52,7 @@ benchmark <- function(sim,
       )
       m <- do.call(ae_fit, args)
       pred <- reconstruct(m, prepared)
+      pred[, is_binary] <- stats::plogis(pred[, is_binary])
       vs <- deviation_scores_visit(prepared$rows, pred,
                                    directions = directions)
       site_scores[[method]] <- simulate_site_scores(vs, prepared)
@@ -63,6 +67,7 @@ benchmark <- function(sim,
       recon <- reconstruct(m, prepared)
       obs <- prepared$rows
       pred <- do.call(rbind, recon)
+      pred[, is_binary] <- stats::plogis(pred[, is_binary])
       vs <- deviation_scores_visit(obs, pred, directions = directions)
       site_scores[[method]] <- simulate_site_scores(vs, prepared)
     } else {

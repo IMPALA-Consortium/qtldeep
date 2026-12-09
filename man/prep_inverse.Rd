@@ -2,20 +2,25 @@
 % Please edit documentation in R/util-prep.R
 \name{prep_inverse}
 \alias{prep_inverse}
-\title{Return standardized values to the data scale}
+\title{Return model outputs to the data scale}
 \usage{
 prep_inverse(prep, z)
 }
 \arguments{
 \item{prep}{A \code{qtldeep_prep} object.}
 
-\item{z}{Matrix of standardized values, one column per attribute.}
+\item{z}{Matrix of model outputs, one column per encoded column.}
 }
 \value{
-A matrix on the data scale.
+A data frame with one column per attribute: values on the data
+scale, ordinal rank scores, the probability of the second level of a
+binary attribute, or the most likely level of a nominal attribute,
+followed by its level probabilities \verb{<attribute>_<level>}.
 }
 \description{
 Reverses the standardization and, for skewed attributes, the log
-transform: \code{exp(z * scale + center) - offset}.
+transform: \code{exp(z * scale + center) - offset}. Outputs of binary
+attributes are logits and become probabilities; outputs of nominal
+attributes become a probability per level with the softmax.
 }
 \keyword{internal}

@@ -35,7 +35,9 @@ sim
 ```
 
 Three of the 24 sites under-report their count and binary attributes
-(e.g. adverse events). The framework must flag them without any parametric
+(e.g. adverse events). Counts are cumulative per participant and the binary
+attribute is logical, so it is modelled and scored as a binary attribute.
+The framework must flag them without any parametric
 assumption.
 
 ## 2. Fit the autoencoder and score

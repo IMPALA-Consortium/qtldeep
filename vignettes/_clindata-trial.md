@@ -2,8 +2,8 @@
 
 `clindata` holds anonymized trial data in the gsm "rawplus" format: 1,301
 participants at 176 sites. We use three labs (ALT, AST, albumin) and the
-number of treatment-emergent adverse events (AEs) between scheduled visits,
-from baseline to week 48, where visits are every 4 weeks.
+cumulative number of treatment-emergent adverse events (AEs) per
+participant, from baseline to week 48, where visits are every 4 weeks.
 
 ```{r data}
 week_of <- function(x) {
@@ -69,9 +69,9 @@ trial <- lab |>
     alb,
     n_ae = coalesce(n_ae, 0L)
   )
-attrs <- c("alt", "ast", "alb", "n_ae")
+attrs <- c("alt", "ast", "alb", "cum_ae")
 # ALT and AST are positive and skewed: modelled and scored on the log scale.
-types <- c(alt = "skewed", ast = "skewed")
+skewed <- c("alt", "ast")
 glimpse(trial)
 ```
 
@@ -96,9 +96,10 @@ We add two kinds of site-level anomalies, so we know what should be found:
   ALT/AST correlation breaks.
 * **AE under-reporting:** three larger sites report only 10% of their AEs.
 
-ALT and AST are declared positive and skewed (`types`), so models and
+ALT and AST are declared positive and skewed (`skewed`), so models and
 scores use them on the log scale, where doubling is a shift of +0.69 at any
-ALT level.
+ALT level. AEs are counted per visit, under-reported, and then given to the
+models as cumulative counts per participant (`cum_ae`).
 
 ```{r inject}
 set.seed(2024)
@@ -115,12 +116,15 @@ trial <- trial |>
   mutate(
     alt = if_else(site_id %in% lab_sites, alt * 2, alt),
     n_ae = if_else(site_id %in% ae_sites, rbinom(n(), n_ae, 0.1), n_ae)
-  )
+  ) |>
+  arrange(subject_id, day) |>
+  mutate(cum_ae = cumsum(n_ae), .by = subject_id) |>
+  select(-n_ae)
 
 truth <- tibble(
   site_id = c(lab_sites, ae_sites),
   anomaly = rep(c("ALT shift", "AE under-reporting"), each = 3),
-  attribute = rep(c("alt", "n_ae"), each = 3)
+  attribute = rep(c("alt", "cum_ae"), each = 3)
 ) |>
   left_join(site_sizes, by = "site_id")
 truth

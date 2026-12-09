@@ -44,6 +44,7 @@ plot_spaghetti <- function(x, values_from = NULL, flags_from = NULL,
     y_lab <- sub("^Mean ", "", transform_label(x$transform))
   } else {
     check_single_attribute(flags_from, x$attributes)
+    check_not_nominal(x, flags_from)
     values_from <- values_from %||% flags_from
     if (show_predicted && values_from != flags_from) {
       stop("`show_predicted` needs `values_from` equal to `flags_from`; ",
@@ -56,7 +57,7 @@ plot_spaghetti <- function(x, values_from = NULL, flags_from = NULL,
            call. = FALSE)
     }
     vd <- key_frame(data, x$params$keys)
-    vd$y <- data[[values_from]]
+    vd$y <- attribute_values(x, data, values_from)
     pz <- x$patient_attribute_scores[
       x$patient_attribute_scores$attribute == flags_from, , drop = FALSE]
     sz <- x$attribute_scores[x$attribute_scores$attribute == flags_from, ,
@@ -123,7 +124,8 @@ plot_spaghetti <- function(x, values_from = NULL, flags_from = NULL,
 #' Cumulative counts per site and patient
 #'
 #' Recreates the `{simaerep}` study plot for any attribute scored by
-#' [hsps()]. The left panel shows the mean cumulative count per
+#' [hsps()]; the attribute holds cumulative counts per participant, plotted
+#' as given. The left panel shows the mean cumulative count per
 #' site over each patient's visit index (1, 2, ...) against the study mean
 #' (gold); flagged sites are coloured. The right panel has one facet per
 #' selected site with each patient's cumulative count coloured by the
@@ -150,9 +152,10 @@ plot_cumcounts <- function(x, attribute, site_id = NULL, n_sites = 16L,
                            data = NULL, predictions = NULL,
                            env = parent.frame()) {
   check_single_attribute(attribute, x$attributes)
+  check_not_nominal(x, attribute)
   data <- as.data.frame(x$data_ref, data = data, env = env)
   obs <- key_frame(data, x$params$keys)
-  obs$value <- data[[attribute]]
+  obs$value <- attribute_values(x, data, attribute)
 
   az <- x$attribute_scores
   sites <- az[az$attribute == attribute, c("site_id", "z", "flag")]
@@ -276,30 +279,31 @@ key_frame <- function(data, keys) {
   )
 }
 
-#' Cumulative counts per patient, site and study
+#' Counts per patient, site and study
 #'
-#' @param obs Observed values: `site_id`, `patient_id`, `visit`, `value`.
+#' @param obs Observed cumulative counts: `site_id`, `patient_id`, `visit`,
+#'   `value`.
 #' @param pred Optional predictions in the same format, e.g. for selected
 #'   sites only.
-#' @return A list with `patients` (cumulative observed counts per visit
-#'   index), `study` (mean per visit index) and `site_mean` (observed and,
-#'   where available, predicted mean per site and visit index). Means at
-#'   visit index `k` use the patients with at least `k` visits.
+#' @return A list with `patients` (observed counts per visit index), `study`
+#'   (mean per visit index) and `site_mean` (observed and, where available,
+#'   predicted mean per site and visit index). Means at visit index `k` use
+#'   the patients with at least `k` visits.
 #' @keywords internal
 cumcount_data <- function(obs, pred = NULL) {
-  accumulate <- function(df) {
+  index_visits <- function(df) {
     df <- df[order(df$patient_id, df$visit), , drop = FALSE]
     df$visit_index <- stats::ave(seq_along(df$patient_id), df$patient_id,
                                  FUN = seq_along)
-    df$cum <- stats::ave(as.numeric(df$value), df$patient_id, FUN = cumsum)
+    df$cum <- as.numeric(df$value)
     df
   }
-  patients <- accumulate(obs)
+  patients <- index_visits(obs)
   names(patients)[names(patients) == "cum"] <- "cum_obs"
   site_mean <- stats::aggregate(cum_obs ~ site_id + visit_index,
                                 data = patients, FUN = mean)
   if (!is.null(pred) && nrow(pred) > 0L) {
-    pred <- accumulate(pred)
+    pred <- index_visits(pred)
     site_pred <- stats::aggregate(cum ~ site_id + visit_index, data = pred,
                                   FUN = mean)
     names(site_pred)[names(site_pred) == "cum"] <- "cum_pred"
@@ -327,6 +331,38 @@ check_single_attribute <- function(attribute, available) {
   }
   check_attributes(attribute, available)
   invisible(attribute)
+}
+
+#' Stop for nominal attributes
+#'
+#' @param x An `hsps` object.
+#' @param attribute Scored attribute.
+#' @return `attribute`, invisibly; errors for nominal attributes, which have
+#'   no single value per visit to plot.
+#' @keywords internal
+check_not_nominal <- function(x, attribute) {
+  if (identical(x$params$types[[attribute]], "nominal")) {
+    stop("Nominal attribute `", attribute, "` cannot be plotted as ",
+         "trajectories; use the attribute funnels.", call. = FALSE)
+  }
+  invisible(attribute)
+}
+
+#' Plotted values of a data column
+#'
+#' @param x An `hsps` object.
+#' @param data Data used for scoring.
+#' @param column Column of `data`.
+#' @return Numeric values: scored binary and ordinal attributes are encoded
+#'   as in scoring, other columns are returned as they are.
+#' @keywords internal
+attribute_values <- function(x, data, column) {
+  if (!column %in% x$attributes) {
+    return(data[[column]])
+  }
+  check_not_nominal(x, column)
+  types <- x$params$types[column]
+  encode_attributes(data, types, x$params$levels)[, column]
 }
 
 #' Patient lines coloured by flag, flagged lines on top

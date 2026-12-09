@@ -1,8 +1,9 @@
 #' Simulate a hierarchical clinical trial with injectable anomalies
 #'
 #' Generates a synthetic trial with a study/site/subject/visit hierarchy and a
-#' mixture of continuous (AR(1) longitudinal), count (Poisson) and binary
-#' (Bernoulli) attributes, modeled on real-world trial structures. A fraction
+#' mixture of continuous (AR(1) longitudinal), count (Poisson events per
+#' visit, given as cumulative counts per subject) and binary (Bernoulli,
+#' logical) attributes, modeled on real-world trial structures. A fraction
 #' of sites can be made anomalous via under-reporting, over-reporting,
 #' gradual drift or abrupt shifts, enabling benchmark evaluations.
 #'
@@ -45,9 +46,9 @@ simulate_trial <- function(n_sites = 20L,
   n_anom <- if (anomaly == "none") 0L else max(1L, round(n_sites * anomaly_fraction))
   anom_sites <- if (n_anom > 0L) sample(site_ids, n_anom) else character(0)
 
-  cont_names <- paste0("cont", seq_len(p_cont))
-  count_names <- paste0("count", seq_len(p_count))
-  bin_names <- paste0("bin", seq_len(p_binary))
+  cont_names <- sprintf("cont%d", seq_len(p_cont))
+  count_names <- sprintf("count%d", seq_len(p_count))
+  bin_names <- sprintf("bin%d", seq_len(p_binary))
   lambda0 <- stats::runif(p_count, 1, 3)
   p0 <- stats::runif(p_binary, 0.05, 0.20)
 
@@ -126,7 +127,11 @@ simulate_trial <- function(n_sites = 20L,
         subject_id = sprintf("%s-%03d", s, subj),
         visit = seq_len(n_visits),
         day = (seq_len(n_visits) - 1L) * 14L,
-        x_cont, x_count, x_bin,
+        x_cont,
+        matrix(if (p_count > 0L) apply(x_count, 2L, cumsum) else numeric(0),
+               nrow = n_visits, ncol = p_count),
+        matrix(if (p_binary > 0L) x_bin == 1L else logical(0),
+               nrow = n_visits, ncol = p_binary),
         stringsAsFactors = FALSE
       )
       names(df) <- c("site_id", "subject_id", "visit", "day",

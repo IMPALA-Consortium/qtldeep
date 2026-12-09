@@ -11,7 +11,6 @@ hsps_funnel <- function(base,
   exposure <- match.arg(exposure)
   transform <- match.arg(transform)
   check_thresholds(thresholds)
-  attributes <- base$attributes
   directions <- base$directions
   visit_df <- score_residuals(base$residuals, base$params, directions)
 
@@ -31,40 +30,45 @@ hsps_funnel <- function(base,
   )
   attr(patient_funnel, "params") <- pf_params
 
-  attr_list <- lapply(attributes, function(a) {
-    out <- funnel_by_unit(visit_df[[paste0("resid_", a)]], visit_df,
+  columns <- base$params$columns
+  attr_list <- lapply(names(columns), function(column) {
+    a <- columns[[column]]
+    out <- funnel_by_unit(visit_df[[paste0("resid_", column)]], visit_df,
                           exposure)
     out$attribute <- a
+    out$level <- column_level(column, a)
     out$direction <- directions[[a]]
     out$flag <- flag_z(out$z, thresholds, side = directions[[a]])
     out
   })
   attribute_scores <- do.call(rbind, attr_list)
-  attribute_scores <- attribute_scores[, c("site_id", "attribute",
+  attribute_scores <- attribute_scores[, c("site_id", "attribute", "level",
                                            "direction", "exposure", "metric",
                                            "z", "flag")]
   rownames(attribute_scores) <- NULL
   attr(attribute_scores, "params") <- stats::setNames(
-    lapply(attr_list, attr, "params"), attributes
+    lapply(attr_list, attr, "params"), names(columns)
   )
 
-  pat_attr_list <- lapply(attributes, function(a) {
-    funnel_score(visit_df[[paste0("resid_", a)]], visit_df$patient_id)
+  pat_attr_list <- lapply(names(columns), function(column) {
+    funnel_score(visit_df[[paste0("resid_", column)]], visit_df$patient_id)
   })
-  patient_attribute_scores <- do.call(rbind, Map(function(out, a) {
+  patient_attribute_scores <- do.call(rbind, Map(function(out, column) {
+    a <- columns[[column]]
     data.frame(
       patient_id = out$group,
       site_id = visit_df$site_id[match(out$group, visit_df$patient_id)],
       attribute = a,
+      level = column_level(column, a),
       direction = directions[[a]],
       out[c("exposure", "metric", "z")],
       flag = flag_z(out$z, thresholds, side = directions[[a]]),
       stringsAsFactors = FALSE
     )
-  }, pat_attr_list, attributes))
+  }, pat_attr_list, names(columns)))
   rownames(patient_attribute_scores) <- NULL
   attr(patient_attribute_scores, "params") <- stats::setNames(
-    lapply(pat_attr_list, attr, "params"), attributes
+    lapply(pat_attr_list, attr, "params"), names(columns)
   )
 
   flags <- validate_hsps_flags(new_hsps_flags(data.frame(
@@ -88,6 +92,20 @@ hsps_funnel <- function(base,
     exposure = exposure,
     transform = transform
   )), class = "hsps_funnel"))
+}
+
+#' Level of an encoded column
+#'
+#' @param column Encoded column, see [attribute_columns()].
+#' @param attribute Its attribute.
+#' @return The level for level columns of nominal attributes, otherwise
+#'   `NA`.
+#' @keywords internal
+column_level <- function(column, attribute) {
+  if (column == attribute) {
+    return(NA_character_)
+  }
+  substring(column, nchar(attribute) + 2L)
 }
 
 #' Funnel scores per site
@@ -184,14 +202,17 @@ print.hsps_funnel <- function(x, ...) {
 #'   with few visits needs a larger deviation to be flagged.
 #' * `"site_attribute_funnel"`, `"patient_attribute_funnel"`: signed mean
 #'   residual per site or patient and attribute, with limits on the side(s)
-#'   given by the attribute's risk direction.
+#'   given by the attribute's risk direction; nominal attributes get one
+#'   panel per level.
 #' * `"spaghetti"`: patient trajectories of a data column, see the
 #'   `values_from`, `flags_from` and `show_predicted` options.
 #' * `"cumcounts"`: cumulative counts per site and patient, as in
-#'   `{simaerep}`, with the expected count from `predictions`.
+#'   `{simaerep}`, with the expected count from `predictions`. The attribute
+#'   holds cumulative counts per participant.
 #'
 #' Plots of raw values (`"spaghetti"`, `"cumcounts"`) read the data used for
-#' scoring through its [hsps_dataref]. Predictions are not stored; pass them
+#' scoring through its [hsps_dataref] and need a numeric, ordinal or binary
+#' attribute. Predictions are not stored; pass them
 #' as `predictions` to draw expected values, e.g. `predict(m, data)` for an
 #' [autoencoder()].
 #'

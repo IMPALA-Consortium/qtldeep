@@ -4,21 +4,26 @@
 \alias{merge_predictions}
 \title{Match observations and predictions by identifier columns}
 \usage{
-merge_predictions(data, predictions, keys, attributes)
+merge_predictions(data, predictions, keys, types, levels)
 }
 \arguments{
-\item{data, predictions}{Data frames with the \code{keys} and \code{attributes}
+\item{data, predictions}{Data frames with the \code{keys} and attribute
 columns.}
 
 \item{keys}{Named identifier columns: \code{site_id}, \code{subject_id}, \code{visit}.}
 
-\item{attributes}{Attribute columns.}
+\item{types, levels}{Data types and levels, see \code{\link[=attribute_kinds]{attribute_kinds()}}.}
 }
 \value{
 A list with \code{ids} (site, patient and visit per row, ordered by
-patient and visit) and the numeric matrices \code{obs} and \code{pred}.
+patient and visit) and the numeric matrices \code{obs} and \code{pred} with the
+columns of \code{\link[=attribute_columns]{attribute_columns()}}.
 }
 \description{
-Match observations and predictions by identifier columns
+Observations are encoded with \code{\link[=encode_attributes]{encode_attributes()}}. Predictions are
+read from the attribute column, or for nominal attributes from the level
+columns \verb{<attribute>_<level>}; predictions of binary and nominal
+attributes are probabilities, and the level probabilities of a nominal
+attribute sum to 1.
 }
 \keyword{internal}

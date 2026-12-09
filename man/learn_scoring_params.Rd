@@ -4,21 +4,32 @@
 \alias{learn_scoring_params}
 \title{Learn the scoring parameters}
 \usage{
-learn_scoring_params(obs, pred, directions, weight, standardize)
+learn_scoring_params(
+  obs,
+  pred,
+  directions,
+  weight,
+  standardize,
+  groups = colnames(obs)
+)
 }
 \arguments{
 \item{obs, pred}{Observed and predicted matrices, skewed attributes on the
-log scale.}
+log scale, one column per encoded column.}
 
-\item{directions}{Risk direction per attribute.}
+\item{directions}{Risk direction named by attribute.}
 
 \item{weight}{Deviation-score weighting.}
 
 \item{standardize}{Divide by the pooled standard deviation of \code{obs}.}
+
+\item{groups}{Attribute of every column; by default one column per
+attribute.}
 }
 \value{
-A list with \code{scale} (per-attribute divisor) and \code{Sigma} (for
-\code{weight = "mahalanobis"}).
+A list with \code{scale} (per-column divisor) and \code{Sigma} (for
+\code{weight = "mahalanobis"}, over the columns of attributes with a single
+column).
 }
 \description{
 Learn the scoring parameters

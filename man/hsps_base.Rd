@@ -13,7 +13,7 @@ hsps_base(
   directions,
   weight,
   standardize,
-  types = NULL,
+  skewed = NULL,
   offsets = NULL
 )
 }
@@ -21,8 +21,9 @@ hsps_base(
 \item{data}{Data frame of observed values, one row per visit.}
 
 \item{predictions}{Data frame with the same identifier columns and one
-column per attribute holding predictions on the observation scale.
-Rows are matched to \code{data} by the identifier columns.}
+column per attribute holding predictions on the observation scale, or
+level probabilities for nominal attributes, see section Categorical
+attributes. Rows are matched to \code{data} by the identifier columns.}
 
 \item{attributes}{Character vector of attribute columns to score.}
 
@@ -43,12 +44,11 @@ can be negative, so \code{\link[=inspect]{inspect()}} ratios and shares are appr
 \code{\link[=deviation_scores_visit]{deviation_scores_visit()}}.}
 
 \item{standardize}{Divide observations and predictions by the pooled
-standard deviation of each observed attribute so attributes measured in
-different units are comparable.}
+standard deviation of each observed attribute, or of each level
+indicator, so attributes measured in different units are comparable.}
 
-\item{types}{Optional named character vector of data types,
-\code{"continuous"} or \code{"skewed"} (positive and skewed, e.g. most laboratory
-values); attributes not named are continuous.}
+\item{skewed}{Optional character vector of positive, skewed numeric
+attributes, e.g. most laboratory values.}
 
 \item{offsets}{Optional named offsets of skewed attributes for
 \code{log(x + offset)}; skewed attributes not named get half their smallest

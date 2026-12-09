@@ -222,3 +222,67 @@ test_that("predictions are returned for every visit, including visits with missi
   # Every visit has a score
   expect_false(anyNA(visit_scores %>% pull(score)))
 })
+
+test_that("the autoencoder predicts probabilities for binary and nominal attributes (#18)", {
+  # Strategy: fit a small LSTM autoencoder on simulated data with a logical
+  # attribute (bin1) and a visit status with three levels. Predictions of
+  # bin1 must be probabilities, the level probabilities of status must sum
+  # to 1, the predicted status must be its most likely level, and the
+  # categorical attributes must be trained with cross-entropy.
+  skip_if_not_installed("torch")
+  skip_if(!torch::torch_is_installed(), "torch backend not installed")
+
+  # Simulated study; bin1 is logical
+  sim <- simulate_trial(n_sites = 6L, subjects_per_site = 5L, n_visits = 4L,
+                        seed = 2)
+  # Fix the random numbers so the test is reproducible
+  set.seed(2)
+  # Add a visit status with three levels
+  trial <- sim$data %>%
+    mutate(status = factor(sample(c("ok", "late", "missed"), n(),
+                                  replace = TRUE, prob = c(0.6, 0.2, 0.2)),
+                           levels = c("ok", "late", "missed")))
+  # Fit the LSTM autoencoder
+  m <- autoencoder(trial, time = "day",
+                   attributes = c("cont1", "bin1", "status"),
+                   model = lstm(epochs = 2L, latent_dim = 4L,
+                                hidden_dim = 8L),
+                   seed = 1, verbose = FALSE)
+  # Predictions for all visits
+  predicted <- predict(m, trial)
+
+  # Predictions of bin1 are probabilities
+  bin1_probability <- predicted %>%
+    pull(bin1)
+  expect_true(all(bin1_probability > 0 & bin1_probability < 1))
+  # The three level probabilities of status sum to 1
+  status_total <- predicted %>%
+    mutate(total = status_ok + status_late + status_missed) %>%
+    pull(total)
+  expect_equal(status_total, rep(1, nrow(trial)))
+  # The most likely level of every visit
+  most_likely <- predicted %>%
+    mutate(most_likely = case_when(
+      status_ok >= pmax(status_late, status_missed) ~ "ok",
+      status_late >= status_missed ~ "late",
+      TRUE ~ "missed"
+    )) %>%
+    pull(most_likely)
+  # is the predicted status
+  predicted_status <- predicted %>%
+    pull(status)
+  expect_equal(as.character(predicted_status), most_likely)
+  # bin1 uses the binary and status the multi-level cross-entropy
+  expect_equal(m$models[[1]]$loss_map,
+               c(cont1 = "huber", bin1 = "bce", status = "cross_entropy"))
+
+  # New data with status as text is scored with the model's levels
+  new_trial <- trial %>%
+    filter(visit <= 3L) %>%
+    mutate(status = as.character(status))
+  scr <- score(m, new_trial)
+  # One residual per status level
+  residual_columns <- names(as.data.frame(scr))
+  expect_true(all(c("resid_status_ok", "resid_status_late",
+                    "resid_status_missed") %in% residual_columns))
+})

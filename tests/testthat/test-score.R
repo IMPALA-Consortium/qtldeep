@@ -31,8 +31,8 @@ test_that("a model's skewed attributes are scored on its own log scale (#12)", {
   # Strategy: fit a model with ALT declared skewed. score() must use the
   # model's offset, and the ALT residual of a visit must be the log ratio of
   # observation and prediction (plus offset), divided by the standard
-  # deviation of log ALT. Declaring ALT continuous in score() scores it on
-  # the data scale instead.
+  # deviation of log ALT. Naming no skewed attribute in score() scores ALT
+  # on the data scale instead.
   skip_if_not_installed("torch")
   skip_if(!torch::torch_is_installed(), "torch backend not installed")
 
@@ -41,7 +41,7 @@ test_that("a model's skewed attributes are scored on its own log scale (#12)", {
   data <- simulated$data
   # Fit an autoencoder with ALT declared positive and skewed
   m <- autoencoder(data, time = "day", attributes = c("lab", "ae", "alt"),
-                   types = c(alt = "skewed"),
+                   skewed = "alt",
                    model = feedforward(epochs = 2L), seed = 1,
                    verbose = FALSE)
   # Score the model on its training data
@@ -71,8 +71,8 @@ test_that("a model's skewed attributes are scored on its own log scale (#12)", {
                   log(predicted_alt + model_offset)) / log_alt_sd,
                tolerance = 1e-5)
 
-  # Score with ALT declared continuous instead
-  scr_continuous <- score(m, types = c(alt = "continuous"))
+  # Score with no skewed attribute instead
+  scr_continuous <- score(m, skewed = character(0))
   # No attribute is on the log scale
   expect_length(scr_continuous$params$offset, 0L)
   # A given offset overrides the model's

@@ -8,7 +8,6 @@ attribute_funnel_plot(
   x,
   df,
   params,
-  attributes,
   log_x,
   label_flagged,
   label = "site_id",
@@ -19,11 +18,9 @@ attribute_funnel_plot(
 \arguments{
 \item{x}{An \code{hsps} object.}
 
-\item{df}{Attribute scores with \code{attribute} and \code{exposure}.}
+\item{df}{Attribute scores with \code{panel}, \code{direction} and \code{exposure}.}
 
-\item{params}{Funnel parameters per attribute.}
-
-\item{attributes}{Attributes to include.}
+\item{params}{Funnel parameters per panel.}
 
 \item{log_x}{Use a log10 exposure axis.}
 
