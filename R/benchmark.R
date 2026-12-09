@@ -34,39 +34,39 @@ benchmark <- function(sim,
   prepared <- prep_apply(prep_fit(data, keys, "day", attributes), data)
   site_scores <- list()
 
-  for (m in methods) {
-    if (verbose) message("--- method: ", m)
-    if (m == "zscore") {
+  for (method in methods) {
+    if (verbose) message("--- method: ", method)
+    if (method == "zscore") {
       obs <- prepared$rows
       pred <- matrix(0, nrow = nrow(obs), ncol = ncol(obs))
       vs <- deviation_scores_visit(obs, pred, directions = directions)
-      site_scores[[m]] <- simulate_site_scores(vs, prepared)
-    } else if (m == "ae") {
+      site_scores[[method]] <- simulate_site_scores(vs, prepared)
+    } else if (method == "ae") {
       args <- utils::modifyList(
         list(prepared = prepared, attributes = attributes, latent_dim = 8L,
              hidden = c(32L, 16L), epochs = 30L, verbose = verbose),
         model_args$ae %||% list()
       )
-      fit <- do.call(ae_fit, args)
-      pred <- reconstruct(fit, prepared)
+      m <- do.call(ae_fit, args)
+      pred <- reconstruct(m, prepared)
       vs <- deviation_scores_visit(prepared$rows, pred,
                                    directions = directions)
-      site_scores[[m]] <- simulate_site_scores(vs, prepared)
-    } else if (m == "lstm_ae") {
+      site_scores[[method]] <- simulate_site_scores(vs, prepared)
+    } else if (method == "lstm_ae") {
       args <- utils::modifyList(
         list(prepared = prepared, attributes = attributes,
              latent_dim = 12L, hidden_dim = 24L, epochs = 30L,
              verbose = verbose),
         model_args$lstm_ae %||% list()
       )
-      fit <- do.call(lstm_ae_fit, args)
-      recon <- reconstruct(fit, prepared)
+      m <- do.call(lstm_ae_fit, args)
+      recon <- reconstruct(m, prepared)
       obs <- prepared$rows
       pred <- do.call(rbind, recon)
       vs <- deviation_scores_visit(obs, pred, directions = directions)
-      site_scores[[m]] <- simulate_site_scores(vs, prepared)
+      site_scores[[method]] <- simulate_site_scores(vs, prepared)
     } else {
-      stop("Unknown method '", m, "'.")
+      stop("Unknown method '", method, "'.")
     }
   }
 

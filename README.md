@@ -32,7 +32,8 @@ levels.
 
 By default, site scores are funnel z-scores that account for site exposure
 and are flagged at fixed cut-offs (-3, -2, 2, 3); the paper's empirical
-quantile scoring is available with `method = "ecdf"`. Model fitting and
+quantile scoring is available with `method = quantile_threshold()`. Model
+fitting and
 scoring are separate: `autoencoder()` fits the model and `score()` scores
 it. The scoring layer, `hsps()` (hierarchical study prediction scores),
 accepts predictions from any model; see `vignette("funnel-scoring")` and
@@ -63,7 +64,7 @@ m <- autoencoder(trial,
                  time = "day",
                  attributes = sim$attributes$name,
                  n_runs = 3, seed = 123,
-                 model_args = list(epochs = 15))
+                 model = lstm(epochs = 15))
 scr <- score(m, directions = c(rep("two-sided", 4), "under", "under"))
 scr
 plot(scr)
@@ -86,7 +87,7 @@ inspect(scr, patient_id = dd$patients$patient_id[1])
 as.data.frame(scr, site_id = flagged[1])
 
 # the paper's empirical quantile scoring of the same model
-plot(score(m, method = "ecdf", q = 0.9))
+plot(score(m, method = quantile_threshold(q = 0.9)))
 ```
 
 ## Package map
@@ -94,8 +95,10 @@ plot(score(m, method = "ecdf", q = 0.9))
 | Function | Purpose |
 |---|---|
 | `autoencoder()` | fit a feed-forward or LSTM autoencoder (ensemble); `predict()` |
+| `lstm()`, `feedforward()` | model and training settings for `autoencoder()` |
 | `score()` | score a fitted model with `hsps()` |
-| `hsps()` | hierarchical study prediction scores for predictions from any model; `method = "funnel"` or `"ecdf"` |
+| `hsps()` | hierarchical study prediction scores for predictions from any model |
+| `funnel()`, `quantile_threshold()` | scoring method settings for `hsps()` and `score()` |
 | `plot()` | funnel scores: `what =` site/patient (attribute) funnels, spaghetti, cumulative counts; ECDF scores: sorted site scores |
 | `inspect()` | site or patient alert -> patients or visits, attributes |
 | `as.data.frame()` | visit-level scores, contributions and residuals from a scoring result |

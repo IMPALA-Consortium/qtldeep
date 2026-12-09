@@ -45,8 +45,8 @@ lstm_ae_net <- torch::nn_module(
 #' and its two time inputs; the encoder compresses a participant's visits
 #' into a latent vector (the transformed final hidden state), and the decoder
 #' unrolls from this code to reconstruct the values, optionally in reverse
-#' order. The mean-squared error is computed on observed values only, see
-#' [masked_mse()] and ADR-0012. An optional auxiliary head can simultaneously
+#' order. The loss is computed on observed values only, see [masked_loss()].
+#' An optional auxiliary head can simultaneously
 #' predict an outcome (e.g. a QTL metric) from the latent code.
 #'
 #' @param prepared Prepared data from [prep_apply()]; uses `x`, `mask` and
@@ -56,6 +56,7 @@ lstm_ae_net <- torch::nn_module(
 #' @param hidden_dim Width of the LSTM hidden state.
 #' @param n_layers Number of stacked LSTM layers.
 #' @param epochs,lr,dropout,batch_size Training hyper-parameters.
+#' @inheritParams ae_fit
 #' @param reverse Reconstruct the sequence in reverse order (composite task).
 #' @param aux_outcome Optional numeric vector with one auxiliary outcome per
 #'   participant; enables the dual-headed decoder variant.
@@ -76,6 +77,8 @@ lstm_ae_fit <- function(prepared,
                         lr = 1e-3,
                         dropout = 0.2,
                         batch_size = 16L,
+                        loss = "huber",
+                        huber_delta = 1,
                         reverse = TRUE,
                         aux_outcome = NULL,
                         aux_weight = 0.5,
@@ -85,6 +88,7 @@ lstm_ae_fit <- function(prepared,
   check_torch_backend()
   p <- dim(prepared$x)[3L]
   attributes <- attributes %||% paste0("x", seq_len(p))
+  loss_map <- build_loss_map(loss, attributes, huber_delta)
   if (!is.null(seed)) {
     set.seed(seed)
     torch::torch_manual_seed(seed)
@@ -122,7 +126,7 @@ lstm_ae_fit <- function(prepared,
       mtarget <- if (reverse) torch::torch_flip(mb, dims = 2L) else mb
       opt$zero_grad()
       out <- net(input[idx, , ])
-      l <- masked_mse(out$recon, target, mtarget)
+      l <- masked_loss(out$recon, target, mtarget, loss_map, huber_delta)
       if (!is.null(aux_t)) {
         l <- l + aux_weight *
           torch::nnf_mse_loss(out$aux, aux_t[idx])
@@ -141,7 +145,8 @@ lstm_ae_fit <- function(prepared,
   validate_qtldeep_lstm_ae(new_qtldeep_lstm_ae(
     list(model = net, p = p, attributes = attributes,
          latent_dim = latent_dim, hidden_dim = hidden_dim,
-         n_layers = n_layers, reverse = reverse, history = history,
+         n_layers = n_layers, reverse = reverse, loss_map = loss_map,
+         huber_delta = huber_delta, history = history,
          device = device, max_len = dim(prepared$x)[2L])
   ))
 }

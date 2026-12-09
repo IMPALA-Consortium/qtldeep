@@ -1,7 +1,7 @@
 #' Empirical quantile scoring of hsps residuals (Equations 4-8)
 #'
 #' @param base Output of [hsps_base()].
-#' @param top_k,g1,g2,trim,q,labels,metric,folds See `...` in [hsps()].
+#' @param top_k,g1,g2,trim,q,labels,metric,folds See [quantile_threshold()].
 #' @return An `hsps_ecdf` object.
 #' @keywords internal
 hsps_ecdf <- function(base,
@@ -79,7 +79,7 @@ print.hsps_ecdf <- function(x, ...) {
 #' highlighted and the threshold `alpha` as a dashed line.
 #'
 #' @param x An `hsps_ecdf` object from [hsps()] or [score()] with
-#'   `method = "ecdf"`.
+#'   `method = quantile_threshold()`.
 #' @param ... Unused.
 #' @return A `ggplot` object.
 #' @export

@@ -21,6 +21,6 @@ all attributes and the \code{offset} of each skewed attribute.
 }
 \description{
 Transforms observations and predictions of \code{"skewed"} attributes with
-\code{log(x + offset)}, so their residuals are log ratios. See ADR-0013.
+\code{log(x + offset)}, so their residuals are log ratios.
 }
 \keyword{internal}

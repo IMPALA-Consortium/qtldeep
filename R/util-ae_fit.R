@@ -1,18 +1,70 @@
+loss_valid <- c("huber", "mse")
+
+#' Reconstruction loss per attribute
+#'
+#' @param loss `"huber"` (default) or `"mse"` for all attributes, or a
+#'   named vector overriding the default for the named attributes.
+#' @param attributes Attribute names.
+#' @param huber_delta Huber threshold on the standardized scale.
+#' @return Named character vector with the loss of every attribute.
+#' @keywords internal
+build_loss_map <- function(loss, attributes, huber_delta) {
+  if (!is.numeric(huber_delta) || length(huber_delta) != 1L ||
+      !(huber_delta > 0)) {
+    stop("`huber_delta` must be a single positive number.", call. = FALSE)
+  }
+  out <- stats::setNames(rep("huber", length(attributes)), attributes)
+  if (is.null(names(loss))) {
+    if (length(loss) != 1L) {
+      stop("`loss` must be one loss or a vector named by attribute.",
+           call. = FALSE)
+    }
+    out[] <- loss
+  } else {
+    unknown <- setdiff(names(loss), attributes)
+    if (length(unknown) > 0L) {
+      stop("`loss` names unknown attributes: ",
+           paste(unknown, collapse = ", "), call. = FALSE)
+    }
+    out[names(loss)] <- loss
+  }
+  unsupported <- setdiff(out, loss_valid)
+  if (length(unsupported) > 0L) {
+    stop("Unsupported losses: ", paste(unsupported, collapse = ", "),
+         "; use \"huber\" or \"mse\".", call. = FALSE)
+  }
+  out
+}
+
 #' Reconstruction loss on observed values
 #'
-#' Squared errors are averaged over the observed cells of each attribute,
-#' then over the attributes with at least one observed cell, so missing
-#' values and padding contribute nothing and an often missing attribute keeps
-#' its weight. See ADR-0012.
+#' The elementwise loss of an attribute is the squared error or the Huber
+#' loss scaled to equal the squared error below `huber_delta`:
+#' `e^2` if `|e| <= delta`, else `2 * delta * |e| - delta^2`. Losses are
+#' averaged over the observed cells of each attribute, then over the
+#' attributes with at least one observed cell, so missing values and padding
+#' contribute nothing and an often missing attribute keeps its weight.
 #'
 #' @param yhat,y Predicted and observed tensors, (N, p) or (N, T, p).
 #' @param mask Tensor of the same shape, 1 where `y` was observed.
+#' @param loss_map Loss of every attribute, see [build_loss_map()].
+#' @param huber_delta Huber threshold on the standardized scale.
 #' @return A scalar loss tensor.
 #' @keywords internal
-masked_mse <- function(yhat, y, mask) {
+masked_loss <- function(yhat, y, mask, loss_map, huber_delta = 1) {
+  # See ADR-0012 and ADR-0014.
+  error <- yhat - y
+  squared <- error^2
+  absolute <- error$abs()
+  huber <- torch::torch_where(absolute <= huber_delta, squared,
+                              2 * huber_delta * absolute - huber_delta^2)
+  is_huber <- torch::torch_tensor(loss_map == "huber",
+                                  dtype = torch::torch_bool(),
+                                  device = y$device)
+  elementwise <- torch::torch_where(is_huber, huber, squared)
   dims <- seq_len(y$dim() - 1L)
   observed <- mask$sum(dim = dims)
-  per_attribute <- ((yhat - y)^2 * mask)$sum(dim = dims) /
+  per_attribute <- (elementwise * mask)$sum(dim = dims) /
     observed$clamp(min = 1)
   has_observed <- (observed > 0)$to(dtype = per_attribute$dtype)
   (per_attribute * has_observed)$sum() / has_observed$sum()$clamp(min = 1)
@@ -58,8 +110,8 @@ ae_net <- torch::nn_module(
 #' Trains an encoder-decoder network to compress each visit into a latent
 #' code and reconstruct its attribute values. The input of a visit is its
 #' values, which of them were observed and the days since the participant's
-#' first visit; the mean-squared error is computed on observed values only,
-#' see [masked_mse()] and ADR-0012.
+#' first visit. The loss is computed on observed values only, see
+#' [masked_loss()].
 #'
 #' @param prepared Prepared data from [prep_apply()]; uses `rows`,
 #'   `rows_mask` and `rows_time`.
@@ -68,6 +120,11 @@ ae_net <- torch::nn_module(
 #' @param hidden Integer vector of hidden layer widths for the encoder; the
 #'   decoder mirrors it.
 #' @param epochs,lr,dropout,batch_size Training hyper-parameters.
+#' @param loss `"huber"` (default) or `"mse"` for all attributes, or a
+#'   vector named by attribute overriding the default, e.g.
+#'   `c(lab = "mse")`.
+#' @param huber_delta Huber threshold on the standardized scale (standard
+#'   deviations); default 1.
 #' @param device Torch device, e.g. `"cpu"` or `"cuda"`.
 #' @param seed Optional random seed.
 #' @param verbose Print training progress.
@@ -83,6 +140,8 @@ ae_fit <- function(prepared,
                    lr = 1e-3,
                    dropout = 0.2,
                    batch_size = 32L,
+                   loss = "huber",
+                   huber_delta = 1,
                    device = "cpu",
                    seed = NULL,
                    verbose = TRUE) {
@@ -90,6 +149,7 @@ ae_fit <- function(prepared,
   x <- prepared$rows
   p <- ncol(x)
   attributes <- attributes %||% paste0("x", seq_len(p))
+  loss_map <- build_loss_map(loss, attributes, huber_delta)
   if (!is.null(seed)) {
     set.seed(seed)
     torch::torch_manual_seed(seed)
@@ -117,7 +177,7 @@ ae_fit <- function(prepared,
       idx <- perm[((b - 1L) * batch_size + 1L):min(b * batch_size, n)]
       opt$zero_grad()
       yhat <- net(input[idx, ])
-      l <- masked_mse(yhat, xt[idx, ], mt[idx, ])
+      l <- masked_loss(yhat, xt[idx, ], mt[idx, ], loss_map, huber_delta)
       l$backward()
       opt$step()
       epoch_loss <- epoch_loss + l$item()
@@ -131,8 +191,8 @@ ae_fit <- function(prepared,
 
   validate_qtldeep_ae(new_qtldeep_ae(
     list(model = net, p = p, attributes = attributes,
-         latent_dim = latent_dim, hidden = hidden, history = history,
-         device = device)
+         latent_dim = latent_dim, hidden = hidden, loss_map = loss_map,
+         huber_delta = huber_delta, history = history, device = device)
   ))
 }
 

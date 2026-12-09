@@ -93,7 +93,8 @@ test_that("funnel and ecdf scoring use the same residuals (#4)", {
   # Funnel scoring
   scr_funnel <- hsps(data, pred, c("lab", "ae"))
   # ECDF scoring of the same data and predictions
-  scr_ecdf <- hsps(data, pred, c("lab", "ae"), method = "ecdf", q = 0.9)
+  scr_ecdf <- hsps(data, pred, c("lab", "ae"),
+                   method = quantile_threshold(q = 0.9))
   # The funnel result is a funnel scoring result
   expect_s3_class(scr_funnel, c("hsps_funnel", "hsps"), exact = TRUE)
   # The ECDF result is an ECDF scoring result
@@ -109,7 +110,8 @@ test_that("funnel and ecdf results hold their own scores and options", {
   data <- simulated$data
   pred <- simulated$pred
   scr_funnel <- hsps(data, pred, c("lab", "ae"))
-  scr_ecdf <- hsps(data, pred, c("lab", "ae"), method = "ecdf", q = 0.9)
+  scr_ecdf <- hsps(data, pred, c("lab", "ae"),
+                   method = quantile_threshold(q = 0.9))
   expect_true("flag" %in% names(scr_funnel$flags))
   first_threshold <- scr_ecdf$flags %>% slice(1) %>% pull(threshold)
   expect_equal(first_threshold, scr_ecdf$threshold$alpha)
@@ -121,8 +123,11 @@ test_that("funnel and ecdf results hold their own scores and options", {
   expect_s3_class(plot(scr_ecdf), "ggplot")
   expect_error(hsps(data, pred, c("lab", "ae"), g1 = "max"),
                "unused argument")
-  expect_error(hsps(data, pred, c("lab", "ae"), method = "ecdf",
-                    exposure = "patients"), "unused argument")
+  expect_error(quantile_threshold(exposure = "patients"), "unused argument")
+  expect_error(hsps(data, pred, c("lab", "ae"), method = "ecdf"),
+               "funnel\\(\\) or quantile_threshold\\(\\)")
+  expect_output(print(funnel()), "funnel settings")
+  expect_output(print(quantile_threshold(q = 0.9)), "q: 0.9")
 })
 
 test_that("hsps stores residuals and recomputes visit level without data", {
@@ -225,7 +230,8 @@ test_that("a visit without any observed value is not scored or counted (#9)", {
 
   # Score with funnels and with empirical quantiles
   scr_funnel <- hsps(data, pred, attributes = c("lab", "ae"))
-  scr_ecdf <- hsps(data, pred, attributes = c("lab", "ae"), method = "ecdf")
+  scr_ecdf <- hsps(data, pred, attributes = c("lab", "ae"),
+                   method = quantile_threshold())
 
   # Visit deviation score of p001 at visit 1
   p001_visit1_score <- as.data.frame(scr_funnel, patient_id = "p001") %>%

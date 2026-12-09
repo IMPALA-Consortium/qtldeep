@@ -61,14 +61,15 @@ source(
 
 ## 3. LSTM autoencoder
 
-`autoencoder()` fits the LSTM autoencoder and returns the model. `score()`
-predicts with it and scores the reconstructions; `method = "ecdf"` selects
-empirical quantile scoring.
+`autoencoder()` fits the LSTM autoencoder with the training settings from
+`lstm()` and returns the model. `score()` predicts with it and scores the
+reconstructions; `method = quantile_threshold()` selects empirical quantile
+scoring and holds its settings.
 
 ```{r lstm, results = "hide"}
 m <- autoencoder(
   trial, time = "day", attributes = attrs, types = types,
-  model_args = list(epochs = 20L, latent_dim = 4L, hidden_dim = 16L),
+  model = lstm(epochs = 20L, latent_dim = 4L, hidden_dim = 16L),
   seed = 1, verbose = FALSE
 )
 ```
@@ -79,7 +80,8 @@ With $q = 0.95$, the threshold is the 95% quantile of all site scores, so
 about 5% of sites are flagged.
 
 ```{r ecdf-score}
-scr_ecdf <- score(m, method = "ecdf", directions = directions, q = 0.95)
+scr_ecdf <- score(m, directions = directions,
+                  method = quantile_threshold(q = 0.95))
 scr_ecdf
 ```
 
@@ -110,8 +112,9 @@ The maximum per participant reacts to a single extreme visit, the median per
 site is robust to a single extreme participant:
 
 ```{r ecdf-max-median}
-scr_max_median <- score(m, method = "ecdf", directions = directions,
-                        q = 0.95, g1 = "max", g2 = "median")
+scr_max_median <- score(m, directions = directions,
+                        method = quantile_threshold(q = 0.95, g1 = "max",
+                                                    g2 = "median"))
 scr_max_median
 ```
 
@@ -123,8 +126,8 @@ strongly deviating attribute can be diluted by many unremarkable ones. With
 contributions instead. It needs equal weighting of attributes.
 
 ```{r ecdf-top1}
-scr_top1 <- score(m, method = "ecdf", directions = directions, q = 0.95,
-                  top_k = 1)
+scr_top1 <- score(m, directions = directions,
+                  method = quantile_threshold(q = 0.95, top_k = 1))
 scr_top1
 ```
 
@@ -140,8 +143,9 @@ site_labels <- scr_ecdf$site_scores |>
   mutate(anomalous = site_id %in% truth$site_id) |>
   pull(anomalous, name = site_id)
 set.seed(1)
-scr_tuned <- score(m, method = "ecdf", directions = directions,
-                   labels = site_labels, metric = "f1")
+scr_tuned <- score(m, directions = directions,
+                   method = quantile_threshold(labels = site_labels,
+                                               metric = "f1"))
 scr_tuned$threshold$q
 ```
 

@@ -1,40 +1,104 @@
 #' Fit an autoencoder to trial data
 #'
-#' Prepares the data (see below), builds per-participant sequences and fits a
-#' feed-forward or LSTM autoencoder, optionally as an ensemble of `n_runs`
-#' fits. The result is a model only: [predict()] returns reconstructions on
-#' the data scale and [score()] scores them with [hsps()].
+#' Fits an LSTM (default) or feed-forward autoencoder that learns normal
+#' trial behaviour from the data, optionally as an ensemble of `n_runs`
+#' fits. The result is a model only: `predict()` returns the expected value
+#' of every attribute at every visit, on the data scale, and [score()] scores
+#' observations against these predictions with [hsps()].
 #'
-#' The data needs one row per participant and visit that took place, with
-#' the visit date or study day in `time` (see ADR-0009). Visits are ordered by
-#' `time`; the visit identifier does not have to encode order. Attributes of
-#' type `"skewed"` are log-transformed, and all attributes are standardized
-#' with parameters learned from `data` and reused for new data (see
-#' ADR-0011). Missing values are filled with the training mean; the models
-#' also receive which values were observed and the time since the first and
-#' the previous visit, and learn only from observed values (see ADR-0012).
+#' @section Data:
+#' `data` has one row per participant and visit that took place and one
+#' column per attribute:
+#' * `time` holds the visit date or study day. Visits are ordered by it; the
+#'   visit identifier does not have to encode order, and skipped, delayed or
+#'   unscheduled visits keep their spacing.
+#' * Attributes are numeric and as collected. Declare positive, skewed
+#'   attributes such as most laboratory values in `types`; they are modelled
+#'   and scored on the log scale. Event counts are given as cumulative counts
+#'   per participant.
+#' * Missing values are allowed and left missing; every visit needs at least
+#'   one observed attribute.
 #'
-#' @param data Data frame with one row per participant and visit.
+#' The data preparation is learned from `data` and reused unchanged for new
+#' data: skewed attributes are transformed with `log(x + offset)`, all
+#' attributes are standardized, and missing values are filled with the
+#' training mean. The models also receive which values were
+#' observed and the days since the first and the previous visit, and learn
+#' only from observed values.
+#'
+#' @section Models:
+#' `lstm()` and `feedforward()` hold the model and training settings passed
+#' as `model`:
+#' * `lstm()` (default) reads each participant's visits in time order and
+#'   compresses them into one latent code per participant; the decoder
+#'   reconstructs every visit from it.
+#' * `feedforward()` learns each visit on its own, with the days since the
+#'   participant's first visit as time input.
+#'
+#' Both are trained with the Huber loss by default.
+#'
+#' @param data Data frame with one row per participant and visit, see
+#'   section Data.
 #' @inheritParams shared-params
 #' @param time Column with the visit date (`Date`) or study day (numeric).
+#'   Required.
 #' @param attributes Character vector of numeric attributes to model;
 #'   defaults to all numeric columns other than the identifiers and `time`.
-#' @param types Named character vector of data types, `"continuous"` or
-#'   `"skewed"` (positive and skewed, e.g. most laboratory values);
-#'   attributes not named are continuous.
-#' @param model `"lstm_ae"` (default, captures within-subject temporal
-#'   dependencies) or `"ae"` (feed-forward, visits independent).
-#' @param model_args Named list of extra arguments passed to [ae_fit()] or
-#'   [lstm_ae_fit()].
-#' @param n_runs Number of model fits (with different seeds) to ensemble;
-#'   [predict()] averages their reconstructions.
-#' @param seed Optional base random seed; run `r` uses `seed + r - 1`.
-#' @param verbose Print progress.
+#' @param types Optional named character vector of data types,
+#'   `"continuous"` or `"skewed"` (positive and skewed, e.g. most laboratory
+#'   values); attributes not named are continuous.
+#' @param model Model settings from `lstm()` (default) or `feedforward()`,
+#'   see section Models.
+#' @param n_runs Number of fits with different seeds to ensemble;
+#'   `predict()` averages their predictions.
+#' @param seed Optional random seed; run `r` of an ensemble uses
+#'   `seed + r - 1`.
+#' @param verbose Print training progress.
 #'
-#' @return An object of class `qtldeep_autoencoder` with the fitted `models`
-#'   of all runs, `model_type`, `n_runs`, the data preparation (`prep`),
-#'   `attributes`, the identifier columns (`keys`), the `time` column and a
-#'   reference to the training data (`data_ref`, see [hsps_dataref]).
+#' @return `autoencoder()` returns an object of class `qtldeep_autoencoder`
+#'   with the fitted `models` of all runs, `model_type`, `n_runs`, the data
+#'   preparation (`prep`), `attributes`, the identifier columns (`keys`), the
+#'   `time` column and a reference to the training data (`data_ref`, see
+#'   [hsps_dataref]).
+#'
+#'   `predict()` returns a data frame with the identifier and time columns
+#'   and one prediction column per attribute, ordered by participant and
+#'   time, with predictions also where values are missing.
+#'
+#'   `lstm()` and `feedforward()` return the settings as objects of class
+#'   `qtldeep_lstm` or `qtldeep_feedforward`.
+#'
+#' @seealso [score()] to score a fitted model, [hsps()] to score predictions
+#'   of any model, [simulate_trial()] for example data and
+#'   `vignette("funnel-scoring")` for a worked example.
+#'
+#' @examples
+#' if (requireNamespace("torch", quietly = TRUE) &&
+#'     torch::torch_is_installed()) {
+#'   sim <- simulate_trial(n_sites = 6, subjects_per_site = 5, n_visits = 4,
+#'                         seed = 1)
+#'   trial <- sim$data
+#'
+#'   # LSTM autoencoder; few epochs keep the example fast
+#'   m <- autoencoder(trial, time = "day",
+#'                    attributes = sim$attributes$name,
+#'                    model = lstm(epochs = 5), seed = 1, verbose = FALSE)
+#'   m
+#'
+#'   # expected values on the data scale
+#'   head(predict(m, trial))
+#'
+#'   # score the training data
+#'   scr <- score(m)
+#'   scr
+#'
+#'   # squared error for the count attribute, Huber for the others
+#'   m_mse <- autoencoder(trial, time = "day",
+#'                        attributes = sim$attributes$name,
+#'                        model = lstm(epochs = 5, loss = c(count1 = "mse")),
+#'                        seed = 1, verbose = FALSE)
+#'   m_mse
+#' }
 #' @export
 autoencoder <- function(data,
                         site_id = "site_id",
@@ -43,16 +107,18 @@ autoencoder <- function(data,
                         time,
                         attributes = NULL,
                         types = NULL,
-                        model = c("lstm_ae", "ae"),
-                        model_args = list(),
+                        model = lstm(),
                         n_runs = 1L,
                         seed = NULL,
                         verbose = TRUE) {
+  # See ADR-0009, ADR-0011, ADR-0012 and ADR-0014.
   if (missing(time)) {
     stop("`time` is required: the column with the visit date or study day.",
          call. = FALSE)
   }
-  model <- match.arg(model)
+  if (!inherits(model, "qtldeep_model")) {
+    stop("`model` must be lstm() or feedforward().", call. = FALSE)
+  }
 
   keys <- c(site_id = site_id, subject_id = subject_id, visit = visit)
   if (is.null(attributes)) {
@@ -63,23 +129,22 @@ autoencoder <- function(data,
   prepared <- prep_apply(prep, data)
 
   n_runs <- max(1L, as.integer(n_runs))
-  fits <- vector("list", n_runs)
+  model_type <- sub("qtldeep_", "", class(model)[1L])
+  fitter <- if (model_type == "feedforward") ae_fit else lstm_ae_fit
+  models <- vector("list", n_runs)
   for (r in seq_len(n_runs)) {
     if (verbose && n_runs > 1L) message("--- ensemble run ", r, "/", n_runs)
-    run_args <- model_args
-    if (!is.null(seed) && is.null(run_args$seed)) {
-      run_args$seed <- seed + r - 1L
-    }
-    fitter <- if (model == "ae") ae_fit else lstm_ae_fit
-    fits[[r]] <- do.call(fitter, utils::modifyList(
-      list(prepared = prepared, attributes = attributes, verbose = verbose),
-      run_args
+    run_seed <- if (!is.null(seed)) seed + r - 1L
+    models[[r]] <- do.call(fitter, c(
+      list(prepared = prepared, attributes = attributes, seed = run_seed,
+           verbose = verbose),
+      unclass(model)
     ))
   }
 
   validate_qtldeep_autoencoder(new_qtldeep_autoencoder(list(
-    models = fits,
-    model_type = model,
+    models = models,
+    model_type = model_type,
     n_runs = n_runs,
     prep = prep,
     attributes = attributes,
@@ -90,34 +155,27 @@ autoencoder <- function(data,
   )))
 }
 
-#' Predictions of a fitted autoencoder
-#'
-#' `newdata` is prepared with the stored data preparation, reconstructed by
-#' every run's model, averaged and returned on the data scale.
-#'
-#' @param object A `qtldeep_autoencoder` object from [autoencoder()].
+#' @rdname autoencoder
+#' @param object,x A `qtldeep_autoencoder` object from `autoencoder()`.
 #' @param newdata Data frame with the identifier, time and attribute columns
-#'   used in [autoencoder()].
+#'   used in `autoencoder()`. With [lstm()], participants may not have more
+#'   visits than in the training data.
 #' @param ... Unused.
-#'
-#' @return A data frame with the identifier and time columns and one
-#'   prediction column per attribute, ordered by participant and time, with
-#'   predictions also for missing values.
 #' @export
 predict.qtldeep_autoencoder <- function(object, newdata, ...) {
   prep <- object$prep
   prepared <- prep_apply(prep, newdata)
-  if (object$model_type == "lstm_ae" &&
+  if (object$model_type == "lstm" &&
       any(prepared$lengths > prep$max_len)) {
     stop("`newdata` has participants with more visits than the model was ",
          "trained on (", prep$max_len, ").", call. = FALSE)
   }
   pred <- 0
-  for (fit in object$models) {
-    pred_r <- if (object$model_type == "ae") {
-      reconstruct(fit, prepared)
+  for (m in object$models) {
+    pred_r <- if (object$model_type == "feedforward") {
+      reconstruct(m, prepared)
     } else {
-      do.call(rbind, reconstruct(fit, prepared))
+      do.call(rbind, reconstruct(m, prepared))
     }
     pred <- pred + pred_r / length(object$models)
   }
@@ -128,11 +186,21 @@ predict.qtldeep_autoencoder <- function(object, newdata, ...) {
   out
 }
 
+#' @rdname autoencoder
 #' @export
 print.qtldeep_autoencoder <- function(x, ...) {
   cat("qtldeep autoencoder\n")
   cat("  model:", x$model_type, "| runs:", x$n_runs, "\n")
   cat("  attributes:", paste(x$attributes, collapse = ", "), "\n")
+  m <- x$models[[1L]]
+  by_loss <- split(names(m$loss_map), m$loss_map)
+  cat("  losses:", paste0(
+    names(by_loss),
+    ifelse(names(by_loss) == "huber",
+           paste0(" (delta ", m$huber_delta, ")"), ""),
+    " for ", vapply(by_loss, paste, character(1L), collapse = ", "),
+    collapse = "; "
+  ), "\n")
   cat("  data: ")
   print(x$data_ref)
   invisible(x)

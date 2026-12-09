@@ -11,8 +11,8 @@
 #' @param types,offsets Optional data types and log offsets, see [hsps()];
 #'   by default those of the model, so skewed attributes are scored on the
 #'   log scale the model was trained on.
-#' @param ... Passed to [hsps()]: `directions`, `weight`, `standardize`,
-#'   `method` and the options of the selected method.
+#' @param ... Passed to [hsps()]: `directions`, `weight`, `standardize` and
+#'   `method`, e.g. `method = quantile_threshold(q = 0.95)`.
 #'
 #' @return An `hsps_funnel` or `hsps_ecdf` object, see [hsps()].
 #' @export

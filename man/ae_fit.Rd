@@ -13,6 +13,8 @@ ae_fit(
   lr = 0.001,
   dropout = 0.2,
   batch_size = 32L,
+  loss = "huber",
+  huber_delta = 1,
   device = "cpu",
   seed = NULL,
   verbose = TRUE
@@ -31,6 +33,13 @@ decoder mirrors it.}
 
 \item{epochs, lr, dropout, batch_size}{Training hyper-parameters.}
 
+\item{loss}{\code{"huber"} (default) or \code{"mse"} for all attributes, or a
+vector named by attribute overriding the default, e.g.
+\code{c(lab = "mse")}.}
+
+\item{huber_delta}{Huber threshold on the standardized scale (standard
+deviations); default 1.}
+
 \item{device}{Torch device, e.g. \code{"cpu"} or \code{"cuda"}.}
 
 \item{seed}{Optional random seed.}
@@ -45,7 +54,7 @@ training configuration.
 Trains an encoder-decoder network to compress each visit into a latent
 code and reconstruct its attribute values. The input of a visit is its
 values, which of them were observed and the days since the participant's
-first visit; the mean-squared error is computed on observed values only,
-see \code{\link[=masked_mse]{masked_mse()}} and ADR-0012.
+first visit. The loss is computed on observed values only, see
+\code{\link[=masked_loss]{masked_loss()}}.
 }
 \keyword{internal}

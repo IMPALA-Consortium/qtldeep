@@ -18,7 +18,7 @@ test_that("a site with inflated deviation is flagged above the threshold (#3, #5
 
   # ECDF scoring with the threshold at the 90% quantile of site scores
   scr_ecdf <- hsps(data, pred, attributes = c("lab", "ae"),
-                   method = "ecdf", q = 0.9)
+                   method = quantile_threshold(q = 0.9))
 
   # Site scores of all 30 sites
   site_scores <- scr_ecdf$site_scores %>% pull(E_site)
@@ -73,7 +73,8 @@ test_that("participant and site scores use the chosen aggregation (#3)", {
 
   # ECDF scoring: maximum per participant, median per site
   scr_ecdf <- hsps(data, pred, attributes = c("lab", "ae"),
-                   method = "ecdf", g1 = "max", g2 = "median", q = 0.9)
+                   method = quantile_threshold(g1 = "max", g2 = "median",
+                                               q = 0.9))
   # Visit deviation scores, one row per visit
   visits <- as.data.frame(scr_ecdf)
 
@@ -122,7 +123,7 @@ test_that("default site aggregation follows the site-size guideline (#3)", {
 
   # ECDF scoring without choosing a site aggregation
   scr_ecdf <- hsps(data, pred, attributes = c("lab", "ae"),
-                   method = "ecdf", q = 0.9)
+                   method = quantile_threshold(q = 0.9))
   # The most common recommendation is used for all sites
   expect_equal(scr_ecdf$g2, most_common_g2)
 })
@@ -140,7 +141,7 @@ test_that("top-k visit deviation scores average the largest attribute contributi
 
   # ECDF scoring with the single largest contribution per visit
   scr_ecdf <- hsps(data, pred, attributes = c("lab", "ae"),
-                   method = "ecdf", top_k = 1, q = 0.9)
+                   method = quantile_threshold(top_k = 1, q = 0.9))
   # Visit deviation scores with the largest contribution of each visit
   visits <- as.data.frame(scr_ecdf) %>%
     mutate(largest = pmax(contrib_lab, contrib_ae))
@@ -158,15 +159,16 @@ test_that("top-k visit deviation scores average the largest attribute contributi
 
   # Top-k with Mahalanobis weighting is refused
   expect_error(hsps(data, pred, c("lab", "ae"), weight = "mahalanobis",
-                    method = "ecdf", top_k = 1, q = 0.9), "identity")
+                    method = quantile_threshold(top_k = 1, q = 0.9)),
+               "identity")
 })
 
 test_that("top-k ecdf results print and inspect", {
   simulated <- make_scoring_data()
   data <- simulated$data
   pred <- simulated$pred
-  scr_ecdf <- hsps(data, pred, c("lab", "ae"), method = "ecdf", top_k = 1,
-                   q = 0.9)
+  scr_ecdf <- hsps(data, pred, c("lab", "ae"),
+                   method = quantile_threshold(top_k = 1, q = 0.9))
   expect_output(print(scr_ecdf), "top_k: 1")
   expect_s3_class(inspect(scr_ecdf, site_id = "site01"),
                   "hsps_ecdf_inspection")
@@ -182,7 +184,7 @@ test_that("perfect predictions produce no flags in ecdf scoring (#3)", {
 
   # ECDF scoring with predictions equal to the observed data
   scr_ecdf <- hsps(data, predictions = data, attributes = c("lab", "ae"),
-                   method = "ecdf", q = 0.9)
+                   method = quantile_threshold(q = 0.9))
 
   # All site scores are 0
   expect_true(all(scr_ecdf$site_scores$E_site == 0))
@@ -196,7 +198,8 @@ test_that("inspect works on ecdf results at site and patient level", {
   simulated <- make_scoring_data()
   data <- simulated$data
   pred <- simulated$pred
-  scr_ecdf <- hsps(data, pred, c("lab", "ae"), method = "ecdf", q = 0.9)
+  scr_ecdf <- hsps(data, pred, c("lab", "ae"),
+                   method = quantile_threshold(q = 0.9))
   s <- inspect(scr_ecdf, site_id = "site01")
   expect_s3_class(s, c("hsps_ecdf_inspection", "hsps_inspection"),
                   exact = TRUE)
@@ -228,7 +231,7 @@ test_that("inspect works on ecdf results at site and patient level", {
 test_that("ecdf validator requires threshold and flag objects", {
   simulated <- make_scoring_data()
   scr_ecdf <- hsps(simulated$data, simulated$pred, c("lab", "ae"),
-                   method = "ecdf", q = 0.9)
+                   method = quantile_threshold(q = 0.9))
   scr_ecdf$threshold <- unclass(scr_ecdf$threshold)
   expect_error(validate_hsps_ecdf(scr_ecdf), "hsps_threshold")
 })

@@ -8,7 +8,7 @@
 }
 \arguments{
 \item{x}{An \code{hsps_ecdf} object from \code{\link[=hsps]{hsps()}} or \code{\link[=score]{score()}} with
-\code{method = "ecdf"}.}
+\code{method = quantile_threshold()}.}
 
 \item{...}{Unused.}
 }

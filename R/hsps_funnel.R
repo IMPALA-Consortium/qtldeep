@@ -1,7 +1,7 @@
 #' Funnel scoring of hsps residuals
 #'
 #' @param base Output of [hsps_base()].
-#' @param thresholds,exposure,transform See `...` in [hsps()].
+#' @param thresholds,exposure,transform See [funnel()].
 #' @return An `hsps_funnel` object.
 #' @keywords internal
 hsps_funnel <- function(base,
@@ -192,7 +192,7 @@ print.hsps_funnel <- function(x, ...) {
 #'
 #' Plots of raw values (`"spaghetti"`, `"cumcounts"`) read the data used for
 #' scoring through its [hsps_dataref]. Predictions are not stored; pass them
-#' as `predictions` to draw expected values, e.g. `predict(fit, data)` for an
+#' as `predictions` to draw expected values, e.g. `predict(m, data)` for an
 #' [autoencoder()].
 #'
 #' @param x An `hsps_funnel` object from [hsps()] or [score()].
