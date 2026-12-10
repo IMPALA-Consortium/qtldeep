@@ -77,7 +77,7 @@ test_that("the Huber loss ignores missing values and checks its settings", {
   expect_error(build_loss_map("huber", "a", 0), "single positive number")
 })
 
-test_that("the Huber loss equals squared error for small errors and grows linearly for large ones (#15)", {
+test_that("the Huber loss equals squared error for small errors and grows linearly for large ones (#15, #19)", {
   # Strategy: one attribute with errors 0.5 and 3 and threshold 1. Below the
   # threshold, Huber equals the squared error (0.25); above it, it grows
   # linearly: 2 * 1 * 3 - 1 = 5 instead of 9.
@@ -123,7 +123,7 @@ test_that("an outlier pulls less on the Huber loss than on squared error (#15)",
   expect_equal(pull("huber"), 2)
 })
 
-test_that("binary and nominal attributes are trained with cross-entropy (#18)", {
+test_that("binary and nominal attributes are trained with cross-entropy (#18, #19)", {
   # Strategy: one visit with a binary and a three-level nominal attribute
   # and all model outputs 0, i.e. probability 1/2 for the binary and 1/3
   # per level. Their cross-entropies are log(2) and log(3); the nominal

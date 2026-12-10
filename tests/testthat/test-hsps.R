@@ -27,10 +27,12 @@ test_that("predictions are matched to observations by site, participant and visi
                "no matching prediction")
 })
 
-test_that("standardized scores do not depend on measurement units (#4)", {
+test_that("standardized scores do not depend on measurement units (#4, #19)", {
   # Strategy: score once with lab in its original unit and once with lab
   # multiplied by 1000 in both data and predictions. Standardization must
-  # give identical site z-scores.
+  # give identical site z-scores. The default scoring method of continuous
+  # attributes, sd, divides residuals by the standard deviation of the
+  # observed values, which removes the unit.
 
   # Simulated study: lab values and adverse event (ae) counts
   simulated <- make_scoring_data()
@@ -255,11 +257,12 @@ test_that("a visit without any observed value is not scored or counted (#9)", {
   expect_equal(p001_n_visits, 3L)
 })
 
-test_that("a doubling counts the same at low and high values of a skewed attribute (#12)", {
+test_that("a doubling counts the same at low and high values of a skewed attribute (#12, #19)", {
   # Strategy: two participants are each observed at twice their prediction,
   # one at a low level (10 vs 5) and one at a high level (200 vs 100).
-  # Scored as skewed, both residuals are the same log ratio; scored as
-  # continuous, the high participant's residual is 20 times larger.
+  # Scored as skewed (transformation log), both residuals are the same log
+  # ratio; scored as continuous (transformation none), the high
+  # participant's residual is 20 times larger.
 
   # One visit per participant; p1 is low, p2 is high
   data <- data.frame(
@@ -411,21 +414,43 @@ test_that("counts can be scored on the square-root scale (#19)", {
   expect_equal(sqrt_residuals, c(-1, 0, 1, 2))
 })
 
-test_that("Pearson residuals and Poisson scoring checks", {
+test_that("binary attributes can be scored with Pearson residuals (#19)", {
+  # Strategy: one of four visits has a dose reduction, each predicted with
+  # probability 0.2. Pearson residuals divide observed minus predicted by
+  # sqrt(0.2 * 0.8) = 0.4, giving 2 for the reduction and -0.5 otherwise.
+
+  # Four participants at two sites with one visit each; p1 has a reduction
   data <- data.frame(
     site_id = c("site01", "site01", "site02", "site02"),
     subject_id = c("p1", "p2", "p3", "p4"),
     visit = 1,
-    n_ae = c(0, 4, 8, 2),
     dose_reduced = c(TRUE, FALSE, FALSE, FALSE)
   )
-  pred <- data %>% mutate(n_ae = 4, dose_reduced = 0.2)
-  scr <- hsps(data, pred, c("n_ae", "dose_reduced"),
-              types = c(n_ae = "count"),
+  # Every visit has a predicted probability of 0.2
+  pred <- data %>%
+    mutate(dose_reduced = 0.2)
+  # Score dose_reduced with Pearson residuals
+  scr <- hsps(data, pred, attributes = "dose_reduced",
               residuals = c(dose_reduced = "pearson"))
-  pearson <- scr$residuals %>% arrange(patient_id) %>% pull(resid_dose_reduced)
-  expect_equal(pearson, c(0.8, -0.2, -0.2, -0.2) / sqrt(0.16))
+
+  # Residuals ordered by participant
+  pearson_residuals <- scr$residuals %>%
+    arrange(patient_id) %>%
+    pull(resid_dose_reduced)
+  # (observed - 0.2) / 0.4
+  expect_equal(pearson_residuals, c(2, -0.5, -0.5, -0.5))
+  # print() shows the scoring method of dose_reduced
   expect_output(print(scr), "dose_reduced +binary +indicator +pearson")
+})
+
+test_that("Poisson scoring checks observations and predictions", {
+  data <- data.frame(
+    site_id = c("site01", "site01", "site02", "site02"),
+    subject_id = c("p1", "p2", "p3", "p4"),
+    visit = 1,
+    n_ae = c(0, 4, 8, 2)
+  )
+  pred <- data %>% mutate(n_ae = 4)
   negative <- data %>% mutate(n_ae = -1)
   expect_error(hsps(negative, pred, "n_ae", types = c(n_ae = "count")),
                "negative observed values")
@@ -434,12 +459,14 @@ test_that("Pearson residuals and Poisson scoring checks", {
                  "predictions of `n_ae` below 0")
 })
 
-test_that("a nominal attribute counts once with half the sum of its squared level residuals (#18)", {
+test_that("a nominal attribute counts once with half the sum of its squared level residuals (#18, #19)", {
   # Strategy: visit status with the levels ok, late and missed, predicted ok
-  # with probability 0.75 and late or missed with 0.125 each. Without
-  # standardizing, an ok visit contributes (0.25^2 + 2 * 0.125^2) / 2 =
-  # 0.047 and a late visit (0.75^2 + 0.875^2 + 0.125^2) / 2 = 0.672. Next to
-  # lab, status counts as one attribute, not as three level columns.
+  # with probability 0.75 and late or missed with 0.125 each. Each level is
+  # an indicator, and the Brier scoring method sums the squared level
+  # residuals. Without standardizing, an ok visit contributes
+  # (0.25^2 + 2 * 0.125^2) / 2 = 0.047 and a late visit
+  # (0.75^2 + 0.875^2 + 0.125^2) / 2 = 0.672. Next to lab, status counts as
+  # one attribute, not as three level columns.
 
   # Two participants at two sites with one visit each: p1 ok, p2 late
   data <- data.frame(
@@ -489,7 +516,14 @@ test_that("a nominal attribute counts once with half the sum of its squared leve
   expect_equal(p2_score, 0.671875)
 })
 
-test_that("binary and ordinal attributes are scored on their codes", {
+test_that("binary and ordinal attributes are scored on their codes (#18, #19)", {
+  # Strategy: a binary attribute is an indicator (yes 1, no 0) and an
+  # ordinal grade is ranked (mild 1, severe 2). With a predicted
+  # probability of 0.2 and a predicted grade of 1.5, the residuals without
+  # standardizing are 0.8 and -0.2 for the indicator and 0.5 and -0.5 for
+  # the rank.
+
+  # p1 has a dose reduction and a severe grade, p2 neither
   data <- data.frame(
     site_id = c("site01", "site02"),
     subject_id = c("p1", "p2"),
@@ -498,11 +532,20 @@ test_that("binary and ordinal attributes are scored on their codes", {
     grade = factor(c("severe", "mild"), levels = c("mild", "severe"),
                    ordered = TRUE)
   )
-  pred <- data %>% mutate(dose_reduced = 0.2, grade = 1.5)
+  # Predicted probability of a dose reduction and predicted grade rank
+  pred <- data %>%
+    mutate(dose_reduced = 0.2, grade = 1.5)
+  # Score without standardizing
   scr <- hsps(data, pred, c("dose_reduced", "grade"), standardize = FALSE)
-  residuals <- scr$residuals %>% arrange(patient_id)
+
+  # Residuals ordered by participant
+  residuals <- scr$residuals %>%
+    arrange(patient_id)
+  # Indicator minus probability: 1 - 0.2 and 0 - 0.2
   expect_equal(residuals %>% pull(resid_dose_reduced), c(0.8, -0.2))
+  # Rank minus predicted rank: 2 - 1.5 and 1 - 1.5
   expect_equal(residuals %>% pull(resid_grade), c(0.5, -0.5))
+  # Types are taken from the columns
   expect_equal(scr$params$types,
                c(dose_reduced = "binary", grade = "ordinal"))
 })
