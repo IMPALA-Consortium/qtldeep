@@ -163,6 +163,18 @@ test_that("plot alluvial facets selected sites and pools the others", {
   all_sites <- scr$attribute_scores %>% distinct(site_id) %>% pull(site_id)
   expect_false(any(grepl("Other sites",
                          levels(alluvial(site_id = all_sites)$data$facet))))
+
+  data_complete <- data %>%
+    filter(!is.na(status))
+  pred_perfect <- data_complete %>%
+    mutate(status_ok = as.numeric(status == "ok"),
+           status_late = as.numeric(status == "late"),
+           status_missed = as.numeric(status == "missed"))
+  scr_perfect <- hsps(data_complete, pred_perfect,
+                      attributes = c("lab", "status"))
+  unflagged <- plot(scr_perfect, "alluvial", attribute = "status",
+                    n_sites = 2L, data = data_complete)
+  expect_length(levels(unflagged$data$facet), 3L)
   expect_error(plot(scr, "alluvial", attribute = "lab", data = data),
                "binary, nominal or ordinal")
 })
