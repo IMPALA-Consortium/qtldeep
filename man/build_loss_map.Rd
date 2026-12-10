@@ -7,16 +7,16 @@
 build_loss_map(loss, attributes, huber_delta, types = NULL)
 }
 \arguments{
-\item{loss}{\code{"huber"} (default) or \code{"mse"} for all numeric attributes,
-or a named vector overriding the default for the named attributes.}
+\item{loss}{\code{NULL} for the defaults of the data types, one loss for all
+numeric and ordinal attributes, or a vector named by attribute, see
+\code{\link[=resolve_loss]{resolve_loss()}}.}
 
 \item{attributes}{Attribute names.}
 
 \item{huber_delta}{Huber threshold on the standardized scale.}
 
-\item{types}{Optional data types named by attribute; binary attributes
-get \code{"bce"} (binary cross-entropy) and nominal attributes
-\code{"cross_entropy"}.}
+\item{types}{Optional data types named by attribute; all attributes are
+continuous if \code{NULL}.}
 }
 \value{
 Named character vector with the loss of every attribute.

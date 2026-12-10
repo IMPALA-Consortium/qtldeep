@@ -32,7 +32,8 @@ A scalar loss tensor.
 \description{
 The elementwise loss of a numeric attribute is the squared error or the
 Huber loss scaled to equal the squared error below \code{huber_delta}:
-\code{e^2} if \verb{|e| <= delta}, else \verb{2 * delta * |e| - delta^2}. Binary
+\code{e^2} if \verb{|e| <= delta}, else \verb{2 * delta * |e| - delta^2}, or the
+Poisson loss \code{exp(yhat) - y * yhat} of a log expected count. Binary
 attributes use the binary cross-entropy of their logit, nominal
 attributes the cross-entropy of the softmax over their level columns.
 Losses are averaged over the observed cells of each attribute, then over

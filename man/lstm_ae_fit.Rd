@@ -14,7 +14,7 @@ lstm_ae_fit(
   lr = 0.001,
   dropout = 0.2,
   batch_size = 16L,
-  loss = "huber",
+  loss = NULL,
   huber_delta = 1,
   reverse = TRUE,
   aux_outcome = NULL,
@@ -38,9 +38,8 @@ lstm_ae_fit(
 
 \item{epochs, lr, dropout, batch_size}{Training hyper-parameters.}
 
-\item{loss}{\code{"huber"} (default) or \code{"mse"} for all numeric attributes,
-or a vector named by attribute overriding the default, e.g.
-\code{c(lab = "mse")}; binary and nominal attributes use cross-entropy.}
+\item{loss}{Loss overrides, see \code{\link[=build_loss_map]{build_loss_map()}}; \code{NULL} uses the
+defaults of the data types.}
 
 \item{huber_delta}{Huber threshold on the standardized scale (standard
 deviations); default 1.}

@@ -82,43 +82,36 @@ merge_predictions <- function(data, predictions, keys, types, levels) {
   list(ids = ids, obs = obs, pred = pred)
 }
 
-#' Log scale for positive skewed attributes
+#' Scoring scale of observations and predictions
 #'
-#' Transforms observations and predictions of `"skewed"` attributes with
-#' `log(x + offset)`, so their residuals are log ratios.
+#' Transforms observations and predictions of `"log"` attributes with
+#' `log(x + offset)`, so their residuals are log ratios, and of `"sqrt"`
+#' attributes with `sqrt(x)`. Attributes that must be non-negative are
+#' checked; their predictions below 0 are set to 0 with a warning.
 #'
-#' @param obs,pred Observed and predicted matrices on the data scale.
-#' @param types Data types named by attribute, see [attribute_kinds()].
-#' @param offsets Named offsets of skewed attributes; skewed attributes not
+#' @param obs,pred Observed and predicted matrices on the data scale, one
+#'   column per encoded column.
+#' @param settings Settings of every attribute, see [resolve_settings()].
+#' @param offsets Named offsets of log-transformed attributes; those not
 #'   named get half their smallest positive observed value.
 #' @return A list with the transformed `obs` and `pred` and the `offset` of
-#'   each skewed attribute.
+#'   each log-transformed attribute.
 #' @keywords internal
-log_skewed <- function(obs, pred, types, offsets = NULL) {
-  # See ADR-0013.
-  skewed <- names(types)[types == "skewed"]
-  unknown <- setdiff(names(offsets), skewed)
+scoring_scale <- function(obs, pred, settings, offsets = NULL) {
+  # See ADR-0013 and ADR-0017.
+  logged <- settings$attribute[settings$transform == "log"]
+  unknown <- setdiff(names(offsets), logged)
   if (length(unknown) > 0L) {
-    stop("`offsets` names attributes that are not skewed: ",
+    stop("`offsets` names attributes that are not log-transformed: ",
          paste(unknown, collapse = ", "), call. = FALSE)
   }
   if (any(!(offsets > 0))) {
     stop("`offsets` must be positive.", call. = FALSE)
   }
-  offset <- stats::setNames(numeric(length(skewed)), skewed)
-  for (a in skewed) {
+  for (a in settings$attribute[non_negative_settings(settings)]) {
     if (any(obs[, a] < 0, na.rm = TRUE)) {
-      stop("Skewed attribute `", a, "` has negative observed values.",
+      stop("Attribute `", a, "` has negative observed values.",
            call. = FALSE)
-    }
-    positive <- obs[!is.na(obs[, a]) & obs[, a] > 0, a]
-    if (a %in% names(offsets)) {
-      offset[[a]] <- offsets[[a]]
-    } else if (length(positive) > 0L) {
-      offset[[a]] <- min(positive) / 2
-    } else {
-      stop("Skewed attribute `", a, "` has no positive values; give its ",
-           "offset in `offsets`.", call. = FALSE)
     }
     n_negative <- sum(pred[, a] < 0, na.rm = TRUE)
     if (n_negative > 0L) {
@@ -126,52 +119,83 @@ log_skewed <- function(obs, pred, types, offsets = NULL) {
               "to 0.", call. = FALSE)
       pred[, a] <- pmax(pred[, a], 0)
     }
+  }
+  offset <- stats::setNames(numeric(length(logged)), logged)
+  for (a in logged) {
+    positive <- obs[!is.na(obs[, a]) & obs[, a] > 0, a]
+    if (a %in% names(offsets)) {
+      offset[[a]] <- offsets[[a]]
+    } else if (length(positive) > 0L) {
+      offset[[a]] <- min(positive) / 2
+    } else {
+      stop("Log-transformed attribute `", a, "` has no positive values; ",
+           "give its offset in `offsets`.", call. = FALSE)
+    }
     obs[, a] <- log(obs[, a] + offset[[a]])
     pred[, a] <- log(pred[, a] + offset[[a]])
   }
+  rooted <- settings$attribute[settings$transform == "sqrt"]
+  obs[, rooted] <- sqrt(obs[, rooted])
+  pred[, rooted] <- sqrt(pred[, rooted])
   list(obs = obs, pred = pred, offset = offset)
 }
 
-#' Learn the scoring parameters
+#' Standardized signed residuals
 #'
-#' @param obs,pred Observed and predicted matrices, skewed attributes on the
-#'   log scale, one column per encoded column.
-#' @param directions Risk direction named by attribute.
-#' @param weight Deviation-score weighting.
-#' @param standardize Divide by the pooled standard deviation of `obs`.
-#' @param groups Attribute of every column; by default one column per
-#'   attribute.
-#' @return A list with `scale` (per-column divisor) and `Sigma` (for
-#'   `weight = "mahalanobis"`, over the columns of attributes with a single
-#'   column).
+#' * `"sd"`, `"brier"`: `(obs - pred) / s`, with `s` the standard deviation
+#'   of the observed column if `standardize`, else 1;
+#' * `"poisson"`: `(obs - pred) / sqrt(pred)`;
+#' * `"deviance"`: `sign(obs - pred) * sqrt(2 * (obs * log(obs / pred) -
+#'   (obs - pred)))`;
+#' * `"pearson"`: `(obs - pred) / sqrt(pred * (1 - pred))`.
+#'
+#' Predicted counts below `1e-6` count as `1e-6`; predicted probabilities
+#' are kept between `1e-6` and `1 - 1e-6`.
+#'
+#' @param obs,pred Observed and predicted matrices on the scoring scale, one
+#'   column per encoded column.
+#' @param settings Settings of every attribute, see [resolve_settings()].
+#' @param columns Attribute of every column, see [attribute_columns()].
+#' @param standardize Divide `"sd"` and `"brier"` residuals by the standard
+#'   deviation of the observed column.
+#' @return A list with `residuals`, a matrix like `obs`, and `scale`, the
+#'   divisor of every column (1 for the other methods).
 #' @keywords internal
-learn_scoring_params <- function(obs, pred, directions, weight,
-                                 standardize, groups = colnames(obs)) {
+scoring_residuals <- function(obs, pred, settings, columns, standardize) {
+  # See ADR-0017.
+  method <- settings$residuals[match(columns, settings$attribute)]
   scale <- stats::setNames(rep(1, ncol(obs)), colnames(obs))
-  if (standardize) {
-    scale <- apply(obs, 2L, stats::sd, na.rm = TRUE)
-    scale[!is.finite(scale) | scale <= 0] <- 1
+  by_sd <- method %in% c("sd", "brier")
+  if (standardize && any(by_sd)) {
+    s <- apply(obs[, by_sd, drop = FALSE], 2L, stats::sd, na.rm = TRUE)
+    s[!is.finite(s) | s <= 0] <- 1
+    scale[by_sd] <- s
   }
-  obs <- sweep(obs, 2L, scale, `/`)
-  pred <- sweep(pred, 2L, scale, `/`)
-  single <- !groups %in% groups[duplicated(groups)]
-  list(
-    scale = scale,
-    Sigma = if (weight == "mahalanobis") {
-      stats::cov(direction_mask(obs[, single, drop = FALSE] -
-                                  pred[, single, drop = FALSE],
-                                directions[groups[single]]),
-                 use = "pairwise.complete.obs")
+  residuals <- sweep(obs - pred, 2L, scale, `/`)
+  floor <- 1e-6
+  for (j in which(method %in% c("poisson", "deviance"))) {
+    y <- obs[, j]
+    mu <- pmax(pred[, j], floor)
+    residuals[, j] <- if (method[j] == "poisson") {
+      (y - mu) / sqrt(mu)
+    } else {
+      y_log_ratio <- ifelse(y > 0, y * log(y / mu), 0)
+      sign(y - mu) * sqrt(pmax(2 * (y_log_ratio - (y - mu)), 0))
     }
-  )
+  }
+  for (j in which(method == "pearson")) {
+    p <- pmin(pmax(pred[, j], floor), 1 - floor)
+    residuals[, j] <- (obs[, j] - p) / sqrt(p * (1 - p))
+  }
+  list(residuals = residuals, scale = scale)
 }
 
 #' Visit-level deviation scores from stored residuals
 #'
 #' @param residuals Data frame with `site_id`, `patient_id`, `visit` and the
 #'   standardized signed residuals `resid_*`, one per encoded column.
-#' @param params Learned parameters, see [learn_scoring_params()], plus
-#'   `weight`, `columns` and optionally `top_k`.
+#' @param params Learned parameters (`Sigma`, `weight`, `columns` and
+#'   optionally `top_k`), see [hsps_base()].
 #' @param directions Risk direction per attribute.
 #' @return `residuals` with `score`, `n_observed` and per attribute
 #'   `contrib_*` added.

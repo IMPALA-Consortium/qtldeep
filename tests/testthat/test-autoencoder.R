@@ -51,7 +51,7 @@ test_that("score() supports funnel and ecdf scoring with averaged runs", {
                "`time` is required")
   expect_error(autoencoder(sim$data, time = "day", model = "lstm_ae"),
                "lstm\\(\\) or feedforward\\(\\)")
-  expect_error(lstm(loss = "poisson"), "Unsupported losses")
+  expect_error(lstm(loss = "zip"), "Unsupported losses")
   expect_error(feedforward(huber_delta = 0), "single positive number")
   expect_output(print(lstm(epochs = 3L)), "epochs: 3")
   expect_output(print(lstm()), "aux_outcome: NULL")
@@ -166,9 +166,9 @@ test_that("numeric attributes use the Huber loss by default and users can choose
   override_losses <- m_override$models[[1]]$loss_map
   # Only lab uses squared error
   expect_equal(override_losses, c(lab = "mse", ae = "huber"))
-  # print() shows Huber with its threshold and squared error
-  expect_output(print(m_override),
-                "losses: huber \\(delta 1\\) for ae; mse for lab")
+  # print() shows the Huber threshold and squared error as an override
+  expect_output(print(m_override), "Huber delta: 1")
+  expect_output(print(m_override), "lab continuous +none +mse +sd +loss")
 })
 
 test_that("predictions are returned for every visit, including visits with missing values (#8)", {
@@ -221,6 +221,66 @@ test_that("predictions are returned for every visit, including visits with missi
   expect_true(is.na(missing_cont1_residual))
   # Every visit has a score
   expect_false(anyNA(visit_scores %>% pull(score)))
+})
+
+test_that("a fitted model keeps its attribute settings and score() reuses them (#19)", {
+  # Strategy: fit models on simulated counts per visit. Typed as counts,
+  # they are trained with the Poisson loss, predicted as expected counts
+  # and scored with Poisson residuals without naming any setting again.
+  # Overrides at fitting are kept as well, and score() can override the
+  # scoring method.
+  skip_if_not_installed("torch")
+  skip_if(!torch::torch_is_installed(), "torch backend not installed")
+
+  # Simulated study with counts per visit (count1)
+  sim <- simulate_trial(n_sites = 6L, subjects_per_site = 5L, n_visits = 4L,
+                        counts = "per_visit", seed = 3)
+  trial <- sim$data
+  # Data types of the simulated attributes, usable as `types`
+  types <- setNames(sim$attributes$type, sim$attributes$name)
+  # count1 is a count per visit
+  expect_equal(types[["count1"]], "count")
+  # Fit with the defaults of the data types
+  m <- autoencoder(trial, time = "day", attributes = sim$attributes$name,
+                   types = types,
+                   model = lstm(epochs = 2L, latent_dim = 4L, hidden_dim = 8L),
+                   seed = 1, verbose = FALSE)
+
+  # count1 is trained with the Poisson loss
+  count_loss <- m$models[[1]]$loss_map[["count1"]]
+  expect_equal(count_loss, "poisson")
+  # Its predictions are expected counts, never negative
+  predicted_counts <- predict(m, trial) %>%
+    pull(count1)
+  expect_true(all(predicted_counts > 0))
+  # score() uses the model's scoring method for count1
+  scr <- score(m)
+  count_residuals <- scr$params$settings %>%
+    filter(attribute == "count1") %>%
+    pull(residuals)
+  expect_equal(count_residuals, "poisson")
+  # score() can use another scoring method instead
+  scr_deviance <- score(m, residuals = c(count1 = "deviance"))
+  deviance_setting <- scr_deviance$params$settings %>%
+    filter(attribute == "count1") %>%
+    pull(residuals)
+  expect_equal(deviance_setting, "deviance")
+
+  # Fit with count1 on the square-root scale, Huber loss and residuals
+  # standardized by their standard deviation
+  m_sqrt <- autoencoder(trial, time = "day",
+                        attributes = sim$attributes$name, types = types,
+                        transform = c(count1 = "sqrt"),
+                        residuals = c(count1 = "sd"),
+                        model = feedforward(epochs = 2L,
+                                            loss = c(count1 = "huber")),
+                        seed = 1, verbose = FALSE)
+  # score() scores count1 on the square-root scale of the model
+  scr_sqrt <- score(m_sqrt)
+  sqrt_settings <- scr_sqrt$params$settings %>%
+    filter(attribute == "count1")
+  expect_equal(sqrt_settings %>% pull(transform), "sqrt")
+  expect_equal(sqrt_settings %>% pull(residuals), "sd")
 })
 
 test_that("the autoencoder predicts probabilities for binary and nominal attributes (#18)", {

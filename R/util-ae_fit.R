@@ -1,14 +1,14 @@
-loss_valid <- c("huber", "mse")
+loss_valid <- c("huber", "mse", "poisson", "bce", "cross_entropy")
 
 #' Reconstruction loss per attribute
 #'
-#' @param loss `"huber"` (default) or `"mse"` for all numeric attributes,
-#'   or a named vector overriding the default for the named attributes.
+#' @param loss `NULL` for the defaults of the data types, one loss for all
+#'   numeric and ordinal attributes, or a vector named by attribute, see
+#'   [resolve_loss()].
 #' @param attributes Attribute names.
 #' @param huber_delta Huber threshold on the standardized scale.
-#' @param types Optional data types named by attribute; binary attributes
-#'   get `"bce"` (binary cross-entropy) and nominal attributes
-#'   `"cross_entropy"`.
+#' @param types Optional data types named by attribute; all attributes are
+#'   continuous if `NULL`.
 #' @return Named character vector with the loss of every attribute.
 #' @keywords internal
 build_loss_map <- function(loss, attributes, huber_delta, types = NULL) {
@@ -16,34 +16,17 @@ build_loss_map <- function(loss, attributes, huber_delta, types = NULL) {
       !(huber_delta > 0)) {
     stop("`huber_delta` must be a single positive number.", call. = FALSE)
   }
-  out <- stats::setNames(rep("huber", length(attributes)), attributes)
-  if (is.null(names(loss))) {
-    if (length(loss) != 1L) {
-      stop("`loss` must be one loss or a vector named by attribute.",
-           call. = FALSE)
-    }
-    out[] <- loss
-  } else {
-    unknown <- setdiff(names(loss), attributes)
-    if (length(unknown) > 0L) {
-      stop("`loss` names unknown attributes: ",
-           paste(unknown, collapse = ", "), call. = FALSE)
-    }
-    out[names(loss)] <- loss
+  types <- types %||%
+    stats::setNames(rep("continuous", length(attributes)), attributes)
+  out <- resolve_loss(loss, types[attributes])
+  unsuited <- names(out)[!mapply(function(l, type) {
+    l %in% setting_choices[[type]]$loss
+  }, out, types[attributes])]
+  if (length(unsuited) > 0L) {
+    stop("Losses that do not suit their attribute: ",
+         paste0(unsuited, " (", out[unsuited], ")", collapse = ", "),
+         call. = FALSE)
   }
-  unsupported <- setdiff(out, loss_valid)
-  if (length(unsupported) > 0L) {
-    stop("Unsupported losses: ", paste(unsupported, collapse = ", "),
-         "; use \"huber\" or \"mse\".", call. = FALSE)
-  }
-  categorical <- names(types)[types %in% c("binary", "nominal")]
-  overridden <- intersect(names(loss), categorical)
-  if (length(overridden) > 0L) {
-    stop("`loss` applies to numeric attributes only: ",
-         paste(overridden, collapse = ", "), call. = FALSE)
-  }
-  out[names(types)[types == "binary"]] <- "bce"
-  out[names(types)[types == "nominal"]] <- "cross_entropy"
   out
 }
 
@@ -51,7 +34,8 @@ build_loss_map <- function(loss, attributes, huber_delta, types = NULL) {
 #'
 #' The elementwise loss of a numeric attribute is the squared error or the
 #' Huber loss scaled to equal the squared error below `huber_delta`:
-#' `e^2` if `|e| <= delta`, else `2 * delta * |e| - delta^2`. Binary
+#' `e^2` if `|e| <= delta`, else `2 * delta * |e| - delta^2`, or the
+#' Poisson loss `exp(yhat) - y * yhat` of a log expected count. Binary
 #' attributes use the binary cross-entropy of their logit, nominal
 #' attributes the cross-entropy of the softmax over their level columns.
 #' Losses are averaged over the observed cells of each attribute, then over
@@ -70,7 +54,7 @@ build_loss_map <- function(loss, attributes, huber_delta, types = NULL) {
 #' @keywords internal
 masked_loss <- function(yhat, y, mask, loss_map, huber_delta = 1,
                         column_attribute = seq_along(loss_map)) {
-  # See ADR-0012, ADR-0014 and ADR-0016.
+  # See ADR-0012, ADR-0014, ADR-0016 and ADR-0017.
   column_loss <- unname(loss_map)[column_attribute]
   is_loss <- function(name) {
     torch::torch_tensor(column_loss == name, dtype = torch::torch_bool(),
@@ -85,6 +69,10 @@ masked_loss <- function(yhat, y, mask, loss_map, huber_delta = 1,
                                                      reduction = "none")
   elementwise <- torch::torch_where(is_loss("huber"), huber, squared)
   elementwise <- torch::torch_where(is_loss("bce"), bce, elementwise)
+  # Clamping keeps exp() finite in the columns where the branch is unused.
+  elementwise <- torch::torch_where(is_loss("poisson"),
+                                    yhat$clamp(max = 20)$exp() - y * yhat,
+                                    elementwise)
   single <- torch::torch_tensor(1 * (column_loss != "cross_entropy"),
                                 dtype = mask$dtype, device = y$device)
   single_mask <- mask * single
@@ -165,9 +153,8 @@ ae_net <- torch::nn_module(
 #' @param hidden Integer vector of hidden layer widths for the encoder; the
 #'   decoder mirrors it.
 #' @param epochs,lr,dropout,batch_size Training hyper-parameters.
-#' @param loss `"huber"` (default) or `"mse"` for all numeric attributes,
-#'   or a vector named by attribute overriding the default, e.g.
-#'   `c(lab = "mse")`; binary and nominal attributes use cross-entropy.
+#' @param loss Loss overrides, see [build_loss_map()]; `NULL` uses the
+#'   defaults of the data types.
 #' @param huber_delta Huber threshold on the standardized scale (standard
 #'   deviations); default 1.
 #' @param device Torch device, e.g. `"cpu"` or `"cuda"`.
@@ -185,7 +172,7 @@ ae_fit <- function(prepared,
                    lr = 1e-3,
                    dropout = 0.2,
                    batch_size = 32L,
-                   loss = "huber",
+                   loss = NULL,
                    huber_delta = 1,
                    device = "cpu",
                    seed = NULL,

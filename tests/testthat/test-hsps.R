@@ -273,7 +273,7 @@ test_that("a doubling counts the same at low and high values of a skewed attribu
     mutate(alt = c(5, 100, 30, 50))
   # Score alt as skewed with offset 1, without standardizing
   scr_skewed <- hsps(data, pred, attributes = "alt", standardize = FALSE,
-                     skewed = "alt", offsets = c(alt = 1))
+                     types = c(alt = "skewed"), offsets = c(alt = 1))
   # Score alt as continuous, without standardizing
   scr_continuous <- hsps(data, pred, attributes = "alt", standardize = FALSE)
 
@@ -305,39 +305,133 @@ test_that("skewed scoring checks offsets, observations and predictions", {
   simulated <- make_scoring_data()
   data <- simulated$data
   pred <- simulated$pred
-  skewed <- "alt"
-  scr <- hsps(data, pred, c("lab", "alt"), skewed = skewed)
+  types <- c(alt = "skewed")
+  scr <- hsps(data, pred, c("lab", "alt"), types = types)
   smallest_alt <- data %>% pull(alt) %>% min()
   expect_equal(scr$params$offset, c(alt = smallest_alt / 2))
   expect_equal(scr$params$types, c(lab = "continuous", alt = "skewed"))
   expect_output(print(scr), "log scale: alt \\(offset")
-  scr_given <- hsps(data, pred, c("lab", "alt"), skewed = skewed,
+  scr_given <- hsps(data, pred, c("lab", "alt"), types = types,
                     offsets = c(alt = 2))
   expect_equal(scr_given$params$offset, c(alt = 2))
   scr_plain <- hsps(data, pred, c("lab", "alt"))
   expect_length(scr_plain$params$offset, 0L)
   expect_false(any(grepl("log scale", capture.output(print(scr_plain)))))
 
-  expect_error(hsps(data, pred, c("lab", "alt"), skewed = skewed,
-                    offsets = c(lab = 1)), "not skewed: lab")
-  expect_error(hsps(data, pred, c("lab", "alt"), skewed = skewed,
+  expect_error(hsps(data, pred, c("lab", "alt"), types = types,
+                    offsets = c(lab = 1)), "not log-transformed: lab")
+  expect_error(hsps(data, pred, c("lab", "alt"), types = types,
                     offsets = c(alt = 0)), "must be positive")
-  expect_error(hsps(data, pred, "alt", skewed = "lab"),
+  expect_error(hsps(data, pred, "alt", types = c(lab = "skewed")),
                "not modelled: lab")
   negative_data <- data %>% mutate(alt = if_else(row_number() == 1L, -1, alt))
-  expect_error(hsps(negative_data, pred, "alt", skewed = skewed),
+  expect_error(hsps(negative_data, pred, "alt", types = types),
                "negative observed values")
   zero_data <- data %>% mutate(alt = 0)
-  expect_error(hsps(zero_data, pred, "alt", skewed = skewed),
+  expect_error(hsps(zero_data, pred, "alt", types = types),
                "no positive values")
-  expect_no_error(hsps(zero_data, pred, "alt", skewed = skewed,
+  expect_no_error(hsps(zero_data, pred, "alt", types = types,
                        offsets = c(alt = 1)))
   negative_pred <- pred %>% mutate(alt = if_else(row_number() <= 2L, -5, alt))
   expect_warning(
-    scr_clamped <- hsps(data, negative_pred, "alt", skewed = skewed),
+    scr_clamped <- hsps(data, negative_pred, "alt", types = types),
     "2 predictions of `alt` below 0 were set to 0"
   )
   expect_false(anyNA(scr_clamped$residuals %>% pull(resid_alt)))
+})
+
+test_that("counts per visit are scored by residuals scaled with the expected count (#19)", {
+  # Strategy: four visits with 0, 4, 8 and 2 events, each expected to have
+  # 4. Typed as counts, the residuals are (observed - expected) /
+  # sqrt(expected) = -2, 0, 2 and -1, without any standard deviation of the
+  # data. The deviance residuals have the same signs.
+
+  # Four participants at two sites with one visit each
+  data <- data.frame(
+    site_id = c("site01", "site01", "site02", "site02"),
+    subject_id = c("p1", "p2", "p3", "p4"),
+    visit = 1,
+    n_ae = c(0, 4, 8, 2)
+  )
+  # Every visit is expected to have 4 events
+  pred <- data %>%
+    mutate(n_ae = 4)
+  # Score n_ae as a count per visit
+  scr <- hsps(data, pred, attributes = "n_ae", types = c(n_ae = "count"))
+
+  # Residuals ordered by participant
+  poisson_residuals <- scr$residuals %>%
+    arrange(patient_id) %>%
+    pull(resid_n_ae)
+  # (observed - 4) / 2
+  expect_equal(poisson_residuals, c(-2, 0, 2, -1))
+  # The scoring method is stored with the scores
+  n_ae_residuals <- scr$params$settings %>%
+    pull(residuals)
+  expect_equal(n_ae_residuals, "poisson")
+
+  # Score the same counts with deviance residuals
+  scr_deviance <- hsps(data, pred, attributes = "n_ae",
+                       types = c(n_ae = "count"),
+                       residuals = c(n_ae = "deviance"))
+  # Signed square root of the Poisson deviance; 0 events give sqrt(2 * 4)
+  deviance_residuals <- scr_deviance$residuals %>%
+    arrange(patient_id) %>%
+    pull(resid_n_ae)
+  expect_equal(deviance_residuals,
+               c(-sqrt(8), 0, sqrt(2 * (8 * log(2) - 4)),
+                 -sqrt(2 * (2 * log(0.5) + 2))))
+})
+
+test_that("counts can be scored on the square-root scale (#19)", {
+  # Strategy: four visits with 1, 4, 9 and 16 events, each expected to have
+  # 4. On the square-root scale without standardizing, the residuals are
+  # sqrt(observed) - 2 = -1, 0, 1 and 2.
+
+  # Four participants at two sites with one visit each
+  data <- data.frame(
+    site_id = c("site01", "site01", "site02", "site02"),
+    subject_id = c("p1", "p2", "p3", "p4"),
+    visit = 1,
+    n_ae = c(1, 4, 9, 16)
+  )
+  # Every visit is expected to have 4 events
+  pred <- data %>%
+    mutate(n_ae = 4)
+  # Score n_ae on the square-root scale with plain differences
+  scr <- hsps(data, pred, attributes = "n_ae", types = c(n_ae = "count"),
+              transform = c(n_ae = "sqrt"), residuals = c(n_ae = "sd"),
+              standardize = FALSE)
+
+  # Residuals ordered by participant
+  sqrt_residuals <- scr$residuals %>%
+    arrange(patient_id) %>%
+    pull(resid_n_ae)
+  # sqrt(observed) - sqrt(4)
+  expect_equal(sqrt_residuals, c(-1, 0, 1, 2))
+})
+
+test_that("Pearson residuals and Poisson scoring checks", {
+  data <- data.frame(
+    site_id = c("site01", "site01", "site02", "site02"),
+    subject_id = c("p1", "p2", "p3", "p4"),
+    visit = 1,
+    n_ae = c(0, 4, 8, 2),
+    dose_reduced = c(TRUE, FALSE, FALSE, FALSE)
+  )
+  pred <- data %>% mutate(n_ae = 4, dose_reduced = 0.2)
+  scr <- hsps(data, pred, c("n_ae", "dose_reduced"),
+              types = c(n_ae = "count"),
+              residuals = c(dose_reduced = "pearson"))
+  pearson <- scr$residuals %>% arrange(patient_id) %>% pull(resid_dose_reduced)
+  expect_equal(pearson, c(0.8, -0.2, -0.2, -0.2) / sqrt(0.16))
+  expect_output(print(scr), "dose_reduced +binary +indicator +pearson")
+  negative <- data %>% mutate(n_ae = -1)
+  expect_error(hsps(negative, pred, "n_ae", types = c(n_ae = "count")),
+               "negative observed values")
+  expect_warning(hsps(data, mutate(pred, n_ae = -1), "n_ae",
+                      types = c(n_ae = "count")),
+                 "predictions of `n_ae` below 0")
 })
 
 test_that("a nominal attribute counts once with half the sum of its squared level residuals (#18)", {

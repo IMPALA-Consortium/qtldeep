@@ -46,8 +46,9 @@ test_that("attribute types are checked", {
   expect_error(attribute_kinds(data, "nope"), "missing columns: nope")
   expect_error(attribute_kinds(data, "day"),
                "numeric, logical, factor or character: day")
-  expect_error(attribute_kinds(data, "sex", skewed = "sex"),
-               "must be numeric: sex")
-  expect_equal(attribute_kinds(data, c("lab", "alt"), skewed = "alt")$types,
+  expect_error(attribute_kinds(data, "sex", types = c(sex = "skewed")),
+               "Numeric types need a numeric column: sex")
+  expect_equal(attribute_kinds(data, c("lab", "alt"),
+                               types = c(alt = "skewed"))$types,
                c(lab = "continuous", alt = "skewed"))
 })

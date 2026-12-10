@@ -69,7 +69,7 @@ test_that("the Huber loss ignores missing values and checks its settings", {
   loss <- masked_loss(predicted_other, observed, mask, c("huber", "huber"))
   expect_equal(loss$item(), 3)
   expect_equal(build_loss_map("mse", c("a", "b"), 1), c(a = "mse", b = "mse"))
-  expect_error(build_loss_map("poisson", "a", 1), "Unsupported losses")
+  expect_error(build_loss_map("zip", "a", 1), "Unsupported losses")
   expect_error(build_loss_map(c("mse", "huber"), c("a", "b"), 1),
                "one loss or a vector named")
   expect_error(build_loss_map(c(z = "mse"), "a", 1),
@@ -152,9 +152,32 @@ test_that("binary and nominal attributes are trained with cross-entropy (#18)", 
   expect_equal(loss, (log(2) + log(3)) / 2, tolerance = 1e-6)
 })
 
+test_that("the Poisson loss trains log expected counts (#19)", {
+  # Strategy: the model output for a count is the log expected count. For
+  # 2 observed events, the Poisson loss exp(output) - 2 * output is
+  # smallest where the output is log(2), i.e. where the expected count
+  # equals the observation; there it is 2 - 2 * log(2).
+  skip_if_not_installed("torch")
+  skip_if(!torch::torch_is_installed(), "torch backend not installed")
+
+  # Two events observed
+  observed <- torch::torch_tensor(matrix(2))
+  mask <- torch::torch_ones(1, 1)
+  # Model output log(2), i.e. an expected count of 2
+  output <- torch::torch_tensor(matrix(log(2)), requires_grad = TRUE)
+  # Poisson loss
+  loss <- masked_loss(output, observed, mask, "poisson")
+  # exp(log(2)) - 2 * log(2)
+  expect_equal(loss$item(), 2 - 2 * log(2), tolerance = 1e-6)
+  # Gradient of the loss at this output
+  loss$backward()
+  # The loss is smallest here: its gradient is 0
+  expect_equal(output$grad$item(), 0, tolerance = 1e-6)
+})
+
 test_that("losses of categorical attributes cannot be overridden", {
   expect_error(build_loss_map(c(status = "mse"), c("lab", "status"), 1,
                               types = c(lab = "continuous",
                                         status = "nominal")),
-               "numeric attributes only: status")
+               "do not suit their attribute: status")
 })

@@ -97,15 +97,20 @@ check_thresholds <- function(thresholds) {
 #'
 #' Limits on the metric scale, `mu + k * sqrt(phi) * sigma / sqrt(n)`, on a
 #' log-spaced exposure grid so curves stay smooth on a log10 axis near small
-#' `n`.
+#' `n`. As in `{gsm}`, the grid extends one step beyond the observed
+#' exposures (range / 250, or 1 when all exposures are equal), so limits stay
+#' visible when all units have the same exposure.
 #'
 #' @param params Funnel parameters `mu`, `sigma`, `phi` from [funnel_score()].
-#' @param exposure Observed exposures; the grid spans their range.
+#' @param exposure Observed exposures; the grid spans their range plus one
+#'   step on each side, but not below 1.
 #' @param thresholds z-score cut-offs to draw.
 #' @return A data frame with `exposure`, `limit` and `threshold`.
 #' @keywords internal
 funnel_limits <- function(params, exposure, thresholds) {
-  n <- exp(seq(log(max(1, min(exposure))), log(max(exposure)),
+  exposure_range <- max(exposure) - min(exposure)
+  step <- if (exposure_range > 0) exposure_range / 250 else 1
+  n <- exp(seq(log(max(1, min(exposure) - step)), log(max(exposure) + step),
                length.out = 200L))
   se <- sqrt(params$phi) * params$sigma / sqrt(n)
   do.call(rbind, lapply(thresholds, function(k) {

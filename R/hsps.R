@@ -21,10 +21,23 @@
 #' visits without any observed attribute are not scored. Funnel exposure
 #' counts observed values only.
 #'
-#' Attributes named in `skewed` are scored on the log scale:
-#' observations and predictions are transformed with `log(x + offset)`, so a
-#' residual is a log ratio and a doubling counts the same at low and high
-#' values. Predictions below 0 are set to 0 with a warning.
+#' @section Attribute settings:
+#' The data type of every attribute follows from its column and `types`; it
+#' sets how observations and predictions are transformed (`transform`) and
+#' how they become a standardized signed residual (`residuals`). Both can be
+#' overridden per attribute; see [attribute_settings()] for the types,
+#' defaults and choices.
+#'
+#' * Skewed attributes are scored on the log scale by default:
+#'   observations and predictions are transformed with `log(x + offset)`,
+#'   so a residual is a log ratio and a doubling counts the same at low and
+#'   high values. `"sqrt"` scores on the square-root scale.
+#' * `residuals = "sd"` divides the difference by the standard deviation of
+#'   the observed values (with `standardize`); `"poisson"` divides it by the
+#'   square root of the predicted count, the default for counts;
+#'   `"deviance"` gives the signed square root of the Poisson deviance.
+#' * Predictions below 0 of attributes that must be non-negative are set to
+#'   0 with a warning; predicted counts below `1e-6` count as `1e-6`.
 #'
 #' @section Categorical attributes:
 #' Factors, logical and character columns are categorical. Ordered factors
@@ -75,14 +88,23 @@
 #'   uncorrelated. Its per-attribute contributions include cross terms and
 #'   can be negative, so [inspect()] ratios and shares are approximate. See
 #'   [deviation_scores_visit()].
-#' @param standardize Divide observations and predictions by the pooled
-#'   standard deviation of each observed attribute, or of each level
-#'   indicator, so attributes measured in different units are comparable.
-#' @param skewed Optional character vector of positive, skewed numeric
-#'   attributes, e.g. most laboratory values.
-#' @param offsets Optional named offsets of skewed attributes for
-#'   `log(x + offset)`; skewed attributes not named get half their smallest
-#'   positive observed value.
+#' @param standardize Divide the residuals of the scoring methods `"sd"`
+#'   and `"brier"` by the pooled standard deviation of each observed
+#'   attribute, or of each level indicator, so attributes measured in
+#'   different units are comparable.
+#' @param types Optional data types named by attribute, e.g.
+#'   `c(alt = "skewed", n_ae = "count")`, see [attribute_settings()].
+#' @param transform In `hsps()`: optional transformations named by
+#'   attribute, overriding the defaults of the data types, see section
+#'   Attribute settings. In `funnel()`: transformation of visit deviation
+#'   scores before the funnel, `"log1p"`, `"log"` or `"none"`; deviation
+#'   scores are right-skewed, and `log1p` tolerates the zero scores of
+#'   direction masks.
+#' @param residuals Optional scoring methods named by attribute, overriding
+#'   the defaults of the data types, see section Attribute settings.
+#' @param offsets Optional named offsets of log-transformed attributes for
+#'   `log(x + offset)`; those not named get half their smallest positive
+#'   observed value.
 #' @param method Scoring method settings from `funnel()` (default) or
 #'   `quantile_threshold()`, see section Scoring methods.
 #'
@@ -121,6 +143,11 @@
 #' # the paper's empirical quantile scoring
 #' scr_ecdf <- hsps(trial, pred, attrs, method = quantile_threshold(q = 0.9))
 #' scr_ecdf
+#'
+#' # cumulative counts scored by Poisson residuals
+#' scr_poisson <- hsps(trial, pred, attrs,
+#'                     types = c(count1 = "cumulative_count"),
+#'                     residuals = c(count1 = "poisson"))
 #' @export
 hsps <- function(data,
                  predictions,
@@ -131,15 +158,18 @@ hsps <- function(data,
                  directions = "two-sided",
                  weight = c("identity", "mahalanobis"),
                  standardize = TRUE,
-                 skewed = NULL,
+                 types = NULL,
+                 transform = NULL,
+                 residuals = NULL,
                  offsets = NULL,
                  method = funnel()) {
   keys <- c(site_id = site_id, subject_id = subject_id, visit = visit)
   ref <- data_ref(data, substitute(data), c(unname(keys), attributes))
   hsps_build(data, predictions, attributes, keys, ref,
              directions = directions, weight = weight,
-             standardize = standardize, skewed = skewed, offsets = offsets,
-             method = method)
+             standardize = standardize, types = types,
+             transform = transform, residuals = residuals,
+             offsets = offsets, method = method)
 }
 
 #' Score data and predictions with a given data reference
@@ -156,17 +186,21 @@ hsps_build <- function(data, predictions, attributes, keys, ref,
                        directions = "two-sided",
                        weight = c("identity", "mahalanobis"),
                        standardize = TRUE,
-                       skewed = NULL,
+                       types = NULL,
+                       transform = NULL,
+                       residuals = NULL,
                        offsets = NULL,
                        method = funnel()) {
   weight <- match.arg(weight)
-  # See ADR-0002, ADR-0003, ADR-0007, ADR-0010, ADR-0013 and ADR-0016.
+  # See ADR-0002, ADR-0003, ADR-0007, ADR-0010, ADR-0013, ADR-0016 and
+  # ADR-0017.
   if (!inherits(method, "qtldeep_method")) {
     stop("`method` must be funnel() or quantile_threshold().",
          call. = FALSE)
   }
   base <- hsps_base(data, predictions, attributes, keys, ref, directions,
-                    weight, standardize, skewed, offsets)
+                    weight, standardize, types, transform, residuals,
+                    offsets)
   scorer <- if (inherits(method, "qtldeep_funnel")) hsps_funnel else hsps_ecdf
   do.call(scorer, c(list(base), unclass(method)))
 }
@@ -178,25 +212,38 @@ hsps_build <- function(data, predictions, attributes, keys, ref,
 #'   `data_ref` and `counts`.
 #' @keywords internal
 hsps_base <- function(data, predictions, attributes, keys, ref, directions,
-                      weight, standardize, skewed = NULL, offsets = NULL) {
+                      weight, standardize, types = NULL, transform = NULL,
+                      residuals = NULL, offsets = NULL) {
   directions <- check_directions(directions, length(attributes))
   names(directions) <- attributes
-  kinds <- attribute_kinds(data, attributes, skewed)
+  kinds <- attribute_kinds(data, attributes, types)
+  settings <- resolve_settings(kinds$types, transform, residuals,
+                               with_loss = FALSE)
   columns <- attribute_columns(kinds$types, kinds$levels)
   if (any(directions[kinds$types == "nominal"] != "two-sided")) {
     stop("Nominal attributes are scored two-sided only.", call. = FALSE)
   }
   m <- merge_predictions(data, predictions, keys, kinds$types, kinds$levels)
-  logged <- log_skewed(m$obs, m$pred, kinds$types, offsets)
-  params <- learn_scoring_params(logged$obs, logged$pred, directions, weight,
-                                 standardize, unname(columns))
-  params$keys <- keys
-  params$weight <- weight
-  params$types <- kinds$types
-  params$levels <- kinds$levels
-  params$columns <- columns
-  params$offset <- logged$offset
-  resid <- sweep(logged$obs - logged$pred, 2L, params$scale, `/`)
+  scaled <- scoring_scale(m$obs, m$pred, settings, offsets)
+  resid <- scoring_residuals(scaled$obs, scaled$pred, settings, columns,
+                             standardize)
+  single <- !columns %in% columns[duplicated(columns)]
+  params <- list(
+    scale = resid$scale,
+    Sigma = if (weight == "mahalanobis") {
+      stats::cov(direction_mask(resid$residuals[, single, drop = FALSE],
+                                directions[columns[single]]),
+                 use = "pairwise.complete.obs")
+    },
+    keys = keys,
+    weight = weight,
+    types = kinds$types,
+    levels = kinds$levels,
+    columns = columns,
+    settings = settings,
+    offset = scaled$offset
+  )
+  resid <- resid$residuals
   colnames(resid) <- paste0("resid_", names(columns))
   residuals <- cbind(m$ids, as.data.frame(resid))
   rownames(residuals) <- NULL
@@ -275,6 +322,7 @@ print_hsps_header <- function(x, settings) {
   cat("  ", settings, "\n", sep = "")
   cat("  sites:", x$counts[["sites"]], "| patients:",
       x$counts[["patients"]], "| visits:", x$counts[["visits"]], "\n")
+  print_settings(x$params$settings)
   offset <- x$params$offset
   if (length(offset) > 0L) {
     cat("  log scale:", paste0(names(offset), " (offset ",

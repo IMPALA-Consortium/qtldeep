@@ -69,6 +69,34 @@ test_that("cumulative count data averages counts as given over patients still on
   expect_equal(cc$study$cum_obs, c(4 / 3, 2))
 })
 
+test_that("counts per visit are accumulated in cumulative count plots (#19)", {
+  # Strategy: one participant with 1, 0 and 2 events at three visits.
+  # Accumulated, the plotted counts are 1, 1 and 3. Typed as a count per
+  # visit, an attribute is accumulated by default; the plot of a scored
+  # count builds.
+
+  # Events per visit of one participant
+  obs <- data.frame(site_id = "a", patient_id = "p1", visit = 1:3,
+                    value = c(1, 0, 2))
+  # Accumulate the counts
+  cc <- qtldeep:::cumcount_data(obs, accumulate = TRUE)
+  # Cumulative counts per visit
+  cumulative <- cc$patients %>%
+    pull(cum_obs)
+  expect_equal(cumulative, c(1, 1, 3))
+
+  # Simulated study with adverse event counts per visit (ae)
+  simulated <- make_scoring_data()
+  data <- simulated$data
+  pred <- simulated$pred
+  # Score ae as a count per visit
+  scr <- hsps(data, pred, attributes = c("lab", "ae"),
+              types = c(ae = "count"))
+  # The cumulative count plot accumulates ae and builds
+  expect_plot_builds(plot(scr, "cumcounts", attribute = "ae",
+                          predictions = pred))
+})
+
 test_that("plot cumcounts selects site_id, then flagged, then top sites", {
   simulated <- make_scoring_data(n_sites = 30L)
   data <- simulated$data

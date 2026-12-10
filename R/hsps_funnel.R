@@ -207,8 +207,9 @@ print.hsps_funnel <- function(x, ...) {
 #' * `"spaghetti"`: patient trajectories of a data column, see the
 #'   `values_from`, `flags_from` and `show_predicted` options.
 #' * `"cumcounts"`: cumulative counts per site and patient, as in
-#'   `{simaerep}`, with the expected count from `predictions`. The attribute
-#'   holds cumulative counts per participant.
+#'   `{simaerep}`, with the expected count from `predictions`. Attributes of
+#'   type `"count"` are accumulated per participant, others plotted as
+#'   given; set `accumulate` to change this.
 #'
 #' Plots of raw values (`"spaghetti"`, `"cumcounts"`) read the data used for
 #' scoring through its [hsps_dataref] and need a numeric, ordinal or binary
@@ -226,7 +227,7 @@ print.hsps_funnel <- function(x, ...) {
 #'   `FALSE`; `"auto"` uses log10 when exposure spans at least one order of
 #'   magnitude), `label_flagged`, `site_id`, `attributes` for the funnels;
 #'   `values_from`, `flags_from`, `site_id`, `colour_by`, `show_predicted`
-#'   for `"spaghetti"`; `attribute`, `site_id`, `n_sites` for
+#'   for `"spaghetti"`; `attribute`, `site_id`, `n_sites`, `accumulate` for
 #'   `"cumcounts"`.
 #'
 #' @return A `ggplot` object, or a patchwork object for `"cumcounts"`.

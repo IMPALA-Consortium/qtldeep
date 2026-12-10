@@ -496,7 +496,7 @@ test_that("a site with doubled values of a skewed attribute is flagged high (#12
     mutate(alt = if_else(site_id == "site01", alt * 2, alt))
   # Score with ALT declared positive and skewed
   scr <- hsps(data, pred, attributes = c("lab", "ae", "alt"),
-              skewed = "alt")
+              types = c(alt = "skewed"))
 
   # ALT flag of site01
   site01_alt_flag <- scr$attribute_scores %>%

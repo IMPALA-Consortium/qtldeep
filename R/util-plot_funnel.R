@@ -151,9 +151,21 @@ funnel_plot_base <- function(df, lim, mu, log_x, label_flagged,
   df$flag <- factor(df$flag, levels = -2:2)
   lim$limit_type <- ifelse(abs(lim$threshold) >= max(abs(lim$threshold)),
                            "outer", "inner")
+  # The centre line spans the same exposures as the limits.
+  if ("panel" %in% names(mu)) {
+    exposures <- split(lim$exposure, lim$panel)[mu$panel]
+  } else {
+    exposures <- list(lim$exposure)
+  }
+  mu$exposure_min <- vapply(exposures, min, numeric(1L))
+  mu$exposure_max <- vapply(exposures, max, numeric(1L))
   p <- ggplot2::ggplot(df, ggplot2::aes(.data$exposure, .data$metric)) +
-    ggplot2::geom_hline(data = mu, ggplot2::aes(yintercept = .data$mu),
-                        colour = "grey40") +
+    ggplot2::geom_segment(
+      data = mu,
+      ggplot2::aes(x = .data$exposure_min, xend = .data$exposure_max,
+                   y = .data$mu, yend = .data$mu),
+      colour = "grey40"
+    ) +
     ggplot2::geom_line(
       data = lim,
       ggplot2::aes(.data$exposure, .data$limit,

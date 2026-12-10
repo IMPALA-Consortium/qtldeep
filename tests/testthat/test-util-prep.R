@@ -92,7 +92,7 @@ test_that("skewed attributes are log-transformed and transformed back exactly (#
     mutate(alt = c(0, 10, 40, 100, 20))
   # Fit with alt declared as skewed and apply to the same data
   prep <- prep_fit(data, keys, time = "day", attributes = "alt",
-                   skewed = "alt")
+                   types = c(alt = "skewed"))
   prepared <- prep_apply(prep, data)
 
   # The offset is half the smallest positive value: 10 / 2
@@ -137,9 +137,9 @@ test_that("input that breaks the data requirements is rejected (#10)", {
   # Valid data
   data <- make_prep_data()
   # Prepare data with lab and alt
-  prepare <- function(data, skewed = NULL) {
+  prepare <- function(data, types = NULL) {
     prep_fit(data, keys, time = "day", attributes = c("lab", "alt"),
-             skewed = skewed)
+             types = types)
   }
 
   # The same participant and visit twice
@@ -157,7 +157,7 @@ test_that("input that breaks the data requirements is rejected (#10)", {
   # A negative value of a skewed attribute
   negative <- data %>%
     mutate(alt = if_else(subject_id == "B" & visit == 1, -1, alt))
-  expect_error(prepare(negative, skewed = "alt"),
+  expect_error(prepare(negative, types = c(alt = "skewed")),
                "Negative values")
   # A visit without any observed attribute
   empty_visit <- data %>%
@@ -166,8 +166,8 @@ test_that("input that breaks the data requirements is rejected (#10)", {
   # A skewed attribute that is not numeric
   categorical_alt <- data %>%
     mutate(alt = alt > 15)
-  expect_error(prepare(categorical_alt, skewed = "alt"),
-               "Skewed attributes must be numeric")
+  expect_error(prepare(categorical_alt, types = c(alt = "skewed")),
+               "Numeric types need a numeric column")
 })
 
 test_that("preparation checks columns, types and time", {
@@ -177,16 +177,16 @@ test_that("preparation checks columns, types and time", {
   expect_error(prep_fit(mutate(data, lab = as.Date("2026-01-01") + day),
                         keys, "day", "lab"),
                "must be numeric, logical, factor or character: lab")
-  expect_error(prep_fit(data, keys, "day", "lab", skewed = "nope"),
+  expect_error(prep_fit(data, keys, "day", "lab", types = c(nope = "skewed")),
                "not modelled: nope")
-  expect_error(prep_fit(data, keys, "day", "lab", skewed = TRUE),
-               "character vector")
+  expect_error(prep_fit(data, keys, "day", "lab", types = TRUE),
+               "character vector named by attribute")
   expect_error(prep_fit(mutate(data, day = as.character(day)), keys, "day",
                         "lab"), "must be a date or a numeric study day")
   expect_error(prep_fit(mutate(data, day = if_else(visit == 1, NA, day)),
                         keys, "day", "lab"), "Missing visit date")
   expect_error(prep_fit(mutate(data, alt = 0), keys, "day", "alt",
-                        skewed = "alt"), "no positive values")
+                        types = c(alt = "skewed")), "no positive values")
 })
 
 test_that("dates are counted in days", {
@@ -201,14 +201,42 @@ test_that("dates are counted in days", {
 test_that("preparation prints and validates", {
   data <- make_prep_data()
   prep <- prep_fit(data, keys, "day", c("lab", "alt"),
-                   skewed = "alt")
-  expect_output(print(prep), "alt \\(skewed\\)")
+                   types = c(alt = "skewed"))
+  expect_output(print(prep), "alt +skewed +log")
   expect_output(print(prep), "log offsets: alt = 10")
   prep_continuous <- prep_fit(data, keys, "day", "alt")
   expect_false(any(grepl("log offsets",
                          capture.output(print(prep_continuous)))))
   prep$scale <- NULL
   expect_error(validate_qtldeep_prep(prep), "missing: scale")
+})
+
+test_that("counts keep their scale for the Poisson loss and square roots are reversed", {
+  data <- make_prep_data() %>%
+    mutate(n_ae = c(0, 1, 4, 2, 9))
+  prep <- prep_fit(data, keys, "day", c("lab", "n_ae"),
+                   types = c(n_ae = "count"))
+  prepared <- prep_apply(prep, data)
+  expect_equal(prepared$rows[, "n_ae"], c(0, 1, 4, 2, 9))
+  outputs <- prepared$rows
+  outputs[, "n_ae"] <- log(c(1, 2, 3, 4, 5))
+  back <- prep_inverse(prep, outputs)
+  expect_equal(back %>% pull(n_ae), c(1, 2, 3, 4, 5))
+
+  prep_sqrt <- prep_fit(data, keys, "day", c("lab", "n_ae"),
+                        types = c(n_ae = "count"),
+                        transform = c(n_ae = "sqrt"),
+                        residuals = c(n_ae = "sd"),
+                        loss = c(n_ae = "huber"))
+  prepared_sqrt <- prep_apply(prep_sqrt, data)
+  root <- sqrt(c(0, 1, 4, 2, 9))
+  expect_equal(prepared_sqrt$rows[, "n_ae"], (root - mean(root)) / sd(root))
+  back_sqrt <- prep_inverse(prep_sqrt, prepared_sqrt$rows)
+  expect_equal(back_sqrt %>% pull(n_ae), c(0, 1, 4, 2, 9))
+  negative <- data %>% mutate(n_ae = -1)
+  expect_error(prep_fit(negative, keys, "day", c("lab", "n_ae"),
+                        types = c(n_ae = "count")),
+               "must be non-negative")
 })
 
 test_that("nominal attributes with more levels than the limit are rejected (#18)", {

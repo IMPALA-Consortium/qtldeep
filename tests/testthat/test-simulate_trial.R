@@ -17,3 +17,35 @@ test_that("simulated counts are cumulative and binaries logical", {
   expect_false(any(decreasing))
   expect_type(sim$data %>% pull(bin1), "logical")
 })
+
+test_that("simulated counts are given per visit or cumulatively (#19)", {
+  # Strategy: simulate the same trial twice with the same seed, once with
+  # counts per visit and once with cumulative counts. Summing the counts per
+  # visit of each participant must give the cumulative counts, and the
+  # attribute types say which form was given.
+
+  # The same trial with counts per visit and cumulative counts
+  sim_per_visit <- simulate_trial(n_sites = 3L, subjects_per_site = 2L,
+                                  n_visits = 4L, counts = "per_visit",
+                                  seed = 4)
+  sim_cumulative <- simulate_trial(n_sites = 3L, subjects_per_site = 2L,
+                                   n_visits = 4L, counts = "cumulative",
+                                   seed = 4)
+  # Counts per visit summed per participant
+  summed <- sim_per_visit$data %>%
+    group_by(subject_id) %>%
+    mutate(count1 = cumsum(count1)) %>%
+    ungroup() %>%
+    pull(count1)
+  # equal the cumulative counts
+  expect_equal(summed, sim_cumulative$data %>% pull(count1))
+  # Type of count1 in each simulation
+  per_visit_type <- sim_per_visit$attributes %>%
+    filter(name == "count1") %>%
+    pull(type)
+  cumulative_type <- sim_cumulative$attributes %>%
+    filter(name == "count1") %>%
+    pull(type)
+  expect_equal(per_visit_type, "count")
+  expect_equal(cumulative_type, "cumulative_count")
+})

@@ -18,9 +18,11 @@ binary attribute, or the most likely level of a nominal attribute,
 followed by its level probabilities \verb{<attribute>_<level>}.
 }
 \description{
-Reverses the standardization and, for skewed attributes, the log
-transform: \code{exp(z * scale + center) - offset}. Outputs of binary
-attributes are logits and become probabilities; outputs of nominal
-attributes become a probability per level with the softmax.
+Reverses the standardization and the transformation, e.g.
+\code{exp(z * scale + center) - offset} for \code{"log"}. Outputs of attributes
+trained with the Poisson loss are log expected counts and become
+expected counts. Outputs of binary attributes are logits and become
+probabilities; outputs of nominal attributes become a probability per
+level with the softmax.
 }
 \keyword{internal}

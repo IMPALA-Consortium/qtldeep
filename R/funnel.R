@@ -3,9 +3,6 @@
 #'   amber and upper red, see [flag_z()].
 #' @param exposure Funnel unit: `"visits"` (each visit is a unit) or
 #'   `"patients"` (participant means are the units).
-#' @param transform Transformation of visit deviation scores before the
-#'   funnel: `"log1p"`, `"log"` or `"none"`. Deviation scores are
-#'   right-skewed; `log1p` tolerates the zero scores of direction masks.
 #' @export
 funnel <- function(thresholds = c(-3, -2, 2, 3),
                    exposure = c("visits", "patients"),

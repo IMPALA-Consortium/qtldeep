@@ -68,7 +68,7 @@ scoring and holds its settings.
 
 ```{r lstm, results = "hide"}
 m <- autoencoder(
-  trial, time = "day", attributes = attrs, skewed = skewed,
+  trial, time = "day", attributes = attrs, types = types,
   model = lstm(epochs = 20L, latent_dim = 4L, hidden_dim = 16L),
   seed = 1, verbose = FALSE
 )

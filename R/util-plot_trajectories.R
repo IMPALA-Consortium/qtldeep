@@ -124,8 +124,9 @@ plot_spaghetti <- function(x, values_from = NULL, flags_from = NULL,
 #' Cumulative counts per site and patient
 #'
 #' Recreates the `{simaerep}` study plot for any attribute scored by
-#' [hsps()]; the attribute holds cumulative counts per participant, plotted
-#' as given. The left panel shows the mean cumulative count per
+#' [hsps()]. Counts per visit are accumulated per participant; cumulative
+#' counts are plotted as given. The left panel shows the mean cumulative
+#' count per
 #' site over each patient's visit index (1, 2, ...) against the study mean
 #' (gold); flagged sites are coloured. The right panel has one facet per
 #' selected site with each patient's cumulative count coloured by the
@@ -144,15 +145,19 @@ plot_spaghetti <- function(x, values_from = NULL, flags_from = NULL,
 #' @param attribute Attribute to accumulate.
 #' @param site_id Optional site identifier(s) for the right panel.
 #' @param n_sites Maximum number of sites in the right panel.
+#' @param accumulate Sum the values per participant; by default for
+#'   attributes of type `"count"`.
 #'
 #' @return A `patchwork` object if \pkg{patchwork} is installed, otherwise a
 #'   list of two `ggplot` objects, `study` and `sites`.
 #' @keywords internal
 plot_cumcounts <- function(x, attribute, site_id = NULL, n_sites = 16L,
-                           data = NULL, predictions = NULL,
+                           accumulate = NULL, data = NULL, predictions = NULL,
                            env = parent.frame()) {
   check_single_attribute(attribute, x$attributes)
   check_not_nominal(x, attribute)
+  accumulate <- accumulate %||% identical(x$params$types[[attribute]],
+                                          "count")
   data <- as.data.frame(x$data_ref, data = data, env = env)
   obs <- key_frame(data, x$params$keys)
   obs$value <- attribute_values(x, data, attribute)
@@ -176,7 +181,7 @@ plot_cumcounts <- function(x, attribute, site_id = NULL, n_sites = 16L,
     pred$value <- predictions[[attribute]]
     pred <- pred[pred$site_id %in% selected, , drop = FALSE]
   }
-  cc <- cumcount_data(obs, pred)
+  cc <- cumcount_data(obs, pred, accumulate)
   pa <- x$patient_attribute_scores
   pa <- pa[pa$attribute == attribute, , drop = FALSE]
   cc$patients$flag <- pa$flag[match(cc$patients$patient_id, pa$patient_id)]
@@ -281,21 +286,25 @@ key_frame <- function(data, keys) {
 
 #' Counts per patient, site and study
 #'
-#' @param obs Observed cumulative counts: `site_id`, `patient_id`, `visit`,
-#'   `value`.
+#' @param obs Observed counts: `site_id`, `patient_id`, `visit`, `value`.
 #' @param pred Optional predictions in the same format, e.g. for selected
 #'   sites only.
-#' @return A list with `patients` (observed counts per visit index), `study`
-#'   (mean per visit index) and `site_mean` (observed and, where available,
-#'   predicted mean per site and visit index). Means at visit index `k` use
-#'   the patients with at least `k` visits.
+#' @param accumulate Sum the values per participant; otherwise they are
+#'   cumulative counts already.
+#' @return A list with `patients` (observed cumulative counts per visit
+#'   index), `study` (mean per visit index) and `site_mean` (observed and,
+#'   where available, predicted mean per site and visit index). Means at
+#'   visit index `k` use the patients with at least `k` visits.
 #' @keywords internal
-cumcount_data <- function(obs, pred = NULL) {
+cumcount_data <- function(obs, pred = NULL, accumulate = FALSE) {
   index_visits <- function(df) {
     df <- df[order(df$patient_id, df$visit), , drop = FALSE]
     df$visit_index <- stats::ave(seq_along(df$patient_id), df$patient_id,
                                  FUN = seq_along)
     df$cum <- as.numeric(df$value)
+    if (accumulate) {
+      df$cum <- stats::ave(df$cum, df$patient_id, FUN = cumsum)
+    }
     df
   }
   patients <- index_visits(obs)

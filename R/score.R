@@ -8,10 +8,12 @@
 #' @param data Data to score; if `NULL`, the model's training
 #'   data, looked up by name in `env` (see [hsps_dataref]).
 #' @param env Environment to look up the training data in.
-#' @param skewed,offsets Optional skewed attributes and log offsets, see
-#'   [hsps()]; by default those of the model, so skewed attributes are
-#'   scored on the log scale the model was trained on. `character(0)`
-#'   scores all numeric attributes on the data scale.
+#' @param transform,residuals Optional transformations and scoring methods
+#'   named by attribute, see [attribute_settings()]; by default those stored
+#'   with the model, so attributes are scored on the scale the model was
+#'   trained on.
+#' @param offsets Optional log offsets, see [hsps()]; by default those of
+#'   the model for attributes it log-transformed.
 #' @param ... Passed to [hsps()]: `directions`, `weight`, `standardize` and
 #'   `method`, e.g. `method = quantile_threshold(q = 0.95)`.
 #'
@@ -24,7 +26,9 @@ score <- function(x, ...) {
 #' @rdname score
 #' @export
 score.qtldeep_autoencoder <- function(x, data = NULL, env = parent.frame(),
-                                      skewed = NULL, offsets = NULL, ...) {
+                                      transform = NULL, residuals = NULL,
+                                      offsets = NULL, ...) {
+  # See ADR-0017.
   cols <- c(unname(x$keys), x$time, x$attributes)
   if (is.null(data)) {
     ref <- x$data_ref
@@ -33,10 +37,18 @@ score.qtldeep_autoencoder <- function(x, data = NULL, env = parent.frame(),
     ref <- data_ref(data, substitute(data), cols)
   }
   prep <- x$prep
-  model_skewed <- names(prep$types)[prep$types == "skewed"]
-  skewed <- skewed %||% model_skewed
+  settings <- prep$settings
+  numeric <- settings$type %in% numeric_types
+  model_transform <- stats::setNames(settings$transform, x$attributes)
+  scoring_transform <- model_transform[numeric]
+  scoring_transform[names(transform)] <- transform
+  scoring_residuals <- stats::setNames(settings$residuals, x$attributes)
+  scoring_residuals[names(residuals)] <- residuals
   if (is.null(offsets)) {
-    offsets <- prep$offset[intersect(skewed, model_skewed)]
+    logged <- names(scoring_transform)[
+      scoring_transform == "log" &
+        model_transform[names(scoring_transform)] == "log"]
+    offsets <- prep$offset[logged]
   }
   predictions <- stats::predict(x, newdata = data)
   # Categorical attributes are scored with the levels of the model.
@@ -44,6 +56,7 @@ score.qtldeep_autoencoder <- function(x, data = NULL, env = parent.frame(),
     data[[a]] <- factor(as.character(data[[a]]), levels = prep$levels[[a]],
                         ordered = prep$types[[a]] == "ordinal")
   }
-  hsps_build(data, predictions, x$attributes, x$keys, ref, skewed = skewed,
-             offsets = offsets, ...)
+  hsps_build(data, predictions, x$attributes, x$keys, ref,
+             types = prep$types, transform = scoring_transform,
+             residuals = scoring_residuals, offsets = offsets, ...)
 }

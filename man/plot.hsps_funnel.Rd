@@ -30,7 +30,7 @@ columns used in \code{\link[=hsps]{hsps()}}, on the data scale.}
 \code{FALSE}; \code{"auto"} uses log10 when exposure spans at least one order of
 magnitude), \code{label_flagged}, \code{site_id}, \code{attributes} for the funnels;
 \code{values_from}, \code{flags_from}, \code{site_id}, \code{colour_by}, \code{show_predicted}
-for \code{"spaghetti"}; \code{attribute}, \code{site_id}, \code{n_sites} for
+for \code{"spaghetti"}; \code{attribute}, \code{site_id}, \code{n_sites}, \code{accumulate} for
 \code{"cumcounts"}.}
 }
 \value{
@@ -54,8 +54,9 @@ panel per level.
 \item \code{"spaghetti"}: patient trajectories of a data column, see the
 \code{values_from}, \code{flags_from} and \code{show_predicted} options.
 \item \code{"cumcounts"}: cumulative counts per site and patient, as in
-\code{{simaerep}}, with the expected count from \code{predictions}. The attribute
-holds cumulative counts per participant.
+\code{{simaerep}}, with the expected count from \code{predictions}. Attributes of
+type \code{"count"} are accumulated per participant, others plotted as
+given; set \code{accumulate} to change this.
 }
 
 Plots of raw values (\code{"spaghetti"}, \code{"cumcounts"}) read the data used for

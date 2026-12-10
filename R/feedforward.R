@@ -8,7 +8,7 @@ feedforward <- function(latent_dim = 8L,
                         lr = 1e-3,
                         dropout = 0.2,
                         batch_size = 32L,
-                        loss = "huber",
+                        loss = NULL,
                         huber_delta = 1,
                         device = "cpu") {
   check_loss_settings(loss, huber_delta)

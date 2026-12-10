@@ -34,7 +34,7 @@ column type; nothing has to be encoded:
 
 | Column | Kind | Modelled as | Scored as |
 |---|---|---|---|
-| numeric | continuous (or skewed, see `skewed`) | value | residual |
+| numeric | continuous (or skewed, count, cumulative count; see `types`) | value | residual |
 | logical, or factor/character with 2 levels | binary | probability of the second level (`TRUE`) | observed 0/1 minus probability |
 | factor/character with more levels | nominal | probability per level | one residual per level, pooled into one contribution |
 | ordered factor | ordinal | rank 1 to k | rank minus predicted rank |
@@ -45,7 +45,9 @@ Convert them to factors first, ordered when the levels have an order.
 ## 1. A trial with categorical attributes
 
 `simulate_trial()` gives three continuous attributes and a cumulative count.
-We add three categorical attributes per visit:
+Sites in a real trial differ in size, so we keep between 3 and 30
+participants per site, and participants leave the study after 4 to 8
+visits. We add three categorical attributes per visit:
 
 * `grade`: the adverse event grade, an ordered factor from `none` to
   `severe`. It rises with `cont1`, so a model can learn it from the other
@@ -55,12 +57,26 @@ We add three categorical attributes per visit:
   a nominal factor. Remote visits become more common later in the study.
 
 ```{r data}
-sim <- simulate_trial(n_sites = 30, subjects_per_site = 12, n_visits = 8,
+sim <- simulate_trial(n_sites = 30, subjects_per_site = 30, n_visits = 8,
                       p_cont = 3, p_count = 1, p_binary = 0,
                       anomaly = "none", seed = 7)
 set.seed(7)
+site_sizes <- tibble(
+  site_id = unique(sim$data$site_id),
+  n_subjects = sample(3:30, length(site_id), replace = TRUE)
+)
+subjects <- sim$data |>
+  distinct(site_id, subject_id) |>
+  left_join(site_sizes, by = "site_id") |>
+  filter(row_number() <= n_subjects, .by = site_id) |>
+  mutate(last_visit = sample(4:8, n(), replace = TRUE)) |>
+  select(subject_id, last_visit)
+
 grade_levels <- c("none", "mild", "moderate", "severe")
 trial <- sim$data |>
+  inner_join(subjects, by = "subject_id") |>
+  filter(visit <= last_visit) |>
+  select(-last_visit) |>
   mutate(
     grade = cut(cont1 + rnorm(n(), sd = 0.5), c(-Inf, 0.5, 1.5, 2.5, Inf),
                 labels = grade_levels, ordered_result = TRUE),
@@ -122,17 +138,27 @@ directions <- c("two-sided", "two-sided", "two-sided", "under", "under",
 
 ## 3. Fit the autoencoder
 
-`autoencoder()` derives the kind of every attribute from its column. Printing
-the model shows the kinds and the losses: Huber for numeric and ordinal
-attributes, the binary cross-entropy for `dose_reduced` and the
-cross-entropy over the levels for `visit_mode`.
+`autoencoder()` derives the kind of every categorical attribute from its
+column; the data type of numeric attributes is given in `types`, here
+`count1` as a cumulative count. Each type sets how the attribute is
+transformed, trained and scored. `attribute_settings()` shows the result
+before fitting: Huber for numeric and ordinal attributes, the binary
+cross-entropy for `dose_reduced` and the cross-entropy over the levels for
+`visit_mode`.
+
+```{r settings}
+types <- c(count1 = "cumulative_count")
+attribute_settings(trial, attrs, types = types)
+```
 
 ```{r fit, results = "hide"}
-m <- autoencoder(trial, time = "day", attributes = attrs,
+m <- autoencoder(trial, time = "day", attributes = attrs, types = types,
                  model = lstm(epochs = 30L, latent_dim = 4L,
                               hidden_dim = 16L),
                  seed = 1, verbose = FALSE)
 ```
+
+The printed model shows the same settings:
 
 ```{r print-model}
 m
@@ -164,8 +190,17 @@ scr <- score(m, directions = directions)
 scr
 ```
 
-The attribute scores have one row per site and attribute, and per level for
-`visit_mode`. For the three injected sites:
+The site funnel shows each site's mean visit deviation score against its
+number of visits. Small sites need a larger deviation to be flagged:
+
+```{r site-funnel}
+plot(scr, "site_funnel")
+```
+
+Only `S011` stands out overall. The other two injected sites deviate on a
+single attribute, which barely moves their overall score; the attribute
+scores find them. They have one row per site and attribute, and per level
+for `visit_mode`. For the three injected sites:
 
 ```{r attribute-scores}
 injected <- tibble(
@@ -178,8 +213,7 @@ scr$attribute_scores |>
 ```
 
 All three are flagged on the injected side: `S004` low on `grade`, `S020`
-low on `dose_reduced`, and `S011` high on `phone` and low on `clinic` and
-`remote`.
+low on `dose_reduced`, and `S011` high on `phone` and low on `clinic`.
 
 The attribute funnel of `visit_mode` has one panel per level, so it shows
 which level a site over- or under-reports:

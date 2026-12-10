@@ -4,7 +4,7 @@
 \alias{check_prep_data}
 \title{Check data against the data requirements}
 \usage{
-check_prep_data(data, keys, time, attributes, types)
+check_prep_data(data, keys, time, attributes, settings)
 }
 \arguments{
 \item{data}{Data frame with one row per participant and visit.}
@@ -15,7 +15,7 @@ check_prep_data(data, keys, time, attributes, types)
 
 \item{attributes}{Attribute columns.}
 
-\item{types}{Data type of every attribute.}
+\item{settings}{Settings of every attribute, see \code{\link[=resolve_settings]{resolve_settings()}}.}
 }
 \value{
 \code{data}, invisibly; errors name the offending participants and

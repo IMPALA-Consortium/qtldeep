@@ -8,10 +8,10 @@
 #' @param dropout Dropout rate.
 #' @param batch_size Training batch size: participants for `lstm()`, visits
 #'   for `feedforward()`.
-#' @param loss Reconstruction loss of numeric and ordinal attributes,
-#'   `"huber"` or `"mse"` (squared error) for all of them, or a vector named
-#'   by attribute overriding the default, e.g. `c(alt = "mse")`. Binary and
-#'   nominal attributes always use cross-entropy.
+#' @param loss Optional training loss overrides: one loss for all numeric
+#'   and ordinal attributes, or a vector named by attribute, e.g.
+#'   `c(alt = "mse", n_ae = "poisson")`. `NULL` uses the defaults of the
+#'   data types, see section Attribute settings.
 #' @param huber_delta Huber threshold in standard deviations; smaller errors
 #'   are squared, larger ones grow linearly.
 #' @param reverse Reconstruct each sequence in reverse order.
@@ -28,7 +28,7 @@ lstm <- function(latent_dim = 16L,
                  lr = 1e-3,
                  dropout = 0.2,
                  batch_size = 16L,
-                 loss = "huber",
+                 loss = NULL,
                  huber_delta = 1,
                  reverse = TRUE,
                  aux_outcome = NULL,
@@ -54,7 +54,7 @@ check_loss_settings <- function(loss, huber_delta) {
   unsupported <- setdiff(loss, loss_valid)
   if (length(unsupported) > 0L) {
     stop("Unsupported losses: ", paste(unsupported, collapse = ", "),
-         "; use \"huber\" or \"mse\".", call. = FALSE)
+         call. = FALSE)
   }
   if (!is.numeric(huber_delta) || length(huber_delta) != 1L ||
       !(huber_delta > 0)) {

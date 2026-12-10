@@ -80,7 +80,7 @@ object; it holds scores only, not the model.
 
 ```{r lstm, results = "hide"}
 m <- autoencoder(
-  trial, time = "day", attributes = attrs, skewed = skewed,
+  trial, time = "day", attributes = attrs, types = types,
   model = lstm(epochs = 20L, latent_dim = 4L, hidden_dim = 16L),
   seed = 1, verbose = FALSE
 )
@@ -220,7 +220,7 @@ observation scale.
 
 Each attribute gets its own model from visit, age and sex: linear models for
 the labs and a Poisson GLM for the cumulative AE count. ALT and AST are
-modelled on the log scale and predicted back with `exp()`; `skewed` tells
+modelled on the log scale and predicted back with `exp()`; `types` tells
 `hsps()` to score them on the log scale as well. The model never sees the
 value it predicts, so a site that reports fewer AEs than expected for its
 participants leaves a negative residual.
@@ -244,7 +244,7 @@ pred_glm <- trial |>
     cum_ae = predict(m_ae, newdata = trial, type = "response")
   )
 
-scr_glm <- hsps(trial, pred_glm, attributes = attrs, skewed = skewed,
+scr_glm <- hsps(trial, pred_glm, attributes = attrs, types = types,
                 directions = directions, method = scoring)
 scr_glm
 ```
@@ -288,7 +288,7 @@ pred_pca <- trial |>
   select(-all_of(attrs)) |>
   bind_cols(as_tibble(rec))
 
-scr_pca <- hsps(trial, pred_pca, attributes = attrs, skewed = skewed,
+scr_pca <- hsps(trial, pred_pca, attributes = attrs, types = types,
                 directions = directions, method = scoring)
 plot(scr_pca, "site_funnel")
 ```

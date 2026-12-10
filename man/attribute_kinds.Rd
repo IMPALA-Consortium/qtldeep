@@ -4,24 +4,26 @@
 \alias{attribute_kinds}
 \title{Data types of attributes}
 \usage{
-attribute_kinds(data, attributes, skewed = NULL)
+attribute_kinds(data, attributes, types = NULL)
 }
 \arguments{
 \item{data}{Data frame.}
 
 \item{attributes}{Attribute columns.}
 
-\item{skewed}{Optional names of positive, skewed numeric attributes.}
+\item{types}{Optional data types named by attribute.}
 }
 \value{
 A list with \code{types}, the data type named by attribute, and
 \code{levels}, the levels of every categorical attribute.
 }
 \description{
-Derives the data type of every attribute from its column: numeric
-attributes are \code{"continuous"}, or \code{"skewed"} when named in \code{skewed};
-ordered factors are \code{"ordinal"}; other factors, character and logical
-columns are \code{"binary"} with two levels and \code{"nominal"} with more.
+Derives the data type of every attribute from its column and \code{types}:
+numeric attributes are \code{"continuous"} unless \code{types} names them
+\code{"skewed"}, \code{"count"} or \code{"cumulative_count"}; ordered factors are
+\code{"ordinal"}; other factors, character and logical columns are \code{"binary"}
+with two levels and \code{"nominal"} with more. An ordered factor typed
+\code{"binary"} or \code{"nominal"} is treated as unordered.
 }
 \details{
 Levels are the factor levels, \code{FALSE} and \code{TRUE} for logical columns and

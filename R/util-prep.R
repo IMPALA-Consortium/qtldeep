@@ -4,11 +4,10 @@
 #' standardized and how time is scaled. The result is stored with the model
 #' and reapplied unchanged to new data with [prep_apply()].
 #'
-#' * `"continuous"` attributes are standardized.
-#' * `"skewed"` (positive and skewed) attributes are log-transformed,
-#'   `log(x + offset)`, before standardization. The offset is half the
-#'   smallest positive training value, so zeros, also in new data, stay
-#'   finite.
+#' * Numeric attributes are transformed (`"log"`: `log(x + offset)` with
+#'   half the smallest positive training value as offset, so zeros stay
+#'   finite; `"sqrt"`; `"none"`) and standardized. Attributes trained with
+#'   the Poisson loss keep their counts.
 #' * `"ordinal"` attributes are coded by rank and standardized.
 #' * `"binary"` attributes are coded 0 and 1, `"nominal"` attributes as one
 #'   indicator per level; neither is standardized.
@@ -19,16 +18,20 @@
 #' @param keys Named identifier columns: `site_id`, `subject_id`, `visit`.
 #' @param time Column with the visit date or study day.
 #' @param attributes Attribute columns.
-#' @param skewed Optional names of positive, skewed numeric attributes.
+#' @param types,transform,residuals Optional data types and overrides named
+#'   by attribute, see [attribute_settings()].
+#' @param loss Optional loss overrides, see [resolve_loss()].
 #' @param max_levels Largest number of levels of a nominal attribute.
 #' @return A `qtldeep_prep` object.
 #' @keywords internal
-prep_fit <- function(data, keys, time, attributes, skewed = NULL,
+prep_fit <- function(data, keys, time, attributes, types = NULL,
+                     transform = NULL, residuals = NULL, loss = NULL,
                      max_levels = 7L) {
-  # See ADR-0011 and ADR-0016.
-  kinds <- attribute_kinds(data, attributes, skewed)
+  # See ADR-0011, ADR-0016 and ADR-0017.
+  kinds <- attribute_kinds(data, attributes, types)
   types <- kinds$types
   levels <- kinds$levels
+  settings <- resolve_settings(types, transform, residuals, loss)
   if (!is.numeric(max_levels) || length(max_levels) != 1L ||
       !(max_levels >= 3)) {
     stop("`max_levels` must be a single number of at least 3.",
@@ -41,7 +44,7 @@ prep_fit <- function(data, keys, time, attributes, skewed = NULL,
          paste0(names(too_many), " (", too_many, ")", collapse = ", "),
          "; group the levels or raise `max_levels`.", call. = FALSE)
   }
-  check_prep_data(data, keys, time, attributes, types)
+  check_prep_data(data, keys, time, attributes, settings)
   columns <- attribute_columns(types, levels)
   level_columns <- names(columns)[types[columns] == "nominal"]
   clash <- intersect(level_columns, names(data))
@@ -49,43 +52,46 @@ prep_fit <- function(data, keys, time, attributes, skewed = NULL,
     stop("Level columns of nominal attributes clash with data columns: ",
          paste(clash, collapse = ", "), call. = FALSE)
   }
+  transform <- stats::setNames(settings$transform, attributes)
   x <- encode_attributes(data, types, levels)
-  skewed <- names(types)[types == "skewed"]
+  logged <- attributes[transform == "log"]
   offset <- stats::setNames(rep(0, length(attributes)), attributes)
-  for (a in skewed) {
+  for (a in logged) {
     positive <- x[!is.na(x[, a]) & x[, a] > 0, a]
     if (length(positive) == 0L) {
-      stop("Skewed attribute `", a, "` has no positive values.",
+      stop("Log-transformed attribute `", a, "` has no positive values.",
            call. = FALSE)
     }
     offset[[a]] <- min(positive) / 2
   }
-  x[, skewed] <- log(sweep(x[, skewed, drop = FALSE], 2L, offset[skewed],
-                           `+`))
-  standardized <- types[columns] %in% c("continuous", "skewed", "ordinal")
+  prep <- list(attributes = attributes, types = types, transform = transform,
+               offset = offset)
+  x <- transform_values(prep, x)
+  loss <- stats::setNames(settings$loss, attributes)
+  standardized <- types[columns] %in% c(numeric_types, "ordinal") &
+    loss[columns] != "poisson"
   center <- colMeans(x, na.rm = TRUE)
   scale <- apply(x, 2L, stats::sd, na.rm = TRUE)
   scale[!is.finite(scale) | scale <= 0] <- 1
-  # Missing categorical values are filled with the training share.
+  # Unstandardized columns are filled with the training mean or share.
   fill <- ifelse(standardized, 0, center)
   fill[!is.finite(fill)] <- 0
   center[!standardized] <- 0
   scale[!standardized] <- 1
   days <- prep_days(data[[time]], data[[keys[["subject_id"]]]])
-  validate_qtldeep_prep(new_qtldeep_prep(list(
-    attributes = attributes,
-    types = types,
+  validate_qtldeep_prep(new_qtldeep_prep(c(prep, list(
     levels = levels,
+    settings = settings,
+    loss = loss,
     columns = columns,
     keys = keys,
     time = time,
-    offset = offset,
     center = center,
     scale = scale,
     fill = fill,
     time_scale = max(1, days$since_first),
     max_len = max(table(data[[keys[["subject_id"]]]]))
-  )))
+  ))))
 }
 
 #' Apply a fitted data preparation
@@ -117,7 +123,7 @@ prep_fit <- function(data, keys, time, attributes, skewed = NULL,
 prep_apply <- function(prep, data) {
   keys <- prep$keys
   attributes <- prep$attributes
-  check_prep_data(data, keys, prep$time, attributes, prep$types)
+  check_prep_data(data, keys, prep$time, attributes, prep$settings)
   subject_col <- keys[["subject_id"]]
   data <- data[order(data[[subject_col]], as.numeric(data[[prep$time]])), ,
                drop = FALSE]
@@ -150,6 +156,7 @@ prep_apply <- function(prep, data) {
   list(
     data = data,
     types = prep$types,
+    loss = prep$loss,
     columns = prep$columns,
     rows = x,
     rows_mask = 1 * observed,
@@ -169,10 +176,12 @@ prep_apply <- function(prep, data) {
 
 #' Return model outputs to the data scale
 #'
-#' Reverses the standardization and, for skewed attributes, the log
-#' transform: `exp(z * scale + center) - offset`. Outputs of binary
-#' attributes are logits and become probabilities; outputs of nominal
-#' attributes become a probability per level with the softmax.
+#' Reverses the standardization and the transformation, e.g.
+#' `exp(z * scale + center) - offset` for `"log"`. Outputs of attributes
+#' trained with the Poisson loss are log expected counts and become
+#' expected counts. Outputs of binary attributes are logits and become
+#' probabilities; outputs of nominal attributes become a probability per
+#' level with the softmax.
 #'
 #' @param prep A `qtldeep_prep` object.
 #' @param z Matrix of model outputs, one column per encoded column.
@@ -187,9 +196,8 @@ prep_inverse <- function(prep, z) {
   out <- list()
   for (a in prep$attributes) {
     type <- prep$types[[a]]
-    if (type == "skewed") {
-      out[[a]] <- exp(x[, a]) - prep$offset[[a]]
-    } else if (type == "binary") {
+    transform <- prep$transform[[a]]
+    if (type == "binary") {
       out[[a]] <- stats::plogis(x[, a])
     } else if (type == "nominal") {
       level_columns <- names(prep$columns)[prep$columns == a]
@@ -203,11 +211,34 @@ prep_inverse <- function(prep, z) {
       for (j in seq_along(level_columns)) {
         out[[level_columns[j]]] <- probability[, j]
       }
+    } else if (prep$loss[[a]] == "poisson") {
+      out[[a]] <- exp(x[, a])
+    } else if (transform == "log") {
+      out[[a]] <- exp(x[, a]) - prep$offset[[a]]
+    } else if (transform == "sqrt") {
+      out[[a]] <- pmax(x[, a], 0)^2
     } else {
       out[[a]] <- x[, a]
     }
   }
   data.frame(out, check.names = FALSE)
+}
+
+#' Transform encoded attribute values
+#'
+#' @param prep A `qtldeep_prep` object or a list with `attributes`,
+#'   `transform` and `offset`.
+#' @param x Matrix of encoded attribute values, see [encode_attributes()].
+#' @return `x` with `"log"` attributes as `log(x + offset)` and `"sqrt"`
+#'   attributes as `sqrt(x)`.
+#' @keywords internal
+transform_values <- function(prep, x) {
+  logged <- prep$attributes[prep$transform == "log"]
+  x[, logged] <- log(sweep(x[, logged, drop = FALSE], 2L,
+                           prep$offset[logged], `+`))
+  rooted <- prep$attributes[prep$transform == "sqrt"]
+  x[, rooted] <- sqrt(x[, rooted])
+  x
 }
 
 #' Transform and standardize encoded attribute values
@@ -217,9 +248,7 @@ prep_inverse <- function(prep, z) {
 #' @return The standardized matrix; missing values stay missing.
 #' @keywords internal
 prep_transform <- function(prep, x) {
-  skewed <- names(prep$types)[prep$types == "skewed"]
-  x[, skewed] <- log(sweep(x[, skewed, drop = FALSE], 2L,
-                           prep$offset[skewed], `+`))
+  x <- transform_values(prep, x)
   sweep(sweep(x, 2L, prep$center, `-`), 2L, prep$scale, `/`)
 }
 
@@ -242,11 +271,11 @@ prep_days <- function(time, subjects) {
 #' Check data against the data requirements
 #'
 #' @inheritParams prep_fit
-#' @param types Data type of every attribute.
+#' @param settings Settings of every attribute, see [resolve_settings()].
 #' @return `data`, invisibly; errors name the offending participants and
 #'   visits.
 #' @keywords internal
-check_prep_data <- function(data, keys, time, attributes, types) {
+check_prep_data <- function(data, keys, time, attributes, settings) {
   # See ADR-0009.
   stopifnot(is.data.frame(data))
   missing_cols <- setdiff(c(unname(keys), time, attributes), names(data))
@@ -254,7 +283,7 @@ check_prep_data <- function(data, keys, time, attributes, types) {
     stop("The data is missing columns: ",
          paste(missing_cols, collapse = ", "), call. = FALSE)
   }
-  numeric_attributes <- attributes[types %in% c("continuous", "skewed")]
+  numeric_attributes <- attributes[settings$type %in% numeric_types]
   not_numeric <- numeric_attributes[
     !vapply(data[numeric_attributes], is.numeric, logical(1L))]
   if (length(not_numeric) > 0L) {
@@ -283,9 +312,10 @@ check_prep_data <- function(data, keys, time, attributes, types) {
   same_time <- duplicated(paste0(subjects, "/", as.numeric(time_values)))
   stop_rows("Visits of a participant on the same date or study day",
             same_time)
-  skewed <- attributes[types == "skewed"]
-  negative <- rowSums(as.matrix(data[skewed]) < 0, na.rm = TRUE) > 0L
-  stop_rows("Negative values of skewed attributes", negative)
+  non_negative <- attributes[non_negative_settings(settings)]
+  negative <- rowSums(as.matrix(data[non_negative]) < 0, na.rm = TRUE) > 0L
+  stop_rows("Negative values of attributes that must be non-negative",
+            negative)
   stop_rows("Visits without any observed attribute",
             rowSums(!is.na(data[attributes])) == 0L)
   invisible(data)
@@ -294,12 +324,11 @@ check_prep_data <- function(data, keys, time, attributes, types) {
 #' @export
 print.qtldeep_prep <- function(x, ...) {
   cat("Data preparation (qtldeep)\n")
-  cat("  attributes:", paste0(x$attributes, " (", x$types, ")",
-                              collapse = ", "), "\n")
-  skewed <- x$types == "skewed"
-  if (any(skewed)) {
-    cat("  log offsets:", paste0(x$attributes[skewed], " = ",
-                                 signif(x$offset[skewed], 3),
+  print_settings(x$settings)
+  logged <- x$transform == "log"
+  if (any(logged)) {
+    cat("  log offsets:", paste0(x$attributes[logged], " = ",
+                                 signif(x$offset[logged], 3),
                                  collapse = ", "), "\n")
   }
   for (a in names(x$levels)) {
@@ -319,9 +348,9 @@ new_qtldeep_prep <- function(x) {
 
 #' @rdname qtldeep-classes
 validate_qtldeep_prep <- function(x) {
-  check_fields(x, c("attributes", "types", "levels", "columns", "keys",
-                    "time", "offset", "center", "scale", "fill",
-                    "time_scale", "max_len"),
+  check_fields(x, c("attributes", "types", "transform", "loss", "settings",
+                    "levels", "columns", "keys", "time", "offset", "center",
+                    "scale", "fill", "time_scale", "max_len"),
                "qtldeep_prep")
   x
 }
