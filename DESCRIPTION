@@ -27,6 +27,7 @@ Imports:
 Suggests:
     clindata,
     dplyr,
+    ggalluvial,
     gsm.core,
     knitr,
     patchwork,

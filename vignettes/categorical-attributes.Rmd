@@ -11,6 +11,7 @@ vignette: >
 run <- requireNamespace("dplyr", quietly = TRUE) &&
   requireNamespace("tidyr", quietly = TRUE) &&
   torch::torch_is_installed()
+run_alluvial <- run && requireNamespace("ggalluvial", quietly = TRUE)
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
                       fig.height = 4.5, eval = run)
 ```
@@ -24,7 +25,6 @@ cat("> This vignette needs dplyr, tidyr and the torch backend",
 library(qtldeep)
 library(dplyr)
 library(tidyr)
-library(ggplot2)
 ```
 
 Trial data are not only numbers. An adverse event grade, whether a dose
@@ -237,16 +237,32 @@ plot(scr, "site_attribute_funnel", attributes = c("grade", "dose_reduced"))
 inspect(scr, site_id = mode_site)
 ```
 
-Trajectories and cumulative count plots work for binary and ordinal
-attributes, plotted as their codes (0/1, rank). A nominal attribute has no
-single value per visit; use its level funnels instead.
+## 6. Levels over visits
 
-```{r spaghetti, fig.height = 3.5}
-plot(scr, "spaghetti", flags_from = "grade", site_id = grade_site) +
-  labs(y = "Grade (rank)")
+The alluvial plot shows how patients move between the levels of a binary,
+nominal or ordinal attribute from visit to visit. Sites flagged for the
+attribute get their own facet; all other sites are pooled into the last
+facet for comparison. It needs the ggalluvial package.
+
+`S004` records lower grades than the other sites:
+
+```{r alluvial-grade, fig.height = 4, eval = run_alluvial}
+plot(scr, "alluvial", attribute = "grade")
 ```
 
-## 6. Bring your own model
+`S020` never records a dose reduction:
+
+```{r alluvial-dose, fig.height = 4, eval = run_alluvial}
+plot(scr, "alluvial", attribute = "dose_reduced")
+```
+
+`S011` records many phone visits:
+
+```{r alluvial-mode, fig.height = 4, eval = run_alluvial}
+plot(scr, "alluvial", attribute = "visit_mode")
+```
+
+## 7. Bring your own model
 
 `hsps()` scores predictions from any model. For categorical attributes they
 are probabilities:
@@ -257,10 +273,15 @@ are probabilities:
   visit;
 * ordinal: one column with the predicted rank.
 
-A simple model predicts every attribute by its study mean, or share, at each
-visit:
+Here a regression per attribute predicts the categorical attributes: a
+linear model predicts the grade rank from `cont1` and a logistic regression
+the probability of a dose reduction from the grade. The other attributes
+are predicted by their study mean, or share, at each visit. The scorer
+takes the same `types` and overrides as `autoencoder()`, here the
+cumulative count and Pearson residuals for `dose_reduced`, and prints the
+settings it used:
 
-```{r shares}
+```{r regression}
 mode_shares <- trial |>
   count(visit, visit_mode) |>
   mutate(share = n / sum(n), .by = visit) |>
@@ -268,34 +289,33 @@ mode_shares <- trial |>
   pivot_wider(names_from = visit_mode, values_from = share,
               names_prefix = "visit_mode_", values_fill = 0)
 
-pred_shares <- trial |>
-  mutate(
-    across(c(cont1, cont2, cont3, count1), \(x) mean(x)),
-    grade = mean(as.integer(grade)),
-    dose_reduced = mean(dose_reduced),
-    .by = visit
-  ) |>
-  select(-visit_mode) |>
-  left_join(mode_shares, by = "visit")
+grade_model <- lm(as.integer(grade) ~ cont1, data = trial)
+dose_model <- glm(dose_reduced ~ grade, family = binomial, data = trial)
 
-pred_shares |>
-  select(subject_id, visit, grade, dose_reduced, starts_with("visit_mode")) |>
-  head()
+pred_regression <- trial |>
+  mutate(across(c(cont1, cont2, cont3, count1), \(x) mean(x)),
+         .by = visit) |>
+  select(-visit_mode) |>
+  left_join(mode_shares, by = "visit") |>
+  mutate(
+    grade = predict(grade_model, newdata = trial),
+    dose_reduced = predict(dose_model, newdata = trial, type = "response")
+  )
+
+scr_regression <- hsps(trial, pred_regression, attributes = attrs,
+                       directions = directions, types = types,
+                       residuals = c(dose_reduced = "pearson"))
+scr_regression
 ```
 
-```{r shares-score}
-scr_shares <- hsps(trial, pred_shares, attributes = attrs,
-                   directions = directions)
-scr_shares$attribute_scores |>
+```{r regression-score}
+scr_regression$attribute_scores |>
   semi_join(injected, by = c("site_id", "attribute")) |>
   select(site_id, attribute, level, metric, z, flag)
 ```
 
-The shares find the phone visits and the missing dose reductions as well,
-but not the under-grading: they do not know that grades follow `cont1`, so
-lower grades at one site disappear in the variation between participants.
-The autoencoder predicts each grade from the other attributes of the visit
-and finds it.
+All three injected anomalies are found, the under-grading at `S004`
+because grades are predicted from `cont1`.
 
 ## Assumptions
 

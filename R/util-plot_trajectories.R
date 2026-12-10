@@ -269,6 +269,87 @@ plot_cumcounts <- function(x, attribute, site_id = NULL, n_sites = 16L,
   patchwork::wrap_plots(left, right, widths = c(1, 2))
 }
 
+#' Categorical levels over visits as an alluvial plot
+#'
+#' Shows how patients move between the levels of a binary, nominal or
+#' ordinal attribute from visit to visit. Each selected site gets its own
+#' facet, labelled with its z-score and number of patients; all other sites
+#' are pooled into a last facet for comparison. Missing values are shown as
+#' the level `"missing"`. The z-score of a nominal attribute is the one of
+#' its most extreme level.
+#'
+#' Sites are selected in this order: `site_id` if given, otherwise the sites
+#' flagged for `attribute`, otherwise the `n_sites` sites with the largest
+#' absolute z-score. Needs \pkg{ggalluvial}.
+#'
+#' @inheritParams plot.hsps_funnel
+#' @param attribute Binary, nominal or ordinal attribute.
+#' @param site_id Optional site identifier(s), one facet per site.
+#' @param n_sites Maximum number of selected sites.
+#'
+#' @return A `ggplot` object.
+#' @keywords internal
+plot_alluvial <- function(x, attribute, site_id = NULL, n_sites = 6L,
+                          data = NULL, env = parent.frame()) {
+  check_single_attribute(attribute, x$attributes)
+  type <- x$params$types[[attribute]]
+  if (!type %in% c("binary", "nominal", "ordinal")) {
+    stop("Alluvial plots need a binary, nominal or ordinal attribute; `",
+         attribute, "` is ", type, ". Use \"spaghetti\" or \"cumcounts\".",
+         call. = FALSE)
+  }
+  if (!requireNamespace("ggalluvial", quietly = TRUE)) {
+    stop("Install ggalluvial for alluvial plots.", call. = FALSE) # nocov
+  }
+  data <- as.data.frame(x$data_ref, data = data, env = env)
+  obs <- key_frame(data, x$params$keys)
+  level <- as.character(data[[attribute]])
+  level[is.na(level)] <- "missing"
+  levels <- x$params$levels[[attribute]]
+  obs$level <- factor(level, levels = c(levels, "missing"))
+  obs$level <- droplevels(obs$level)
+  obs$visit <- factor(obs$visit, levels = sort(unique(obs$visit)))
+
+  # Nominal attributes have one row per level; keep each site's most extreme.
+  az <- x$attribute_scores
+  az <- az[az$attribute == attribute, , drop = FALSE]
+  az <- az[order(-abs(az$z)), , drop = FALSE]
+  flagged <- unique(az$site_id[az$flag != 0L])
+  sites <- az[!duplicated(az$site_id), c("site_id", "z"), drop = FALSE]
+  if (!is.null(site_id)) {
+    check_site_id(site_id, sites$site_id)
+    selected <- site_id
+  } else {
+    selected <- utils::head(if (length(flagged)) flagged else sites$site_id,
+                            n_sites)
+  }
+
+  is_selected <- obs$site_id %in% selected
+  facet <- site_facets(obs$site_id[is_selected], selected, sites,
+                       obs$patient_id[is_selected])
+  labels <- levels(facet)
+  obs$facet <- NA_character_
+  obs$facet[is_selected] <- as.character(facet)
+  if (any(!is_selected)) {
+    other_label <- sprintf("Other sites\nN = %d",
+                           length(unique(obs$patient_id[!is_selected])))
+    obs$facet[!is_selected] <- other_label
+    labels <- c(labels, other_label)
+  }
+  obs$facet <- factor(obs$facet, levels = labels)
+
+  ggplot2::ggplot(obs, ggplot2::aes(x = .data$visit, stratum = .data$level,
+                                    alluvium = .data$patient_id,
+                                    fill = .data$level)) +
+    ggalluvial::geom_flow(alpha = 0.5) +
+    ggalluvial::geom_stratum(colour = NA) +
+    ggplot2::facet_wrap(~facet, scales = "free_y") +
+    ggplot2::theme_minimal() +
+    ggplot2::theme(legend.position = "bottom") +
+    ggplot2::labs(x = "Visit", y = "Patients", fill = attribute,
+                  title = paste(attribute, "by site"))
+}
+
 #' Identifier columns with standard names
 #'
 #' @param data Data frame.
@@ -352,7 +433,8 @@ check_single_attribute <- function(attribute, available) {
 check_not_nominal <- function(x, attribute) {
   if (identical(x$params$types[[attribute]], "nominal")) {
     stop("Nominal attribute `", attribute, "` cannot be plotted as ",
-         "trajectories; use the attribute funnels.", call. = FALSE)
+         "trajectories; use the attribute funnels or \"alluvial\".",
+         call. = FALSE)
   }
   invisible(attribute)
 }

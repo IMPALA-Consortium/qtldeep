@@ -129,3 +129,40 @@ test_that("plot cumcounts selects site_id, then flagged, then top sites", {
                 4L)
   expect_error(plot(scr, "cumcounts", attribute = c("lab", "ae")), "single")
 })
+
+test_that("plot alluvial facets selected sites and pools the others", {
+  skip_if_not_installed("ggalluvial")
+  simulated <- make_scoring_data()
+  data <- simulated$data %>%
+    mutate(status = rep_len(c("ok", "ok", "late", "missed"), n()),
+           status = if_else(site_id == "site01", "missed", status),
+           status = if_else(row_number() == 1L, NA_character_, status),
+           status = factor(status, levels = c("ok", "late", "missed")))
+  pred <- simulated$pred %>%
+    mutate(status_ok = 0.5, status_late = 0.25, status_missed = 0.25)
+  scr <- hsps(data, pred, attributes = c("lab", "status"))
+  alluvial <- function(...) {
+    plot(scr, "alluvial", attribute = "status", data = data, ...)
+  }
+
+  flagged <- scr$attribute_scores %>%
+    filter(attribute == "status", flag != 0L) %>%
+    distinct(site_id) %>%
+    pull(site_id)
+  p <- alluvial()
+  expect_plot_builds(p)
+  facets <- levels(p$data$facet)
+  expect_length(facets, length(flagged) + 1L)
+  expect_match(facets[1], "^site01\n")
+  expect_match(facets[length(facets)], "^Other sites\n")
+  expect_equal(levels(p$data$level), c("ok", "late", "missed", "missing"))
+
+  selected <- alluvial(site_id = c("site02", "site03"))
+  expect_equal(sub("\n.*", "", levels(selected$data$facet)),
+               c("site02", "site03", "Other sites"))
+  all_sites <- scr$attribute_scores %>% distinct(site_id) %>% pull(site_id)
+  expect_false(any(grepl("Other sites",
+                         levels(alluvial(site_id = all_sites)$data$facet))))
+  expect_error(plot(scr, "alluvial", attribute = "lab", data = data),
+               "binary, nominal or ordinal")
+})

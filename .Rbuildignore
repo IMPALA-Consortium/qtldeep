@@ -16,3 +16,4 @@
 ^\.covrignore$
 ^AGENTS\.md$
 ^CLAUDE\.md$
+^inst/slides$

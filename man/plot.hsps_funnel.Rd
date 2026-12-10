@@ -7,7 +7,7 @@
 \method{plot}{hsps_funnel}(
   x,
   what = c("site_funnel", "patient_funnel", "site_attribute_funnel",
-    "patient_attribute_funnel", "spaghetti", "cumcounts"),
+    "patient_attribute_funnel", "spaghetti", "cumcounts", "alluvial"),
   data = NULL,
   predictions = NULL,
   env = parent.frame(),
@@ -31,7 +31,7 @@ columns used in \code{\link[=hsps]{hsps()}}, on the data scale.}
 magnitude), \code{label_flagged}, \code{site_id}, \code{attributes} for the funnels;
 \code{values_from}, \code{flags_from}, \code{site_id}, \code{colour_by}, \code{show_predicted}
 for \code{"spaghetti"}; \code{attribute}, \code{site_id}, \code{n_sites}, \code{accumulate} for
-\code{"cumcounts"}.}
+\code{"cumcounts"}; \code{attribute}, \code{site_id}, \code{n_sites} for \code{"alluvial"}.}
 }
 \value{
 A \code{ggplot} object, or a patchwork object for \code{"cumcounts"}.
@@ -57,11 +57,15 @@ panel per level.
 \code{{simaerep}}, with the expected count from \code{predictions}. Attributes of
 type \code{"count"} are accumulated per participant, others plotted as
 given; set \code{accumulate} to change this.
+\item \code{"alluvial"}: levels of a binary, nominal or ordinal attribute over
+visits, one facet per selected site and one for all other sites. Needs
+\pkg{ggalluvial}.
 }
 
 Plots of raw values (\code{"spaghetti"}, \code{"cumcounts"}) read the data used for
 scoring through its \link{hsps_dataref} and need a numeric, ordinal or binary
-attribute. Predictions are not stored; pass them
+attribute; \code{"alluvial"} reads it the same way. Predictions are not
+stored; pass them
 as \code{predictions} to draw expected values, e.g. \code{predict(m, data)} for an
 \code{\link[=autoencoder]{autoencoder()}}.
 }

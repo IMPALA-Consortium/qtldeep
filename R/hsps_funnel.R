@@ -210,10 +210,14 @@ print.hsps_funnel <- function(x, ...) {
 #'   `{simaerep}`, with the expected count from `predictions`. Attributes of
 #'   type `"count"` are accumulated per participant, others plotted as
 #'   given; set `accumulate` to change this.
+#' * `"alluvial"`: levels of a binary, nominal or ordinal attribute over
+#'   visits, one facet per selected site and one for all other sites. Needs
+#'   \pkg{ggalluvial}.
 #'
 #' Plots of raw values (`"spaghetti"`, `"cumcounts"`) read the data used for
 #' scoring through its [hsps_dataref] and need a numeric, ordinal or binary
-#' attribute. Predictions are not stored; pass them
+#' attribute; `"alluvial"` reads it the same way. Predictions are not
+#' stored; pass them
 #' as `predictions` to draw expected values, e.g. `predict(m, data)` for an
 #' [autoencoder()].
 #'
@@ -228,7 +232,7 @@ print.hsps_funnel <- function(x, ...) {
 #'   magnitude), `label_flagged`, `site_id`, `attributes` for the funnels;
 #'   `values_from`, `flags_from`, `site_id`, `colour_by`, `show_predicted`
 #'   for `"spaghetti"`; `attribute`, `site_id`, `n_sites`, `accumulate` for
-#'   `"cumcounts"`.
+#'   `"cumcounts"`; `attribute`, `site_id`, `n_sites` for `"alluvial"`.
 #'
 #' @return A `ggplot` object, or a patchwork object for `"cumcounts"`.
 #' @export
@@ -236,7 +240,7 @@ plot.hsps_funnel <- function(x,
                       what = c("site_funnel", "patient_funnel",
                                "site_attribute_funnel",
                                "patient_attribute_funnel", "spaghetti",
-                               "cumcounts"),
+                               "cumcounts", "alluvial"),
                       data = NULL, predictions = NULL, env = parent.frame(),
                       ...) {
   what <- match.arg(what)
@@ -248,7 +252,8 @@ plot.hsps_funnel <- function(x,
     spaghetti = plot_spaghetti(x, ..., data = data,
                                predictions = predictions, env = env),
     cumcounts = plot_cumcounts(x, ..., data = data,
-                               predictions = predictions, env = env)
+                               predictions = predictions, env = env),
+    alluvial = plot_alluvial(x, ..., data = data, env = env)
   )
 }
 
