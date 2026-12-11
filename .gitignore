@@ -6,3 +6,6 @@
 Takeda Paper.pdf
 .quarto
 docs
+inst/slides/*.html
+inst/slides/*_files/
+.DS_Store

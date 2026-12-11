@@ -28,5 +28,5 @@ test_that("LSTM autoencoder supports the dual-headed variant", {
                    aux_outcome = rnorm(length(prepared$lengths)),
                    batch_size = 32L, verbose = FALSE)
   expect_s3_class(m, "qtldeep_lstm_ae")
-  expect_equal(m$attributes, c("x1", "x2"))
+  expect_equal(m$attributes, c("lab", "ae"))
 })

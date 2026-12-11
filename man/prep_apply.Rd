@@ -15,7 +15,10 @@ prep_apply(prep, data)
 A list with
 \itemize{
 \item \code{data}: \code{data} ordered by participant and time;
-\item \code{rows}: standardized values, one row per visit of \code{data};
+\item \code{types}, \code{columns}: data types and encoded columns, see
+\code{\link[=attribute_columns]{attribute_columns()}};
+\item \code{rows}: standardized values, one row per visit of \code{data} and one
+column per encoded column;
 \item \code{rows_mask}: 1 where a value of \code{rows} was observed;
 \item \code{rows_time}: days since the first visit per row, divided by the
 training time scale;
@@ -29,8 +32,9 @@ previous visit, divided by the training time scale;
 }
 }
 \description{
-Orders visits by participant and time, transforms and standardizes the
-attributes, fills missing values with 0 (the training mean) and builds
-sequences padded at the end.
+Orders visits by participant and time, encodes, transforms and
+standardizes the attributes, fills missing values with 0 (the training
+mean) or, for categorical attributes, the training share of each level,
+and builds sequences padded at the end.
 }
 \keyword{internal}

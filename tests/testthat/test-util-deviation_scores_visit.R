@@ -197,3 +197,84 @@ test_that("visits without observed attributes get no score", {
   expect_true(is.na(scores_mahalanobis$score[2]))
   expect_false(anyNA(scores_mahalanobis$score[c(1, 3)]))
 })
+
+test_that("a nominal attribute with two levels scores like a binary attribute (#18)", {
+  # Strategy: the same three visits once as a binary attribute (observed 1,
+  # 0, 1; predicted probability 0.2) and once as two level indicators (no,
+  # yes). Half the sum of the two squared level residuals equals the
+  # squared binary residual, so both give the same scores.
+
+  # Binary attribute: dose reduced at visits 1 and 3
+  observed_binary <- matrix(c(1, 0, 1), ncol = 1,
+                            dimnames = list(NULL, "dose_reduced"))
+  # Predicted probability of a dose reduction
+  predicted_binary <- matrix(0.2, nrow = 3, ncol = 1,
+                             dimnames = list(NULL, "dose_reduced"))
+  # The same visits as indicators of the levels no and yes
+  observed_levels <- cbind(dose_reduced_no = c(0, 1, 0),
+                           dose_reduced_yes = c(1, 0, 1))
+  # Predicted probabilities of no and yes
+  predicted_levels <- cbind(dose_reduced_no = c(0.8, 0.8, 0.8),
+                            dose_reduced_yes = c(0.2, 0.2, 0.2))
+
+  # Score the binary attribute
+  scores_binary <- deviation_scores_visit(observed_binary, predicted_binary)
+  # Score the level indicators as one nominal attribute
+  scores_levels <- deviation_scores_visit(
+    observed_levels, predicted_levels,
+    groups = c("dose_reduced", "dose_reduced")
+  )
+  # The visit scores are the same
+  expect_equal(scores_levels$score, scores_binary$score)
+  # So are the contributions of the attribute
+  expect_equal(scores_levels$contributions, scores_binary$contributions)
+})
+
+test_that("Mahalanobis weighting adds the pooled nominal contributions (#18)", {
+  # Strategy: two correlated numeric attributes and a nominal attribute with
+  # three levels. Level residuals are linearly dependent, so Mahalanobis
+  # weighting covers the numeric attributes only; the visit score is their
+  # Mahalanobis score plus the pooled nominal contribution.
+
+  # Residuals of lab and alt at three visits (predictions are 0)
+  observed_numeric <- cbind(lab = c(1, -0.5, 2), alt = c(0.5, 1, -1))
+  # Level indicators of status: ok, late, ok
+  observed_levels <- cbind(status_ok = c(1, 0, 1),
+                           status_late = c(0, 1, 0),
+                           status_missed = c(0, 0, 0))
+  # Predicted level probabilities: ok 0.6, late 0.3, missed 0.1
+  predicted_levels <- cbind(status_ok = c(0.6, 0.6, 0.6),
+                            status_late = c(0.3, 0.3, 0.3),
+                            status_missed = c(0.1, 0.1, 0.1))
+  # Residual covariance of lab and alt
+  covariance <- matrix(c(1, 0.5, 0.5, 1), nrow = 2)
+
+  # Mahalanobis scores of lab and alt alone
+  scores_numeric <- deviation_scores_visit(
+    observed_numeric, matrix(0, nrow = 3, ncol = 2),
+    weight = "mahalanobis", Sigma = covariance
+  )
+  # Pooled contributions of status alone
+  scores_status <- deviation_scores_visit(
+    observed_levels, predicted_levels, groups = rep("status", 3)
+  )
+  # All three attributes together
+  scores_all <- deviation_scores_visit(
+    cbind(observed_numeric, observed_levels),
+    cbind(matrix(0, nrow = 3, ncol = 2), predicted_levels),
+    weight = "mahalanobis", Sigma = covariance,
+    groups = c("lab", "alt", "status", "status", "status")
+  )
+  # The visit score adds the pooled status contribution
+  expect_equal(scores_all$score, scores_numeric$score + scores_status$score)
+  # Three attributes are observed, not five columns
+  expect_equal(scores_all$n_observed, c(3L, 3L, 3L))
+})
+
+test_that("nominal attributes are scored two-sided only", {
+  observed_levels <- cbind(a = c(1, 0), b = c(0, 1), c = c(0, 0))
+  expect_error(deviation_scores_visit(observed_levels, observed_levels,
+                                      directions = "over",
+                                      groups = rep("status", 3)),
+               "two-sided only")
+})

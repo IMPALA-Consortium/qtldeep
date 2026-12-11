@@ -20,7 +20,8 @@ risk-based monitoring (ICH E6(R3)). It combines:
 2. **Deep learning prediction models** — a feed-forward autoencoder and a
    long short-term memory (LSTM) sequence-to-sequence autoencoder built on
    [`torch`](https://torch.mlverse.org/) that learn the joint temporal
-   distribution of all numeric variables without distributional assumptions.
+   distribution of numeric, binary, nominal and ordinal attributes without
+   distributional assumptions.
 
 Site-level alerts are triggered against validation-calibrated empirical
 quantile thresholds (with optional cross-validated tuning of the tail
@@ -37,7 +38,8 @@ fitting and
 scoring are separate: `autoencoder()` fits the model and `score()` scores
 it. The scoring layer, `hsps()` (hierarchical study prediction scores),
 accepts predictions from any model; see `vignette("funnel-scoring")` and
-`vignette("ecdf-scoring")`.
+`vignette("ecdf-scoring")`. Binary, nominal and ordinal attributes are
+shown in `vignette("categorical-attributes")`.
 
 ## Installation
 
@@ -96,6 +98,7 @@ plot(score(m, method = quantile_threshold(q = 0.9)))
 |---|---|
 | `autoencoder()` | fit a feed-forward or LSTM autoencoder (ensemble); `predict()` |
 | `lstm()`, `feedforward()` | model and training settings for `autoencoder()` |
+| `attribute_settings()` | data types and per-attribute transformation, loss and scoring method |
 | `score()` | score a fitted model with `hsps()` |
 | `hsps()` | hierarchical study prediction scores for predictions from any model |
 | `funnel()`, `quantile_threshold()` | scoring method settings for `hsps()` and `score()` |

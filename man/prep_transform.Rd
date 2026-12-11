@@ -2,19 +2,19 @@
 % Please edit documentation in R/util-prep.R
 \name{prep_transform}
 \alias{prep_transform}
-\title{Transform and standardize attribute values}
+\title{Transform and standardize encoded attribute values}
 \usage{
 prep_transform(prep, x)
 }
 \arguments{
 \item{prep}{A \code{qtldeep_prep} object.}
 
-\item{x}{Matrix of attribute values on the data scale.}
+\item{x}{Matrix of encoded attribute values, see \code{\link[=encode_attributes]{encode_attributes()}}.}
 }
 \value{
 The standardized matrix; missing values stay missing.
 }
 \description{
-Transform and standardize attribute values
+Transform and standardize encoded attribute values
 }
 \keyword{internal}

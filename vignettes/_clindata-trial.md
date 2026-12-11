@@ -70,8 +70,10 @@ trial <- lab |>
     n_ae = coalesce(n_ae, 0L)
   )
 attrs <- c("alt", "ast", "alb", "n_ae")
-# ALT and AST are positive and skewed: modelled and scored on the log scale.
-types <- c(alt = "skewed", ast = "skewed")
+# Data types set how attributes are transformed, trained and scored; ALT and
+# AST are positive and skewed and handled on the log scale.
+types <- c(alt = "skewed", ast = "skewed", n_ae = "count")
+skewed <- c("alt", "ast")
 glimpse(trial)
 ```
 
@@ -96,9 +98,10 @@ We add two kinds of site-level anomalies, so we know what should be found:
   ALT/AST correlation breaks.
 * **AE under-reporting:** three larger sites report only 10% of their AEs.
 
-ALT and AST are declared positive and skewed (`types`), so models and
+ALT and AST are declared positive and skewed in `types`, so models and
 scores use them on the log scale, where doubling is a shift of +0.69 at any
-ALT level.
+ALT level. AEs are counts per visit (`n_ae`, type `"count"`), modelled and
+scored on their own scale with the Poisson loss and Poisson residuals.
 
 ```{r inject}
 set.seed(2024)

@@ -14,6 +14,8 @@ hsps_base(
   weight,
   standardize,
   types = NULL,
+  transform = NULL,
+  residuals = NULL,
   offsets = NULL
 )
 }
@@ -21,8 +23,9 @@ hsps_base(
 \item{data}{Data frame of observed values, one row per visit.}
 
 \item{predictions}{Data frame with the same identifier columns and one
-column per attribute holding predictions on the observation scale.
-Rows are matched to \code{data} by the identifier columns.}
+column per attribute holding predictions on the observation scale, or
+level probabilities for nominal attributes, see section Categorical
+attributes. Rows are matched to \code{data} by the identifier columns.}
 
 \item{attributes}{Character vector of attribute columns to score.}
 
@@ -42,17 +45,27 @@ uncorrelated. Its per-attribute contributions include cross terms and
 can be negative, so \code{\link[=inspect]{inspect()}} ratios and shares are approximate. See
 \code{\link[=deviation_scores_visit]{deviation_scores_visit()}}.}
 
-\item{standardize}{Divide observations and predictions by the pooled
-standard deviation of each observed attribute so attributes measured in
+\item{standardize}{Divide the residuals of the scoring methods \code{"sd"}
+and \code{"brier"} by the pooled standard deviation of each observed
+attribute, or of each level indicator, so attributes measured in
 different units are comparable.}
 
-\item{types}{Optional named character vector of data types,
-\code{"continuous"} or \code{"skewed"} (positive and skewed, e.g. most laboratory
-values); attributes not named are continuous.}
+\item{types}{Optional data types named by attribute, e.g.
+\code{c(alt = "skewed", n_ae = "count")}, see \code{\link[=attribute_settings]{attribute_settings()}}.}
 
-\item{offsets}{Optional named offsets of skewed attributes for
-\code{log(x + offset)}; skewed attributes not named get half their smallest
-positive observed value.}
+\item{transform}{In \code{hsps()}: optional transformations named by
+attribute, overriding the defaults of the data types, see section
+Attribute settings. In \code{funnel()}: transformation of visit deviation
+scores before the funnel, \code{"log1p"}, \code{"log"} or \code{"none"}; deviation
+scores are right-skewed, and \code{log1p} tolerates the zero scores of
+direction masks.}
+
+\item{residuals}{Optional scoring methods named by attribute, overriding
+the defaults of the data types, see section Attribute settings.}
+
+\item{offsets}{Optional named offsets of log-transformed attributes for
+\code{log(x + offset)}; those not named get half their smallest positive
+observed value.}
 }
 \value{
 A list with \code{residuals}, \code{params}, \code{directions}, \code{attributes},

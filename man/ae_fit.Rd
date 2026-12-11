@@ -13,7 +13,7 @@ ae_fit(
   lr = 0.001,
   dropout = 0.2,
   batch_size = 32L,
-  loss = "huber",
+  loss = NULL,
   huber_delta = 1,
   device = "cpu",
   seed = NULL,
@@ -22,9 +22,9 @@ ae_fit(
 }
 \arguments{
 \item{prepared}{Prepared data from \code{\link[=prep_apply]{prep_apply()}}; uses \code{rows},
-\code{rows_mask} and \code{rows_time}.}
+\code{rows_mask}, \code{rows_time}, \code{types} and \code{columns}.}
 
-\item{attributes}{Attribute names; \code{x1}, \code{x2}, ... if \code{NULL}.}
+\item{attributes}{Attribute names; those of \code{prepared} if \code{NULL}.}
 
 \item{latent_dim}{Size of the latent code \code{z}.}
 
@@ -33,9 +33,8 @@ decoder mirrors it.}
 
 \item{epochs, lr, dropout, batch_size}{Training hyper-parameters.}
 
-\item{loss}{\code{"huber"} (default) or \code{"mse"} for all attributes, or a
-vector named by attribute overriding the default, e.g.
-\code{c(lab = "mse")}.}
+\item{loss}{Loss overrides, see \code{\link[=build_loss_map]{build_loss_map()}}; \code{NULL} uses the
+defaults of the data types.}
 
 \item{huber_delta}{Huber threshold on the standardized scale (standard
 deviations); default 1.}

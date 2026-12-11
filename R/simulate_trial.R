@@ -1,8 +1,10 @@
 #' Simulate a hierarchical clinical trial with injectable anomalies
 #'
 #' Generates a synthetic trial with a study/site/subject/visit hierarchy and a
-#' mixture of continuous (AR(1) longitudinal), count (Poisson) and binary
-#' (Bernoulli) attributes, modeled on real-world trial structures. A fraction
+#' mixture of continuous (AR(1) longitudinal), count (Poisson events per
+#' visit, given per visit or cumulatively per subject) and binary
+#' (Bernoulli, logical) attributes, modeled on real-world trial structures.
+#' A fraction
 #' of sites can be made anomalous via under-reporting, over-reporting,
 #' gradual drift or abrupt shifts, enabling benchmark evaluations.
 #'
@@ -18,14 +20,16 @@
 #' @param anomaly_fraction Fraction of sites that are anomalous.
 #' @param effect_size Magnitude of the injected anomaly, in standard units.
 #' @param rho Within-subject temporal correlation of continuous attributes.
+#' @param counts Give counts `"cumulative"`ly per subject (default) or
+#'   `"per_visit"`.
 #' @param seed Optional random seed.
 #'
 #' @return An object of class `qtldeep_sim`: a list with `data` (data frame:
 #'   `site_id`, `subject_id`, `visit`, `day` (study day, visits every 14
 #'   days), then attribute columns),
 #'   `site_labels` (named logical vector, `TRUE` = anomalous site),
-#'   `attributes` (data frame of attribute names and types) and simulation
-#'   parameters.
+#'   `attributes` (data frame of attribute names and data types, usable as
+#'   `types`, see [attribute_settings()]) and simulation parameters.
 #' @export
 simulate_trial <- function(n_sites = 20L,
                            subjects_per_site = 30L,
@@ -37,17 +41,19 @@ simulate_trial <- function(n_sites = 20L,
                            anomaly_fraction = 0.15,
                            effect_size = 2,
                            rho = 0.4,
+                           counts = c("cumulative", "per_visit"),
                            seed = NULL) {
   anomaly <- match.arg(anomaly)
+  counts <- match.arg(counts)
   if (!is.null(seed)) set.seed(seed)
 
   site_ids <- sprintf("S%03d", seq_len(n_sites))
   n_anom <- if (anomaly == "none") 0L else max(1L, round(n_sites * anomaly_fraction))
   anom_sites <- if (n_anom > 0L) sample(site_ids, n_anom) else character(0)
 
-  cont_names <- paste0("cont", seq_len(p_cont))
-  count_names <- paste0("count", seq_len(p_count))
-  bin_names <- paste0("bin", seq_len(p_binary))
+  cont_names <- sprintf("cont%d", seq_len(p_cont))
+  count_names <- sprintf("count%d", seq_len(p_count))
+  bin_names <- sprintf("bin%d", seq_len(p_binary))
   lambda0 <- stats::runif(p_count, 1, 3)
   p0 <- stats::runif(p_binary, 0.05, 0.20)
 
@@ -121,12 +127,19 @@ simulate_trial <- function(n_sites = 20L,
         }
       }
 
+      if (counts == "cumulative" && p_count > 0L) {
+        x_count <- apply(x_count, 2L, cumsum)
+      }
       df <- data.frame(
         site_id = s,
         subject_id = sprintf("%s-%03d", s, subj),
         visit = seq_len(n_visits),
         day = (seq_len(n_visits) - 1L) * 14L,
-        x_cont, x_count, x_bin,
+        x_cont,
+        matrix(if (p_count > 0L) x_count else numeric(0),
+               nrow = n_visits, ncol = p_count),
+        matrix(if (p_binary > 0L) x_bin == 1L else logical(0),
+               nrow = n_visits, ncol = p_binary),
         stringsAsFactors = FALSE
       )
       names(df) <- c("site_id", "subject_id", "visit", "day",
@@ -137,7 +150,9 @@ simulate_trial <- function(n_sites = 20L,
   data <- do.call(rbind, rows)
   attr_df <- data.frame(
     name = c(cont_names, count_names, bin_names),
-    type = c(rep("continuous", p_cont), rep("count", p_count),
+    type = c(rep("continuous", p_cont),
+             rep(if (counts == "cumulative") "cumulative_count" else "count",
+                 p_count),
              rep("binary", p_binary)),
     stringsAsFactors = FALSE
   )

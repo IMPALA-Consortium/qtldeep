@@ -511,3 +511,83 @@ test_that("a site with doubled values of a skewed attribute is flagged high (#12
   # site01 is one of them
   expect_true("site01" %in% flagged_site_ids)
 })
+
+test_that("level funnels show which level of a nominal attribute a site over-reports (#18)", {
+  # Strategy: visit status is ok, late or missed, predicted with the study
+  # shares 0.75, 0.125 and 0.125. site01 reports every visit as missed. Its
+  # funnel z-score for the level missed must be flagged high and for ok low,
+  # and its inspection must show status at its most extreme level, missed.
+
+  # Simulated study with 30 sites
+  simulated <- make_scoring_data(n_sites = 30L)
+  data <- simulated$data
+  pred <- simulated$pred
+  # Visit status drawn with the study shares
+  set.seed(5)
+  data <- data %>%
+    mutate(status = sample(c("ok", "late", "missed"), n(), replace = TRUE,
+                           prob = c(0.75, 0.125, 0.125)))
+  # site01 reports every visit as missed
+  data <- data %>%
+    mutate(status = if_else(site_id == "site01", "missed", status),
+           status = factor(status, levels = c("ok", "late", "missed")))
+  # Predicted probability of each status level
+  pred <- pred %>%
+    mutate(status_ok = 0.75, status_late = 0.125, status_missed = 0.125)
+  # Score lab and status
+  scr <- hsps(data, pred, attributes = c("lab", "status"))
+
+  # Funnel flag of site01 for the level missed
+  site01_missed_flag <- scr$attribute_scores %>%
+    filter(site_id == "site01", attribute == "status", level == "missed") %>%
+    pull(flag)
+  # missed is flagged high
+  expect_gt(site01_missed_flag, 0L)
+  # Funnel flag of site01 for the level ok
+  site01_ok_flag <- scr$attribute_scores %>%
+    filter(site_id == "site01", attribute == "status", level == "ok") %>%
+    pull(flag)
+  # ok is flagged low
+  expect_lt(site01_ok_flag, 0L)
+  # Inspection of site01
+  inspection <- inspect(scr, site_id = "site01")
+  # status is shown at the level with the largest absolute z-score
+  status_level <- inspection$attributes %>%
+    filter(attribute == "status") %>%
+    pull(level)
+  expect_equal(status_level, "missed")
+  # The attribute funnels draw one panel per status level
+  expect_plot_builds(plot(scr, "site_attribute_funnel",
+                          attributes = "status"))
+})
+
+test_that("nominal attributes have level funnels for patients and no trajectories", {
+  simulated <- make_scoring_data()
+  data <- simulated$data %>%
+    mutate(status = factor(rep_len(c("ok", "late", "missed"), n())),
+           dose_reduced = visit %% 2 == 0)
+  pred <- simulated$pred %>%
+    mutate(status_ok = 0.5, status_late = 0.25, status_missed = 0.25,
+           dose_reduced = 0.5)
+  scr <- hsps(data, pred, attributes = c("lab", "status", "dose_reduced"))
+  status_levels <- scr$patient_attribute_scores %>%
+    filter(attribute == "status") %>%
+    distinct(level) %>%
+    pull(level)
+  expect_setequal(status_levels, c("ok", "late", "missed"))
+  lab_levels <- scr$attribute_scores %>%
+    filter(attribute == "lab") %>%
+    pull(level)
+  expect_true(all(is.na(lab_levels)))
+  expect_plot_builds(plot(scr, "patient_attribute_funnel",
+                          site_id = "site01"))
+  expect_plot_builds(plot(scr, "spaghetti", flags_from = "dose_reduced",
+                          site_id = "site01", data = data))
+  expect_error(plot(scr, "spaghetti", flags_from = "status", data = data),
+               "cannot be plotted as trajectories")
+  expect_error(plot(scr, "spaghetti", flags_from = "lab",
+                    values_from = "status", data = data),
+               "cannot be plotted as trajectories")
+  expect_error(plot(scr, "cumcounts", attribute = "status", data = data),
+               "cannot be plotted as trajectories")
+})

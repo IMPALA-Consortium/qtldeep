@@ -23,6 +23,8 @@ hsps(
   weight = c("identity", "mahalanobis"),
   standardize = TRUE,
   types = NULL,
+  transform = NULL,
+  residuals = NULL,
   offsets = NULL,
   method = funnel()
 )
@@ -45,15 +47,19 @@ amber and upper red, see \code{\link[=flag_z]{flag_z()}}.}
 \item{exposure}{Funnel unit: \code{"visits"} (each visit is a unit) or
 \code{"patients"} (participant means are the units).}
 
-\item{transform}{Transformation of visit deviation scores before the
-funnel: \code{"log1p"}, \code{"log"} or \code{"none"}. Deviation scores are
-right-skewed; \code{log1p} tolerates the zero scores of direction masks.}
+\item{transform}{In \code{hsps()}: optional transformations named by
+attribute, overriding the defaults of the data types, see section
+Attribute settings. In \code{funnel()}: transformation of visit deviation
+scores before the funnel, \code{"log1p"}, \code{"log"} or \code{"none"}; deviation
+scores are right-skewed, and \code{log1p} tolerates the zero scores of
+direction masks.}
 
 \item{data}{Data frame of observed values, one row per visit.}
 
 \item{predictions}{Data frame with the same identifier columns and one
-column per attribute holding predictions on the observation scale.
-Rows are matched to \code{data} by the identifier columns.}
+column per attribute holding predictions on the observation scale, or
+level probabilities for nominal attributes, see section Categorical
+attributes. Rows are matched to \code{data} by the identifier columns.}
 
 \item{attributes}{Character vector of attribute columns to score.}
 
@@ -71,17 +77,20 @@ uncorrelated. Its per-attribute contributions include cross terms and
 can be negative, so \code{\link[=inspect]{inspect()}} ratios and shares are approximate. See
 \code{\link[=deviation_scores_visit]{deviation_scores_visit()}}.}
 
-\item{standardize}{Divide observations and predictions by the pooled
-standard deviation of each observed attribute so attributes measured in
+\item{standardize}{Divide the residuals of the scoring methods \code{"sd"}
+and \code{"brier"} by the pooled standard deviation of each observed
+attribute, or of each level indicator, so attributes measured in
 different units are comparable.}
 
-\item{types}{Optional named character vector of data types,
-\code{"continuous"} or \code{"skewed"} (positive and skewed, e.g. most laboratory
-values); attributes not named are continuous.}
+\item{types}{Optional data types named by attribute, e.g.
+\code{c(alt = "skewed", n_ae = "count")}, see \code{\link[=attribute_settings]{attribute_settings()}}.}
 
-\item{offsets}{Optional named offsets of skewed attributes for
-\code{log(x + offset)}; skewed attributes not named get half their smallest
-positive observed value.}
+\item{residuals}{Optional scoring methods named by attribute, overriding
+the defaults of the data types, see section Attribute settings.}
+
+\item{offsets}{Optional named offsets of log-transformed attributes for
+\code{log(x + offset)}; those not named get half their smallest positive
+observed value.}
 
 \item{method}{Scoring method settings from \code{funnel()} (default) or
 \code{quantile_threshold()}, see section Scoring methods.}
@@ -116,7 +125,8 @@ An object of class \code{c("hsps_funnel", "hsps")} with \code{site_funnel},
 \code{flags}, or \code{c("hsps_ecdf", "hsps")} with \code{patient_scores},
 \code{site_scores}, \code{threshold} and \code{flags}; both with the learned \code{params},
 \code{residuals} (one row per visit), the data reference \code{data_ref},
-\code{counts}, \code{method} and the scoring settings.
+\code{counts}, \code{method} and the scoring settings. Attribute scores have one
+row per level of nominal attributes, identified by \code{level}.
 
 \code{funnel()} and \code{quantile_threshold()} return the settings as objects of
 class \code{qtldeep_funnel} or \code{qtldeep_quantile_threshold}.
@@ -143,12 +153,46 @@ is observed. A missing observation gives a missing residual. Visit
 deviation scores use the observed attributes, rescaled to all attributes;
 visits without any observed attribute are not scored. Funnel exposure
 counts observed values only.
-
-Attributes declared \code{"skewed"} in \code{types} are scored on the log scale:
-observations and predictions are transformed with \code{log(x + offset)}, so a
-residual is a log ratio and a doubling counts the same at low and high
-values. Predictions below 0 are set to 0 with a warning.
 }
+\section{Attribute settings}{
+
+The data type of every attribute follows from its column and \code{types}; it
+sets how observations and predictions are transformed (\code{transform}) and
+how they become a standardized signed residual (\code{residuals}). Both can be
+overridden per attribute; see \code{\link[=attribute_settings]{attribute_settings()}} for the types,
+defaults and choices.
+\itemize{
+\item Skewed attributes are scored on the log scale by default:
+observations and predictions are transformed with \code{log(x + offset)},
+so a residual is a log ratio and a doubling counts the same at low and
+high values. \code{"sqrt"} scores on the square-root scale.
+\item \code{residuals = "sd"} divides the difference by the standard deviation of
+the observed values (with \code{standardize}); \code{"poisson"} divides it by the
+square root of the predicted count, the default for counts;
+\code{"deviance"} gives the signed square root of the Poisson deviance.
+\item Predictions below 0 of attributes that must be non-negative are set to
+0 with a warning; predicted counts below \code{1e-6} count as \code{1e-6}.
+}
+}
+
+\section{Categorical attributes}{
+
+Factors, logical and character columns are categorical. Ordered factors
+are ordinal and scored by rank; predictions are rank scores. Other
+categorical attributes with two levels are binary: the observation is 1
+for the second level (or \code{TRUE}) and 0 otherwise, and the prediction is
+the probability of the second level. With more levels they are nominal:
+\code{predictions} hold one probability column per level,
+\verb{<attribute>_<level>}, summing to 1.
+
+A nominal attribute has one signed residual per level, the indicator of
+the observed level minus its predicted probability, so funnels show
+which level is over- or under-reported. It contributes half the sum of
+its squared level residuals (half Brier score) to the visit deviation
+score and counts as one attribute; with two levels this equals the
+binary score. Nominal attributes are scored two-sided only.
+}
+
 \section{Scoring methods}{
 
 \code{funnel()} and \code{quantile_threshold()} hold the settings passed as
@@ -192,6 +236,11 @@ scr_patients <- hsps(trial, pred, attrs,
 # the paper's empirical quantile scoring
 scr_ecdf <- hsps(trial, pred, attrs, method = quantile_threshold(q = 0.9))
 scr_ecdf
+
+# cumulative counts scored by Poisson residuals
+scr_poisson <- hsps(trial, pred, attrs,
+                    types = c(count1 = "cumulative_count"),
+                    residuals = c(count1 = "poisson"))
 }
 \seealso{
 \code{\link[=score]{score()}} to score a fitted \code{\link[=autoencoder]{autoencoder()}}, \code{\link[=inspect]{inspect()}} and

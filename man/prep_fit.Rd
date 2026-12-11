@@ -4,7 +4,17 @@
 \alias{prep_fit}
 \title{Fit the data preparation for modelling}
 \usage{
-prep_fit(data, keys, time, attributes, types = NULL)
+prep_fit(
+  data,
+  keys,
+  time,
+  attributes,
+  types = NULL,
+  transform = NULL,
+  residuals = NULL,
+  loss = NULL,
+  max_levels = 7L
+)
 }
 \arguments{
 \item{data}{Data frame with one row per participant and visit.}
@@ -15,24 +25,30 @@ prep_fit(data, keys, time, attributes, types = NULL)
 
 \item{attributes}{Attribute columns.}
 
-\item{types}{Named character vector of data types, \code{"continuous"} or
-\code{"skewed"}; attributes not named are continuous.}
+\item{types, transform, residuals}{Optional data types and overrides named
+by attribute, see \code{\link[=attribute_settings]{attribute_settings()}}.}
+
+\item{loss}{Optional loss overrides, see \code{\link[=resolve_loss]{resolve_loss()}}.}
+
+\item{max_levels}{Largest number of levels of a nominal attribute.}
 }
 \value{
 A \code{qtldeep_prep} object.
 }
 \description{
-Learns from training data how attributes are transformed and standardized
-and how time is scaled. The result is stored with the model and reapplied
-unchanged to new data with \code{\link[=prep_apply]{prep_apply()}}.
+Learns from training data how attributes are encoded, transformed and
+standardized and how time is scaled. The result is stored with the model
+and reapplied unchanged to new data with \code{\link[=prep_apply]{prep_apply()}}.
 }
 \details{
 \itemize{
-\item \code{"continuous"} attributes are standardized.
-\item \code{"skewed"} (positive and skewed) attributes are log-transformed,
-\code{log(x + offset)}, before standardization. The offset is half the
-smallest positive training value, so zeros, also in new data, stay
-finite.
+\item Numeric attributes are transformed (\code{"log"}: \code{log(x + offset)} with
+half the smallest positive training value as offset, so zeros stay
+finite; \code{"sqrt"}; \code{"none"}) and standardized. Attributes trained with
+the Poisson loss keep their counts.
+\item \code{"ordinal"} attributes are coded by rank and standardized.
+\item \code{"binary"} attributes are coded 0 and 1, \code{"nominal"} attributes as one
+indicator per level; neither is standardized.
 }
 
 Means and standard deviations are taken from observed values.

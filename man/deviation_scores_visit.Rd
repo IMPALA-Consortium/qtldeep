@@ -10,7 +10,8 @@ deviation_scores_visit(
   directions = "two-sided",
   weight = c("identity", "mahalanobis"),
   top_k = NULL,
-  Sigma = NULL
+  Sigma = NULL,
+  groups = NULL
 )
 }
 \arguments{
@@ -37,6 +38,12 @@ visit, focusing on the most prominent deviations. Only available for
 
 \item{Sigma}{Residual covariance matrix used when \code{weight = "mahalanobis"};
 estimated from the masked residuals if \code{NULL}.}
+
+\item{groups}{Optional attribute of every column. Attributes with
+several columns are nominal attributes with one residual per level;
+they are scored two-sided and contribute half the sum of their squared
+level residuals (half Brier score), also with Mahalanobis weighting.
+By default every column is an attribute.}
 }
 \value{
 An object of class \code{hsps_visit_deviation_scores}: a list with

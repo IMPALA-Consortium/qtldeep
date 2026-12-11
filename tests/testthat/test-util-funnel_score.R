@@ -131,6 +131,19 @@ test_that("flag_z maps thresholds and sides", {
   expect_error(flag_z(z, thresholds = c(2, 3)), "4 increasing")
 })
 
+test_that("funnel limits span a range when all exposures are equal", {
+  params <- list(mu = 1, sigma = 2, phi = 1.5)
+  lim <- funnel_limits(params, exposure = c(12, 12, 12),
+                       thresholds = c(-2, 2))
+  expect_equal(range(lim$exposure), c(11, 13))
+  upper <- lim %>% filter(threshold == 2)
+  expect_equal(upper$limit,
+               1 + 2 * sqrt(1.5) * 2 / sqrt(upper$exposure))
+
+  lim_single <- funnel_limits(params, exposure = 1, thresholds = 2)
+  expect_equal(range(lim_single$exposure), c(1, 2))
+})
+
 test_that("funnel_score needs at least two values", {
   expect_error(funnel_score(1, "a"), "at least two values")
 })

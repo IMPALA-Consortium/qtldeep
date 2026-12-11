@@ -49,9 +49,9 @@ lstm_ae_net <- torch::nn_module(
 #' An optional auxiliary head can simultaneously
 #' predict an outcome (e.g. a QTL metric) from the latent code.
 #'
-#' @param prepared Prepared data from [prep_apply()]; uses `x`, `mask` and
-#'   `time`.
-#' @param attributes Attribute names; `x1`, `x2`, ... if `NULL`.
+#' @param prepared Prepared data from [prep_apply()]; uses `x`, `mask`,
+#'   `time`, `types` and `columns`.
+#' @param attributes Attribute names; those of `prepared` if `NULL`.
 #' @param latent_dim Size of the latent code `z`.
 #' @param hidden_dim Width of the LSTM hidden state.
 #' @param n_layers Number of stacked LSTM layers.
@@ -77,7 +77,7 @@ lstm_ae_fit <- function(prepared,
                         lr = 1e-3,
                         dropout = 0.2,
                         batch_size = 16L,
-                        loss = "huber",
+                        loss = NULL,
                         huber_delta = 1,
                         reverse = TRUE,
                         aux_outcome = NULL,
@@ -87,8 +87,9 @@ lstm_ae_fit <- function(prepared,
                         verbose = TRUE) {
   check_torch_backend()
   p <- dim(prepared$x)[3L]
-  attributes <- attributes %||% paste0("x", seq_len(p))
-  loss_map <- build_loss_map(loss, attributes, huber_delta)
+  attributes <- attributes %||% names(prepared$types)
+  loss_map <- build_loss_map(loss, attributes, huber_delta, prepared$types)
+  column_attribute <- match(unname(prepared$columns), attributes)
   if (!is.null(seed)) {
     set.seed(seed)
     torch::torch_manual_seed(seed)
@@ -126,7 +127,8 @@ lstm_ae_fit <- function(prepared,
       mtarget <- if (reverse) torch::torch_flip(mb, dims = 2L) else mb
       opt$zero_grad()
       out <- net(input[idx, , ])
-      l <- masked_loss(out$recon, target, mtarget, loss_map, huber_delta)
+      l <- masked_loss(out$recon, target, mtarget, loss_map, huber_delta,
+                       column_attribute)
       if (!is.null(aux_t)) {
         l <- l + aux_weight *
           torch::nnf_mse_loss(out$aux, aux_t[idx])
@@ -144,6 +146,7 @@ lstm_ae_fit <- function(prepared,
 
   validate_qtldeep_lstm_ae(new_qtldeep_lstm_ae(
     list(model = net, p = p, attributes = attributes,
+         columns = names(prepared$columns),
          latent_dim = latent_dim, hidden_dim = hidden_dim,
          n_layers = n_layers, reverse = reverse, loss_map = loss_map,
          huber_delta = huber_delta, history = history,
@@ -155,8 +158,8 @@ lstm_ae_fit <- function(prepared,
 #'
 #' @param prepared Prepared data from [prep_apply()].
 #' @param device Torch device.
-#' @return An (N, T, 2p + 2) tensor: values, observed indicators and the two
-#'   time inputs.
+#' @return An (N, T, 2 columns + 2) tensor: values, observed indicators and
+#'   the two time inputs.
 #' @keywords internal
 lstm_input <- function(prepared, device) {
   as_tensor <- function(a) {
@@ -183,7 +186,7 @@ reconstruct.qtldeep_lstm_ae <- function(object, prepared, ...) {
     m <- recon[i, seq_len(len), , drop = FALSE]
     # drop = FALSE keeps 3 dims for len == 1; restore the matrix shape.
     dim(m) <- c(len, object$p)
-    colnames(m) <- object$attributes
+    colnames(m) <- object$columns
     result[[i]] <- m
   }
   result

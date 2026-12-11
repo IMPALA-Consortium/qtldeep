@@ -21,13 +21,6 @@ example whether an absent adverse event record means no event or no data.
 Other steps are mechanical and easy to get subtly wrong. A clear split of
 responsibilities keeps the input simple and the results reproducible.
 
-Event counts per visit do not suit deviation scores. With an expected count
-of 0.5 per visit, visits with one event and visits with none deviate by the
-same amount in opposite directions; their squared deviations are equal, so
-sites that over-report, report as expected or under-report can receive the
-same score. Cumulative counts per participant keep the direction and also
-show whether events accumulate steadily or at once.
-
 This record covers the data used to fit and apply models.
 
 ## Decision
@@ -45,25 +38,28 @@ further preparation for modelling is done by the system.
   identifies the row; it does not have to encode order.
 - The visit date or study day, which defines the order of visits and their
   spacing.
-- Attributes as collected, together with the data type of each attribute:
-  - continuous;
-  - positive and skewed, for example most laboratory values;
-  - binary, a state at a visit, for example dose reduced;
-  - ordinal, ordered categories, for example a severity grade, with their
-    levels in order;
-  - nominal, unordered categories, for example visit status, with their
-    levels.
+- Attributes as collected:
+  - numeric attributes as numbers; the user states their data type, for
+    example positive and skewed (most laboratory values), event counts per
+    visit or cumulative event counts; numeric attributes without a stated
+    type are continuous;
+  - categorical attributes as categorical data with their set of levels,
+    for example a state at a visit (dose reduced) or visit status; levels
+    of ordinal attributes, for example a severity grade, are given in
+    their order.
 
-  The user neither removes outliers nor transforms, encodes or
-  standardizes values.
+  The system derives from the stored data type whether a categorical
+  attribute is binary, nominal or ordinal. From the data types it derives
+  how attributes are transformed, trained and scored; users may override
+  these settings per attribute (ADR-0017). The user neither removes
+  outliers nor encodes or standardizes values.
 - One value per attribute and visit. Combining repeated measurements within
   a visit (for example mean, last or worst) is a clinical decision made by
   the user.
-- Events, for example adverse events, as cumulative counts per participant
-  up to and including each visit, derived by the user from the source
-  records. They are continuous attributes. Before the first event the
-  count is zero, and a visit without a new event keeps the previous count;
-  neither is a missing value.
+- Events, for example adverse events, as counts derived by the user from
+  the source records, either per visit or cumulatively per participant up
+  to and including each visit. A visit without an event has a count of
+  zero, not a missing value.
 - Values missing within a visit that took place are left missing, not
   imputed.
 - Every row has at least one observed value among the attributes used in
@@ -78,16 +74,16 @@ further preparation for modelling is done by the system.
   missed visits or compute time offsets.
 - The input must contain a date or study day per visit; a visit number
   alone is not enough.
-- Users state facts about their attributes (the data type) instead of
-  making statistical choices such as transformations or outlier removal.
-- An attribute declared with the wrong data type is handled
-  inappropriately; the declared types must be reviewed together with the
-  attribute selection.
+- Users state facts about their attributes (data types of numeric
+  attributes, which attributes are categorical and whether their levels are
+  ordered). Sensible transformations, losses and scoring follow from these
+  facts; statistical choices are needed only to override them.
+- A numeric attribute given the wrong data type, or categorical codes
+  stored as numbers, are handled inappropriately; the data types must be
+  reviewed together with the attribute selection.
 - Clinical choices (aggregation of repeated measurements, derivation of
-  cumulative event counts, exclusion of unscheduled visits) remain with the
+  event counts, exclusion of unscheduled visits) remain with the
   user and must be documented by the user.
-- Events are recorded as cumulative counts, so the timing of events becomes
-  part of the pattern the model learns.
 - Visits without any observed value among the selected attributes are
   rejected by the model; selecting fewer attributes can make more visits
   ineligible.

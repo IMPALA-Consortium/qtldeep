@@ -16,8 +16,10 @@ attribute_table(object, sub, scores = NULL)
 \value{
 A data frame with \code{attribute}, \code{direction}, \code{ratio} (mean
 contribution relative to the study mean), \code{share} (\% of summed ratios)
-and, with \code{scores}, \code{metric}, \code{z} and \code{flag}; ordered by absolute
-z-score, or by share without \code{scores}.
+and, with \code{scores}, \code{level} (only with nominal attributes), \code{metric},
+\code{z} and \code{flag}, for nominal attributes of the level with the largest
+absolute z-score; ordered by absolute z-score, or by share without
+\code{scores}.
 }
 \description{
 Attribute table with study-normalized contributions

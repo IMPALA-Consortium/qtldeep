@@ -9,6 +9,7 @@ plot_cumcounts(
   attribute,
   site_id = NULL,
   n_sites = 16L,
+  accumulate = NULL,
   data = NULL,
   predictions = NULL,
   env = parent.frame()
@@ -23,6 +24,9 @@ plot_cumcounts(
 
 \item{n_sites}{Maximum number of sites in the right panel.}
 
+\item{accumulate}{Sum the values per participant; by default for
+attributes of type \code{"count"}.}
+
 \item{data}{Data used for scoring; looked up by name in \code{env} when \code{NULL}.}
 
 \item{predictions}{Optional predictions with the identifier and attribute
@@ -36,7 +40,9 @@ list of two \code{ggplot} objects, \code{study} and \code{sites}.
 }
 \description{
 Recreates the \code{{simaerep}} study plot for any attribute scored by
-\code{\link[=hsps]{hsps()}}. The left panel shows the mean cumulative count per
+\code{\link[=hsps]{hsps()}}. Counts per visit are accumulated per participant; cumulative
+counts are plotted as given. The left panel shows the mean cumulative
+count per
 site over each patient's visit index (1, 2, ...) against the study mean
 (gold); flagged sites are coloured. The right panel has one facet per
 selected site with each patient's cumulative count coloured by the

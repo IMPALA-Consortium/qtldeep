@@ -15,6 +15,7 @@ simulate_trial(
   anomaly_fraction = 0.15,
   effect_size = 2,
   rho = 0.4,
+  counts = c("cumulative", "per_visit"),
   seed = NULL
 )
 }
@@ -39,6 +40,9 @@ continuous attributes) or \code{"none"}.}
 
 \item{rho}{Within-subject temporal correlation of continuous attributes.}
 
+\item{counts}{Give counts \code{"cumulative"}ly per subject (default) or
+\code{"per_visit"}.}
+
 \item{seed}{Optional random seed.}
 }
 \value{
@@ -46,13 +50,15 @@ An object of class \code{qtldeep_sim}: a list with \code{data} (data frame:
 \code{site_id}, \code{subject_id}, \code{visit}, \code{day} (study day, visits every 14
 days), then attribute columns),
 \code{site_labels} (named logical vector, \code{TRUE} = anomalous site),
-\code{attributes} (data frame of attribute names and types) and simulation
-parameters.
+\code{attributes} (data frame of attribute names and data types, usable as
+\code{types}, see \code{\link[=attribute_settings]{attribute_settings()}}) and simulation parameters.
 }
 \description{
 Generates a synthetic trial with a study/site/subject/visit hierarchy and a
-mixture of continuous (AR(1) longitudinal), count (Poisson) and binary
-(Bernoulli) attributes, modeled on real-world trial structures. A fraction
+mixture of continuous (AR(1) longitudinal), count (Poisson events per
+visit, given per visit or cumulatively per subject) and binary
+(Bernoulli, logical) attributes, modeled on real-world trial structures.
+A fraction
 of sites can be made anomalous via under-reporting, over-reporting,
 gradual drift or abrupt shifts, enabling benchmark evaluations.
 }

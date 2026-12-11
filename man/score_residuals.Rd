@@ -8,10 +8,10 @@ score_residuals(residuals, params, directions)
 }
 \arguments{
 \item{residuals}{Data frame with \code{site_id}, \code{patient_id}, \code{visit} and the
-standardized signed residuals \verb{resid_*}.}
+standardized signed residuals \verb{resid_*}, one per encoded column.}
 
-\item{params}{Learned parameters, see \code{\link[=learn_scoring_params]{learn_scoring_params()}}, plus
-\code{weight} and optionally \code{top_k}.}
+\item{params}{Learned parameters (\code{Sigma}, \code{weight}, \code{columns} and
+optionally \code{top_k}), see \code{\link[=hsps_base]{hsps_base()}}.}
 
 \item{directions}{Risk direction per attribute.}
 }

@@ -14,9 +14,10 @@ reconstruct(object, prepared, ...)
 \item{...}{Unused.}
 }
 \value{
-Reconstructions in the standardized space: a matrix with one row
-per visit for \code{qtldeep_ae}, a list of per-participant matrices for
-\code{qtldeep_lstm_ae}.
+Model outputs in the standardized space, logits for binary and
+nominal attributes: a matrix with one row per visit and one column per
+encoded column for \code{qtldeep_ae}, a list of per-participant matrices
+for \code{qtldeep_lstm_ae}.
 }
 \description{
 Reconstruct observations with a trained autoencoder

@@ -44,6 +44,7 @@ plot_spaghetti <- function(x, values_from = NULL, flags_from = NULL,
     y_lab <- sub("^Mean ", "", transform_label(x$transform))
   } else {
     check_single_attribute(flags_from, x$attributes)
+    check_not_nominal(x, flags_from)
     values_from <- values_from %||% flags_from
     if (show_predicted && values_from != flags_from) {
       stop("`show_predicted` needs `values_from` equal to `flags_from`; ",
@@ -56,7 +57,7 @@ plot_spaghetti <- function(x, values_from = NULL, flags_from = NULL,
            call. = FALSE)
     }
     vd <- key_frame(data, x$params$keys)
-    vd$y <- data[[values_from]]
+    vd$y <- attribute_values(x, data, values_from)
     pz <- x$patient_attribute_scores[
       x$patient_attribute_scores$attribute == flags_from, , drop = FALSE]
     sz <- x$attribute_scores[x$attribute_scores$attribute == flags_from, ,
@@ -123,7 +124,9 @@ plot_spaghetti <- function(x, values_from = NULL, flags_from = NULL,
 #' Cumulative counts per site and patient
 #'
 #' Recreates the `{simaerep}` study plot for any attribute scored by
-#' [hsps()]. The left panel shows the mean cumulative count per
+#' [hsps()]. Counts per visit are accumulated per participant; cumulative
+#' counts are plotted as given. The left panel shows the mean cumulative
+#' count per
 #' site over each patient's visit index (1, 2, ...) against the study mean
 #' (gold); flagged sites are coloured. The right panel has one facet per
 #' selected site with each patient's cumulative count coloured by the
@@ -142,17 +145,22 @@ plot_spaghetti <- function(x, values_from = NULL, flags_from = NULL,
 #' @param attribute Attribute to accumulate.
 #' @param site_id Optional site identifier(s) for the right panel.
 #' @param n_sites Maximum number of sites in the right panel.
+#' @param accumulate Sum the values per participant; by default for
+#'   attributes of type `"count"`.
 #'
 #' @return A `patchwork` object if \pkg{patchwork} is installed, otherwise a
 #'   list of two `ggplot` objects, `study` and `sites`.
 #' @keywords internal
 plot_cumcounts <- function(x, attribute, site_id = NULL, n_sites = 16L,
-                           data = NULL, predictions = NULL,
+                           accumulate = NULL, data = NULL, predictions = NULL,
                            env = parent.frame()) {
   check_single_attribute(attribute, x$attributes)
+  check_not_nominal(x, attribute)
+  accumulate <- accumulate %||% identical(x$params$types[[attribute]],
+                                          "count")
   data <- as.data.frame(x$data_ref, data = data, env = env)
   obs <- key_frame(data, x$params$keys)
-  obs$value <- data[[attribute]]
+  obs$value <- attribute_values(x, data, attribute)
 
   az <- x$attribute_scores
   sites <- az[az$attribute == attribute, c("site_id", "z", "flag")]
@@ -173,7 +181,7 @@ plot_cumcounts <- function(x, attribute, site_id = NULL, n_sites = 16L,
     pred$value <- predictions[[attribute]]
     pred <- pred[pred$site_id %in% selected, , drop = FALSE]
   }
-  cc <- cumcount_data(obs, pred)
+  cc <- cumcount_data(obs, pred, accumulate)
   pa <- x$patient_attribute_scores
   pa <- pa[pa$attribute == attribute, , drop = FALSE]
   cc$patients$flag <- pa$flag[match(cc$patients$patient_id, pa$patient_id)]
@@ -261,6 +269,87 @@ plot_cumcounts <- function(x, attribute, site_id = NULL, n_sites = 16L,
   patchwork::wrap_plots(left, right, widths = c(1, 2))
 }
 
+#' Categorical levels over visits as an alluvial plot
+#'
+#' Shows how patients move between the levels of a binary, nominal or
+#' ordinal attribute from visit to visit. Each selected site gets its own
+#' facet, labelled with its z-score and number of patients; all other sites
+#' are pooled into a last facet for comparison. Missing values are shown as
+#' the level `"missing"`. The z-score of a nominal attribute is the one of
+#' its most extreme level.
+#'
+#' Sites are selected in this order: `site_id` if given, otherwise the sites
+#' flagged for `attribute`, otherwise the `n_sites` sites with the largest
+#' absolute z-score. Needs \pkg{ggalluvial}.
+#'
+#' @inheritParams plot.hsps_funnel
+#' @param attribute Binary, nominal or ordinal attribute.
+#' @param site_id Optional site identifier(s), one facet per site.
+#' @param n_sites Maximum number of selected sites.
+#'
+#' @return A `ggplot` object.
+#' @keywords internal
+plot_alluvial <- function(x, attribute, site_id = NULL, n_sites = 6L,
+                          data = NULL, env = parent.frame()) {
+  check_single_attribute(attribute, x$attributes)
+  type <- x$params$types[[attribute]]
+  if (!type %in% c("binary", "nominal", "ordinal")) {
+    stop("Alluvial plots need a binary, nominal or ordinal attribute; `",
+         attribute, "` is ", type, ". Use \"spaghetti\" or \"cumcounts\".",
+         call. = FALSE)
+  }
+  if (!requireNamespace("ggalluvial", quietly = TRUE)) {
+    stop("Install ggalluvial for alluvial plots.", call. = FALSE) # nocov
+  }
+  data <- as.data.frame(x$data_ref, data = data, env = env)
+  obs <- key_frame(data, x$params$keys)
+  level <- as.character(data[[attribute]])
+  level[is.na(level)] <- "missing"
+  levels <- x$params$levels[[attribute]]
+  obs$level <- factor(level, levels = c(levels, "missing"))
+  obs$level <- droplevels(obs$level)
+  obs$visit <- factor(obs$visit, levels = sort(unique(obs$visit)))
+
+  # Nominal attributes have one row per level; keep each site's most extreme.
+  az <- x$attribute_scores
+  az <- az[az$attribute == attribute, , drop = FALSE]
+  az <- az[order(-abs(az$z)), , drop = FALSE]
+  flagged <- unique(az$site_id[az$flag != 0L])
+  sites <- az[!duplicated(az$site_id), c("site_id", "z"), drop = FALSE]
+  if (!is.null(site_id)) {
+    check_site_id(site_id, sites$site_id)
+    selected <- site_id
+  } else {
+    selected <- utils::head(if (length(flagged)) flagged else sites$site_id,
+                            n_sites)
+  }
+
+  is_selected <- obs$site_id %in% selected
+  facet <- site_facets(obs$site_id[is_selected], selected, sites,
+                       obs$patient_id[is_selected])
+  labels <- levels(facet)
+  obs$facet <- NA_character_
+  obs$facet[is_selected] <- as.character(facet)
+  if (any(!is_selected)) {
+    other_label <- sprintf("Other sites\nN = %d",
+                           length(unique(obs$patient_id[!is_selected])))
+    obs$facet[!is_selected] <- other_label
+    labels <- c(labels, other_label)
+  }
+  obs$facet <- factor(obs$facet, levels = labels)
+
+  ggplot2::ggplot(obs, ggplot2::aes(x = .data$visit, stratum = .data$level,
+                                    alluvium = .data$patient_id,
+                                    fill = .data$level)) +
+    ggalluvial::geom_flow(alpha = 0.5) +
+    ggalluvial::geom_stratum(colour = NA) +
+    ggplot2::facet_wrap(~facet, scales = "free_y") +
+    ggplot2::theme_minimal() +
+    ggplot2::theme(legend.position = "bottom") +
+    ggplot2::labs(x = "Visit", y = "Patients", fill = attribute,
+                  title = paste(attribute, "by site"))
+}
+
 #' Identifier columns with standard names
 #'
 #' @param data Data frame.
@@ -276,30 +365,35 @@ key_frame <- function(data, keys) {
   )
 }
 
-#' Cumulative counts per patient, site and study
+#' Counts per patient, site and study
 #'
-#' @param obs Observed values: `site_id`, `patient_id`, `visit`, `value`.
+#' @param obs Observed counts: `site_id`, `patient_id`, `visit`, `value`.
 #' @param pred Optional predictions in the same format, e.g. for selected
 #'   sites only.
-#' @return A list with `patients` (cumulative observed counts per visit
+#' @param accumulate Sum the values per participant; otherwise they are
+#'   cumulative counts already.
+#' @return A list with `patients` (observed cumulative counts per visit
 #'   index), `study` (mean per visit index) and `site_mean` (observed and,
 #'   where available, predicted mean per site and visit index). Means at
 #'   visit index `k` use the patients with at least `k` visits.
 #' @keywords internal
-cumcount_data <- function(obs, pred = NULL) {
-  accumulate <- function(df) {
+cumcount_data <- function(obs, pred = NULL, accumulate = FALSE) {
+  index_visits <- function(df) {
     df <- df[order(df$patient_id, df$visit), , drop = FALSE]
     df$visit_index <- stats::ave(seq_along(df$patient_id), df$patient_id,
                                  FUN = seq_along)
-    df$cum <- stats::ave(as.numeric(df$value), df$patient_id, FUN = cumsum)
+    df$cum <- as.numeric(df$value)
+    if (accumulate) {
+      df$cum <- stats::ave(df$cum, df$patient_id, FUN = cumsum)
+    }
     df
   }
-  patients <- accumulate(obs)
+  patients <- index_visits(obs)
   names(patients)[names(patients) == "cum"] <- "cum_obs"
   site_mean <- stats::aggregate(cum_obs ~ site_id + visit_index,
                                 data = patients, FUN = mean)
   if (!is.null(pred) && nrow(pred) > 0L) {
-    pred <- accumulate(pred)
+    pred <- index_visits(pred)
     site_pred <- stats::aggregate(cum ~ site_id + visit_index, data = pred,
                                   FUN = mean)
     names(site_pred)[names(site_pred) == "cum"] <- "cum_pred"
@@ -327,6 +421,39 @@ check_single_attribute <- function(attribute, available) {
   }
   check_attributes(attribute, available)
   invisible(attribute)
+}
+
+#' Stop for nominal attributes
+#'
+#' @param x An `hsps` object.
+#' @param attribute Scored attribute.
+#' @return `attribute`, invisibly; errors for nominal attributes, which have
+#'   no single value per visit to plot.
+#' @keywords internal
+check_not_nominal <- function(x, attribute) {
+  if (identical(x$params$types[[attribute]], "nominal")) {
+    stop("Nominal attribute `", attribute, "` cannot be plotted as ",
+         "trajectories; use the attribute funnels or \"alluvial\".",
+         call. = FALSE)
+  }
+  invisible(attribute)
+}
+
+#' Plotted values of a data column
+#'
+#' @param x An `hsps` object.
+#' @param data Data used for scoring.
+#' @param column Column of `data`.
+#' @return Numeric values: scored binary and ordinal attributes are encoded
+#'   as in scoring, other columns are returned as they are.
+#' @keywords internal
+attribute_values <- function(x, data, column) {
+  if (!column %in% x$attributes) {
+    return(data[[column]])
+  }
+  check_not_nominal(x, column)
+  types <- x$params$types[column]
+  encode_attributes(data, types, x$params$levels)[, column]
 }
 
 #' Patient lines coloured by flag, flagged lines on top

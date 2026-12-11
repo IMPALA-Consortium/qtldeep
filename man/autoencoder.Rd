@@ -16,6 +16,9 @@ autoencoder(
   time,
   attributes = NULL,
   types = NULL,
+  transform = NULL,
+  residuals = NULL,
+  max_levels = 7L,
   model = lstm(),
   n_runs = 1L,
   seed = NULL,
@@ -33,7 +36,7 @@ feedforward(
   lr = 0.001,
   dropout = 0.2,
   batch_size = 32L,
-  loss = "huber",
+  loss = NULL,
   huber_delta = 1,
   device = "cpu"
 )
@@ -46,7 +49,7 @@ lstm(
   lr = 0.001,
   dropout = 0.2,
   batch_size = 16L,
-  loss = "huber",
+  loss = NULL,
   huber_delta = 1,
   reverse = TRUE,
   aux_outcome = NULL,
@@ -63,12 +66,18 @@ section Data.}
 \item{time}{Column with the visit date (\code{Date}) or study day (numeric).
 Required.}
 
-\item{attributes}{Character vector of numeric attributes to model;
-defaults to all numeric columns other than the identifiers and \code{time}.}
+\item{attributes}{Character vector of attributes to model; defaults to
+all numeric, logical and factor columns other than the identifiers and
+\code{time}.}
 
-\item{types}{Optional named character vector of data types,
-\code{"continuous"} or \code{"skewed"} (positive and skewed, e.g. most laboratory
-values); attributes not named are continuous.}
+\item{types}{Optional data types named by attribute, e.g.
+\code{c(alt = "skewed", n_ae = "count")}, see \code{\link[=attribute_settings]{attribute_settings()}}.}
+
+\item{transform, residuals}{Optional transformations and scoring methods
+named by attribute, overriding the defaults of the data types, see
+\code{\link[=attribute_settings]{attribute_settings()}}. \code{residuals} is used by \code{\link[=score]{score()}}.}
+
+\item{max_levels}{Largest number of levels of a nominal attribute.}
 
 \item{model}{Model settings from \code{lstm()} (default) or \code{feedforward()},
 see section Models.}
@@ -104,9 +113,10 @@ decoder mirrors them.}
 \item{batch_size}{Training batch size: participants for \code{lstm()}, visits
 for \code{feedforward()}.}
 
-\item{loss}{Reconstruction loss, \code{"huber"} or \code{"mse"} (squared error) for
-all attributes, or a vector named by attribute overriding the default,
-e.g. \code{c(alt = "mse")}.}
+\item{loss}{Optional training loss overrides: one loss for all numeric
+and ordinal attributes, or a vector named by attribute, e.g.
+\code{c(alt = "mse", n_ae = "poisson")}. \code{NULL} uses the defaults of the
+data types, see section Attribute settings.}
 
 \item{huber_delta}{Huber threshold in standard deviations; smaller errors
 are squared, larger ones grow linearly.}
@@ -134,7 +144,12 @@ preparation (\code{prep}), \code{attributes}, the identifier columns (\code{keys
 
 \code{predict()} returns a data frame with the identifier and time columns
 and one prediction column per attribute, ordered by participant and
-time, with predictions also where values are missing.
+time, with predictions also where values are missing. Predictions are
+on the data scale; counts trained with the Poisson loss get expected
+counts, ordinal attributes rank scores, binary
+attributes the probability of their second level, and nominal
+attributes the most likely level followed by one probability column
+per level, \verb{<attribute>_<level>}.
 
 \code{lstm()} and \code{feedforward()} return the settings as objects of class
 \code{qtldeep_lstm} or \code{qtldeep_feedforward}.
@@ -154,18 +169,31 @@ column per attribute:
 \item \code{time} holds the visit date or study day. Visits are ordered by it; the
 visit identifier does not have to encode order, and skipped, delayed or
 unscheduled visits keep their spacing.
-\item Attributes are numeric and as collected. Declare positive, skewed
-attributes such as most laboratory values in \code{types}; they are modelled
-and scored on the log scale. Event counts are given as cumulative counts
-per participant.
+\item Numeric attributes are given as collected. State their data type in
+\code{types}: \code{"skewed"} for positive, skewed values such as most
+laboratory values, \code{"count"} for events per visit and
+\code{"cumulative_count"} for events up to each visit; other numeric
+attributes are continuous.
+\item Categorical attributes are factors, logical or character columns. With
+two levels they are binary, with more levels nominal; ordered factors
+are ordinal. Convert numeric codes of categories to factors.
 \item Missing values are allowed and left missing; every visit needs at least
 one observed attribute.
 }
 
+The data type sets how an attribute is transformed, trained and scored;
+\code{transform}, \code{residuals} and the \code{loss} of \code{lstm()} or \code{feedforward()}
+override this per attribute, see \code{\link[=attribute_settings]{attribute_settings()}}. The settings are
+stored with the model, and \code{\link[=score]{score()}} reuses them.
+
 The data preparation is learned from \code{data} and reused unchanged for new
-data: skewed attributes are transformed with \code{log(x + offset)}, all
-attributes are standardized, and missing values are filled with the
-training mean. The models also receive which values were
+data: numeric attributes are transformed (e.g. \code{log(x + offset)} for
+skewed attributes), ordinal attributes are coded by rank, and both are
+standardized and their missing values filled with the training mean.
+Attributes trained with the Poisson loss keep their counts. Binary
+attributes are coded 0 and 1 and nominal attributes as one indicator per
+level; missing values of these are filled with the training share. The
+models also receive which values were
 observed and the days since the first and the previous visit, and learn
 only from observed values.
 }
@@ -182,7 +210,10 @@ reconstructs every visit from it.
 participant's first visit as time input.
 }
 
-Both are trained with the Huber loss by default.
+By default, both are trained with the Huber loss for continuous, skewed,
+cumulative count and ordinal attributes, the Poisson loss for counts, the
+binary cross-entropy for binary and the cross-entropy over the levels for
+nominal attributes.
 }
 
 \examples{
@@ -205,12 +236,13 @@ if (requireNamespace("torch", quietly = TRUE) &&
   scr <- score(m)
   scr
 
-  # squared error for the count attribute, Huber for the others
-  m_mse <- autoencoder(trial, time = "day",
-                       attributes = sim$attributes$name,
-                       model = lstm(epochs = 5, loss = c(count1 = "mse")),
-                       seed = 1, verbose = FALSE)
-  m_mse
+  # Poisson loss for the count attribute, Huber for the others
+  m_poisson <- autoencoder(trial, time = "day",
+                           attributes = sim$attributes$name,
+                           model = lstm(epochs = 5,
+                                        loss = c(count1 = "poisson")),
+                           seed = 1, verbose = FALSE)
+  m_poisson
 }
 }
 \seealso{
