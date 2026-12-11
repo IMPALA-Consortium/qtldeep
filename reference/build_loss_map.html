@@ -18,7 +18,8 @@
       <ul class="navbar-nav me-auto"><li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
+    <li><a class="dropdown-item" href="../articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
     <li><a class="dropdown-item" href="../articles/funnel-scoring.html">Funnel scoring with any prediction model</a></li>
     <li><a class="dropdown-item" href="../articles/qtldeep-workflow.html">End-to-end workflow with qtldeep</a></li>
   </ul></li>
@@ -44,7 +45,7 @@
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">build_loss_map</span><span class="op">(</span><span class="va">loss</span>, <span class="va">attributes</span>, <span class="va">huber_delta</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">build_loss_map</span><span class="op">(</span><span class="va">loss</span>, <span class="va">attributes</span>, <span class="va">huber_delta</span>, types <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -52,8 +53,9 @@
 
 
 <dl><dt id="arg-loss">loss<a class="anchor" aria-label="anchor" href="#arg-loss"></a></dt>
-<dd><p><code>"huber"</code> (default) or <code>"mse"</code> for all attributes, or a
-named vector overriding the default for the named attributes.</p></dd>
+<dd><p><code>NULL</code> for the defaults of the data types, one loss for all
+numeric and ordinal attributes, or a vector named by attribute, see
+<code><a href="resolve_loss.html">resolve_loss()</a></code>.</p></dd>
 
 
 <dt id="arg-attributes">attributes<a class="anchor" aria-label="anchor" href="#arg-attributes"></a></dt>
@@ -62,6 +64,11 @@ named vector overriding the default for the named attributes.</p></dd>
 
 <dt id="arg-huber-delta">huber_delta<a class="anchor" aria-label="anchor" href="#arg-huber-delta"></a></dt>
 <dd><p>Huber threshold on the standardized scale.</p></dd>
+
+
+<dt id="arg-types">types<a class="anchor" aria-label="anchor" href="#arg-types"></a></dt>
+<dd><p>Optional data types named by attribute; all attributes are
+continuous if <code>NULL</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">

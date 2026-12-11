@@ -18,7 +18,7 @@ ae_fit(
   lr = 0.001,
   dropout = 0.2,
   batch_size = 32L,
-  loss = "huber",
+  loss = NULL,
   huber_delta = 1,
   device = "cpu",
   seed = NULL,
@@ -32,11 +32,11 @@ ae_fit(
 
   Prepared data from
   [`prep_apply()`](https://impala-consortium.github.io/qtldeep/reference/prep_apply.md);
-  uses `rows`, `rows_mask` and `rows_time`.
+  uses `rows`, `rows_mask`, `rows_time`, `types` and `columns`.
 
 - attributes:
 
-  Attribute names; `x1`, `x2`, ... if `NULL`.
+  Attribute names; those of `prepared` if `NULL`.
 
 - latent_dim:
 
@@ -53,8 +53,9 @@ ae_fit(
 
 - loss:
 
-  `"huber"` (default) or `"mse"` for all attributes, or a vector named
-  by attribute overriding the default, e.g. `c(lab = "mse")`.
+  Loss overrides, see
+  [`build_loss_map()`](https://impala-consortium.github.io/qtldeep/reference/build_loss_map.md);
+  `NULL` uses the defaults of the data types.
 
 - huber_delta:
 

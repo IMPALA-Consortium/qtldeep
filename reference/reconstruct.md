@@ -25,6 +25,7 @@ reconstruct(object, prepared, ...)
 
 ## Value
 
-Reconstructions in the standardized space: a matrix with one row per
-visit for `qtldeep_ae`, a list of per-participant matrices for
+Model outputs in the standardized space, logits for binary and nominal
+attributes: a matrix with one row per visit and one column per encoded
+column for `qtldeep_ae`, a list of per-participant matrices for
 `qtldeep_lstm_ae`.

@@ -1,9 +1,10 @@
 # Simulate a hierarchical clinical trial with injectable anomalies
 
 Generates a synthetic trial with a study/site/subject/visit hierarchy
-and a mixture of continuous (AR(1) longitudinal), count (Poisson) and
-binary (Bernoulli) attributes, modeled on real-world trial structures. A
-fraction of sites can be made anomalous via under-reporting,
+and a mixture of continuous (AR(1) longitudinal), count (Poisson events
+per visit, given per visit or cumulatively per subject) and binary
+(Bernoulli, logical) attributes, modeled on real-world trial structures.
+A fraction of sites can be made anomalous via under-reporting,
 over-reporting, gradual drift or abrupt shifts, enabling benchmark
 evaluations.
 
@@ -21,6 +22,7 @@ simulate_trial(
   anomaly_fraction = 0.15,
   effect_size = 2,
   rho = 0.4,
+  counts = c("cumulative", "per_visit"),
   seed = NULL
 )
 ```
@@ -62,6 +64,10 @@ simulate_trial(
 
   Within-subject temporal correlation of continuous attributes.
 
+- counts:
+
+  Give counts `"cumulative"`ly per subject (default) or `"per_visit"`.
+
 - seed:
 
   Optional random seed.
@@ -72,4 +78,6 @@ An object of class `qtldeep_sim`: a list with `data` (data frame:
 `site_id`, `subject_id`, `visit`, `day` (study day, visits every 14
 days), then attribute columns), `site_labels` (named logical vector,
 `TRUE` = anomalous site), `attributes` (data frame of attribute names
-and types) and simulation parameters.
+and data types, usable as `types`, see
+[`attribute_settings()`](https://impala-consortium.github.io/qtldeep/reference/attribute_settings.md))
+and simulation parameters.

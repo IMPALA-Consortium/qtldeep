@@ -1,6 +1,6 @@
 # Fit the data preparation for modelling
 
-Learns from training data how attributes are transformed and
+Learns from training data how attributes are encoded, transformed and
 standardized and how time is scaled. The result is stored with the model
 and reapplied unchanged to new data with
 [`prep_apply()`](https://impala-consortium.github.io/qtldeep/reference/prep_apply.md).
@@ -8,7 +8,17 @@ and reapplied unchanged to new data with
 ## Usage
 
 ``` r
-prep_fit(data, keys, time, attributes, types = NULL)
+prep_fit(
+  data,
+  keys,
+  time,
+  attributes,
+  types = NULL,
+  transform = NULL,
+  residuals = NULL,
+  loss = NULL,
+  max_levels = 7L
+)
 ```
 
 ## Arguments
@@ -29,10 +39,19 @@ prep_fit(data, keys, time, attributes, types = NULL)
 
   Attribute columns.
 
-- types:
+- types, transform, residuals:
 
-  Named character vector of data types, `"continuous"` or `"skewed"`;
-  attributes not named are continuous.
+  Optional data types and overrides named by attribute, see
+  [`attribute_settings()`](https://impala-consortium.github.io/qtldeep/reference/attribute_settings.md).
+
+- loss:
+
+  Optional loss overrides, see
+  [`resolve_loss()`](https://impala-consortium.github.io/qtldeep/reference/resolve_loss.md).
+
+- max_levels:
+
+  Largest number of levels of a nominal attribute.
 
 ## Value
 
@@ -40,11 +59,14 @@ A `qtldeep_prep` object.
 
 ## Details
 
-- `"continuous"` attributes are standardized.
+- Numeric attributes are transformed (`"log"`: `log(x + offset)` with
+  half the smallest positive training value as offset, so zeros stay
+  finite; `"sqrt"`; `"none"`) and standardized. Attributes trained with
+  the Poisson loss keep their counts.
 
-- `"skewed"` (positive and skewed) attributes are log-transformed,
-  `log(x + offset)`, before standardization. The offset is half the
-  smallest positive training value, so zeros, also in new data, stay
-  finite.
+- `"ordinal"` attributes are coded by rank and standardized.
+
+- `"binary"` attributes are coded 0 and 1, `"nominal"` attributes as one
+  indicator per level; neither is standardized.
 
 Means and standard deviations are taken from observed values.

@@ -34,7 +34,8 @@
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
+<li><a class="dropdown-item" href="articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
+    <li><a class="dropdown-item" href="articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
     <li><a class="dropdown-item" href="articles/funnel-scoring.html">Funnel scoring with any prediction model</a></li>
     <li><a class="dropdown-item" href="articles/qtldeep-workflow.html">End-to-end workflow with qtldeep</a></li>
   </ul>
@@ -63,10 +64,10 @@
 <li>
 <strong>Hierarchical, non-parametric, multi-dimensional deviation scoring</strong> — visit-level residuals between observed values and model reconstructions are direction-masked, weighted (identity / variance / Mahalanobis) and condensed into a scalar score, then aggregated to patient and site levels with robust operators (mean, trimmed mean, median, sum, max).</li>
 <li>
-<strong>Deep learning prediction models</strong> — a feed-forward autoencoder and a long short-term memory (LSTM) sequence-to-sequence autoencoder built on <a href="https://torch.mlverse.org/" class="external-link"><code>torch</code></a> that learn the joint temporal distribution of all numeric variables without distributional assumptions.</li>
+<strong>Deep learning prediction models</strong> — a feed-forward autoencoder and a long short-term memory (LSTM) sequence-to-sequence autoencoder built on <a href="https://torch.mlverse.org/" class="external-link"><code>torch</code></a> that learn the joint temporal distribution of numeric, binary, nominal and ordinal attributes without distributional assumptions.</li>
 </ol>
 <p>Site-level alerts are triggered against validation-calibrated empirical quantile thresholds (with optional cross-validated tuning of the tail probability), can be recalibrated on rolling windows as adjudicated data accrue, and support drill-down diagnostics from site to patient to visit to attribute. The framework covers QTL surveillance, KRI monitoring and statistical data monitoring across program, study, site and participant levels.</p>
-<p>By default, site scores are funnel z-scores that account for site exposure and are flagged at fixed cut-offs (-3, -2, 2, 3); the paper’s empirical quantile scoring is available with <code>method = quantile_threshold()</code>. Model fitting and scoring are separate: <code><a href="reference/autoencoder.html">autoencoder()</a></code> fits the model and <code><a href="reference/score.html">score()</a></code> scores it. The scoring layer, <code><a href="reference/hsps.html">hsps()</a></code> (hierarchical study prediction scores), accepts predictions from any model; see <code><a href="articles/funnel-scoring.html">vignette("funnel-scoring")</a></code> and <code><a href="articles/ecdf-scoring.html">vignette("ecdf-scoring")</a></code>.</p>
+<p>By default, site scores are funnel z-scores that account for site exposure and are flagged at fixed cut-offs (-3, -2, 2, 3); the paper’s empirical quantile scoring is available with <code>method = quantile_threshold()</code>. Model fitting and scoring are separate: <code><a href="reference/autoencoder.html">autoencoder()</a></code> fits the model and <code><a href="reference/score.html">score()</a></code> scores it. The scoring layer, <code><a href="reference/hsps.html">hsps()</a></code> (hierarchical study prediction scores), accepts predictions from any model; see <code><a href="articles/funnel-scoring.html">vignette("funnel-scoring")</a></code> and <code><a href="articles/ecdf-scoring.html">vignette("ecdf-scoring")</a></code>. Binary, nominal and ordinal attributes are shown in <code><a href="articles/categorical-attributes.html">vignette("categorical-attributes")</a></code>.</p>
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
@@ -142,6 +143,10 @@
 </td>
 <td>model and training settings for <code><a href="reference/autoencoder.html">autoencoder()</a></code>
 </td>
+</tr>
+<tr>
+<td><code><a href="reference/attribute_settings.html">attribute_settings()</a></code></td>
+<td>data types and per-attribute transformation, loss and scoring method</td>
 </tr>
 <tr>
 <td><code><a href="reference/score.html">score()</a></code></td>

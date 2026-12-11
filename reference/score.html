@@ -22,7 +22,8 @@ predict(x, data) to plots that show expected values."></head><body>
       <ul class="navbar-nav me-auto"><li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
+    <li><a class="dropdown-item" href="../articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
     <li><a class="dropdown-item" href="../articles/funnel-scoring.html">Funnel scoring with any prediction model</a></li>
     <li><a class="dropdown-item" href="../articles/qtldeep-workflow.html">End-to-end workflow with qtldeep</a></li>
   </ul></li>
@@ -53,7 +54,15 @@ result holds scores only; the model is not attached. Pass
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">score</span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'qtldeep_autoencoder'</span></span>
-<span><span class="fu">score</span><span class="op">(</span><span class="va">x</span>, data <span class="op">=</span> <span class="cn">NULL</span>, env <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sys.parent.html" class="external-link">parent.frame</a></span><span class="op">(</span><span class="op">)</span>, types <span class="op">=</span> <span class="cn">NULL</span>, offsets <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu">score</span><span class="op">(</span></span>
+<span>  <span class="va">x</span>,</span>
+<span>  data <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  env <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sys.parent.html" class="external-link">parent.frame</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  transform <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  residuals <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  offsets <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  <span class="va">...</span></span>
+<span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -78,10 +87,16 @@ data, looked up by name in <code>env</code> (see <a href="hsps_dataref.html">hsp
 <dd><p>Environment to look up the training data in.</p></dd>
 
 
-<dt id="arg-types-offsets">types, offsets<a class="anchor" aria-label="anchor" href="#arg-types-offsets"></a></dt>
-<dd><p>Optional data types and log offsets, see <code><a href="hsps.html">hsps()</a></code>;
-by default those of the model, so skewed attributes are scored on the
-log scale the model was trained on.</p></dd>
+<dt id="arg-transform-residuals">transform, residuals<a class="anchor" aria-label="anchor" href="#arg-transform-residuals"></a></dt>
+<dd><p>Optional transformations and scoring methods
+named by attribute, see <code><a href="attribute_settings.html">attribute_settings()</a></code>; by default those stored
+with the model, so attributes are scored on the scale the model was
+trained on.</p></dd>
+
+
+<dt id="arg-offsets">offsets<a class="anchor" aria-label="anchor" href="#arg-offsets"></a></dt>
+<dd><p>Optional log offsets, see <code><a href="hsps.html">hsps()</a></code>; by default those of
+the model for attributes it log-transformed.</p></dd>
 
 </dl></div>
     <div class="section level2">

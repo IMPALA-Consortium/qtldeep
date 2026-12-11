@@ -28,7 +28,8 @@ not their sum."></head><body>
       <ul class="navbar-nav me-auto"><li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
+    <li><a class="dropdown-item" href="../articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
     <li><a class="dropdown-item" href="../articles/funnel-scoring.html">Funnel scoring with any prediction model</a></li>
     <li><a class="dropdown-item" href="../articles/qtldeep-workflow.html">End-to-end workflow with qtldeep</a></li>
   </ul></li>
@@ -95,7 +96,8 @@ restrict the result to.</p></dd>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A data frame with one row per visit: <code>site_id</code>, <code>patient_id</code>,
 <code>visit</code>, <code>score</code>, <code>n_observed</code> (number of observed attributes) and per
-attribute <code>contrib_*</code> and <code>resid_*</code> (standardized signed residual).</p>
+attribute <code>contrib_*</code> and <code>resid_*</code> (standardized signed residual; one
+per level of a nominal attribute, <code>resid_&lt;attribute&gt;_&lt;level&gt;</code>).</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

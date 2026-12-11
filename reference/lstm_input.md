@@ -21,5 +21,5 @@ lstm_input(prepared, device)
 
 ## Value
 
-An (N, T, 2p + 2) tensor: values, observed indicators and the two time
-inputs.
+An (N, T, 2 columns + 2) tensor: values, observed indicators and the two
+time inputs.

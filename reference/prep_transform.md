@@ -1,6 +1,6 @@
-# Transform and standardize attribute values
+# Transform and standardize encoded attribute values
 
-Transform and standardize attribute values
+Transform and standardize encoded attribute values
 
 ## Usage
 
@@ -16,7 +16,8 @@ prep_transform(prep, x)
 
 - x:
 
-  Matrix of attribute values on the data scale.
+  Matrix of encoded attribute values, see
+  [`encode_attributes()`](https://impala-consortium.github.io/qtldeep/reference/encode_attributes.md).
 
 ## Value
 

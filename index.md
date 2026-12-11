@@ -16,8 +16,8 @@ risk-based monitoring (ICH E6(R3)). It combines:
 2.  **Deep learning prediction models** — a feed-forward autoencoder and
     a long short-term memory (LSTM) sequence-to-sequence autoencoder
     built on [`torch`](https://torch.mlverse.org/) that learn the joint
-    temporal distribution of all numeric variables without
-    distributional assumptions.
+    temporal distribution of numeric, binary, nominal and ordinal
+    attributes without distributional assumptions.
 
 Site-level alerts are triggered against validation-calibrated empirical
 quantile thresholds (with optional cross-validated tuning of the tail
@@ -41,6 +41,8 @@ model; see
 [`vignette("funnel-scoring")`](https://impala-consortium.github.io/qtldeep/articles/funnel-scoring.md)
 and
 [`vignette("ecdf-scoring")`](https://impala-consortium.github.io/qtldeep/articles/ecdf-scoring.md).
+Binary, nominal and ordinal attributes are shown in
+[`vignette("categorical-attributes")`](https://impala-consortium.github.io/qtldeep/articles/categorical-attributes.md).
 
 ## Installation
 
@@ -101,6 +103,7 @@ plot(score(m, method = quantile_threshold(q = 0.9)))
 |----|----|
 | [`autoencoder()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md) | fit a feed-forward or LSTM autoencoder (ensemble); [`predict()`](https://rdrr.io/r/stats/predict.html) |
 | [`lstm()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md), [`feedforward()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md) | model and training settings for [`autoencoder()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md) |
+| [`attribute_settings()`](https://impala-consortium.github.io/qtldeep/reference/attribute_settings.md) | data types and per-attribute transformation, loss and scoring method |
 | [`score()`](https://impala-consortium.github.io/qtldeep/reference/score.md) | score a fitted model with [`hsps()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md) |
 | [`hsps()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md) | hierarchical study prediction scores for predictions from any model |
 | [`funnel()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md), [`quantile_threshold()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md) | scoring method settings for [`hsps()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md) and [`score()`](https://impala-consortium.github.io/qtldeep/reference/score.md) |

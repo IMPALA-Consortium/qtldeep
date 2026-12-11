@@ -48,4 +48,5 @@ as.data.frame(
 
 A data frame with one row per visit: `site_id`, `patient_id`, `visit`,
 `score`, `n_observed` (number of observed attributes) and per attribute
-`contrib_*` and `resid_*` (standardized signed residual).
+`contrib_*` and `resid_*` (standardized signed residual; one per level
+of a nominal attribute, `resid_<attribute>_<level>`).

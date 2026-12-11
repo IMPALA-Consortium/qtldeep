@@ -5,12 +5,7 @@ Funnel scoring of hsps residuals
 ## Usage
 
 ``` r
-hsps_funnel(
-  base,
-  thresholds = c(-3, -2, 2, 3),
-  exposure = c("visits", "patients"),
-  transform = c("log1p", "log", "none")
-)
+hsps_funnel(base, method)
 ```
 
 ## Arguments
@@ -20,9 +15,9 @@ hsps_funnel(
   Output of
   [`hsps_base()`](https://impala-consortium.github.io/qtldeep/reference/hsps_base.md).
 
-- thresholds, exposure, transform:
+- method:
 
-  See
+  Scoring settings from
   [`funnel()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md).
 
 ## Value

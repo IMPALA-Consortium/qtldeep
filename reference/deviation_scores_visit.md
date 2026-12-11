@@ -13,7 +13,8 @@ deviation_scores_visit(
   directions = "two-sided",
   weight = c("identity", "mahalanobis"),
   top_k = NULL,
-  Sigma = NULL
+  Sigma = NULL,
+  groups = NULL
 )
 ```
 
@@ -54,6 +55,14 @@ deviation_scores_visit(
 
   Residual covariance matrix used when `weight = "mahalanobis"`;
   estimated from the masked residuals if `NULL`.
+
+- groups:
+
+  Optional attribute of every column. Attributes with several columns
+  are nominal attributes with one residual per level; they are scored
+  two-sided and contribute half the sum of their squared level residuals
+  (half Brier score), also with Mahalanobis weighting. By default every
+  column is an attribute.
 
 ## Value
 

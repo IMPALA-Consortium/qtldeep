@@ -15,6 +15,8 @@ hsps_base(
   weight,
   standardize,
   types = NULL,
+  transform = NULL,
+  residuals = NULL,
   offsets = NULL
 )
 ```
@@ -28,8 +30,9 @@ hsps_base(
 - predictions:
 
   Data frame with the same identifier columns and one column per
-  attribute holding predictions on the observation scale. Rows are
-  matched to `data` by the identifier columns.
+  attribute holding predictions on the observation scale, or level
+  probabilities for nominal attributes, see section Categorical
+  attributes. Rows are matched to `data` by the identifier columns.
 
 - attributes:
 
@@ -63,21 +66,38 @@ hsps_base(
 
 - standardize:
 
-  Divide observations and predictions by the pooled standard deviation
-  of each observed attribute so attributes measured in different units
-  are comparable.
+  Divide the residuals of the scoring methods `"sd"` and `"brier"` by
+  the pooled standard deviation of each observed attribute, or of each
+  level indicator, so attributes measured in different units are
+  comparable.
 
 - types:
 
-  Optional named character vector of data types, `"continuous"` or
-  `"skewed"` (positive and skewed, e.g. most laboratory values);
-  attributes not named are continuous.
+  Optional data types named by attribute, e.g.
+  `c(alt = "skewed", n_ae = "count")`, see
+  [`attribute_settings()`](https://impala-consortium.github.io/qtldeep/reference/attribute_settings.md).
+
+- transform:
+
+  In
+  [`hsps()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md):
+  optional transformations named by attribute, overriding the defaults
+  of the data types, see section Attribute settings. In
+  [`funnel()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md):
+  transformation of visit deviation scores before the funnel, `"log1p"`,
+  `"log"` or `"none"`; deviation scores are right-skewed, and `log1p`
+  tolerates the zero scores of direction masks.
+
+- residuals:
+
+  Optional scoring methods named by attribute, overriding the defaults
+  of the data types, see section Attribute settings.
 
 - offsets:
 
-  Optional named offsets of skewed attributes for `log(x + offset)`;
-  skewed attributes not named get half their smallest positive observed
-  value.
+  Optional named offsets of log-transformed attributes for
+  `log(x + offset)`; those not named get half their smallest positive
+  observed value.
 
 ## Value
 

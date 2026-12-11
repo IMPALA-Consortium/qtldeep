@@ -2,6 +2,8 @@
 
 ### All vignettes
 
+- [Binary, nominal and ordinal
+  attributes](https://impala-consortium.github.io/qtldeep/articles/categorical-attributes.md):
 - [Empirical quantile (ECDF)
   scoring](https://impala-consortium.github.io/qtldeep/articles/ecdf-scoring.md):
 - [Funnel scoring with any prediction

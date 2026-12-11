@@ -26,5 +26,6 @@ attribute_table(object, sub, scores = NULL)
 
 A data frame with `attribute`, `direction`, `ratio` (mean contribution
 relative to the study mean), `share` (% of summed ratios) and, with
-`scores`, `metric`, `z` and `flag`; ordered by absolute z-score, or by
-share without `scores`.
+`scores`, `level` (only with nominal attributes), `metric`, `z` and
+`flag`, for nominal attributes of the level with the largest absolute
+z-score; ordered by absolute z-score, or by share without `scores`.

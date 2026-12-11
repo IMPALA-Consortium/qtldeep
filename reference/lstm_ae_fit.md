@@ -23,7 +23,7 @@ lstm_ae_fit(
   lr = 0.001,
   dropout = 0.2,
   batch_size = 16L,
-  loss = "huber",
+  loss = NULL,
   huber_delta = 1,
   reverse = TRUE,
   aux_outcome = NULL,
@@ -40,11 +40,11 @@ lstm_ae_fit(
 
   Prepared data from
   [`prep_apply()`](https://impala-consortium.github.io/qtldeep/reference/prep_apply.md);
-  uses `x`, `mask` and `time`.
+  uses `x`, `mask`, `time`, `types` and `columns`.
 
 - attributes:
 
-  Attribute names; `x1`, `x2`, ... if `NULL`.
+  Attribute names; those of `prepared` if `NULL`.
 
 - latent_dim:
 
@@ -64,8 +64,9 @@ lstm_ae_fit(
 
 - loss:
 
-  `"huber"` (default) or `"mse"` for all attributes, or a vector named
-  by attribute overriding the default, e.g. `c(lab = "mse")`.
+  Loss overrides, see
+  [`build_loss_map()`](https://impala-consortium.github.io/qtldeep/reference/build_loss_map.md);
+  `NULL` uses the defaults of the data types.
 
 - huber_delta:
 

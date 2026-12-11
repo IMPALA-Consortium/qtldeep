@@ -20,6 +20,9 @@ autoencoder(
   time,
   attributes = NULL,
   types = NULL,
+  transform = NULL,
+  residuals = NULL,
+  max_levels = 7L,
   model = lstm(),
   n_runs = 1L,
   seed = NULL,
@@ -39,7 +42,7 @@ feedforward(
   lr = 0.001,
   dropout = 0.2,
   batch_size = 32L,
-  loss = "huber",
+  loss = NULL,
   huber_delta = 1,
   device = "cpu"
 )
@@ -52,7 +55,7 @@ lstm(
   lr = 0.001,
   dropout = 0.2,
   batch_size = 16L,
-  loss = "huber",
+  loss = NULL,
   huber_delta = 1,
   reverse = TRUE,
   aux_outcome = NULL,
@@ -77,14 +80,26 @@ lstm(
 
 - attributes:
 
-  Character vector of numeric attributes to model; defaults to all
-  numeric columns other than the identifiers and `time`.
+  Character vector of attributes to model; defaults to all numeric,
+  logical and factor columns other than the identifiers and `time`.
 
 - types:
 
-  Optional named character vector of data types, `"continuous"` or
-  `"skewed"` (positive and skewed, e.g. most laboratory values);
-  attributes not named are continuous.
+  Optional data types named by attribute, e.g.
+  `c(alt = "skewed", n_ae = "count")`, see
+  [`attribute_settings()`](https://impala-consortium.github.io/qtldeep/reference/attribute_settings.md).
+
+- transform, residuals:
+
+  Optional transformations and scoring methods named by attribute,
+  overriding the defaults of the data types, see
+  [`attribute_settings()`](https://impala-consortium.github.io/qtldeep/reference/attribute_settings.md).
+  `residuals` is used by
+  [`score()`](https://impala-consortium.github.io/qtldeep/reference/score.md).
+
+- max_levels:
+
+  Largest number of levels of a nominal attribute.
 
 - model:
 
@@ -148,9 +163,10 @@ lstm(
 
 - loss:
 
-  Reconstruction loss, `"huber"` or `"mse"` (squared error) for all
-  attributes, or a vector named by attribute overriding the default,
-  e.g. `c(alt = "mse")`.
+  Optional training loss overrides: one loss for all numeric and ordinal
+  attributes, or a vector named by attribute, e.g.
+  `c(alt = "mse", n_ae = "poisson")`. `NULL` uses the defaults of the
+  data types, see section Attribute settings.
 
 - huber_delta:
 
@@ -186,18 +202,24 @@ lstm(
 ## Value
 
 `autoencoder()` returns an object of class `qtldeep_autoencoder` with
-the fitted `models` of all runs, `model_type`, `n_runs`, the data
-preparation (`prep`), `attributes`, the identifier columns (`keys`), the
-`time` column and a reference to the training data (`data_ref`, see
+the fitted `models` of all runs, the model settings `model` (the object
+from `lstm()` or `feedforward()`), `n_runs`, the data preparation
+(`prep`), `attributes`, the identifier columns (`keys`), the `time`
+column and a reference to the training data (`data_ref`, see
 [hsps_dataref](https://impala-consortium.github.io/qtldeep/reference/hsps_dataref.md)).
 
 [`predict()`](https://rdrr.io/r/stats/predict.html) returns a data frame
 with the identifier and time columns and one prediction column per
 attribute, ordered by participant and time, with predictions also where
-values are missing.
+values are missing. Predictions are on the data scale; counts trained
+with the Poisson loss get expected counts, ordinal attributes rank
+scores, binary attributes the probability of their second level, and
+nominal attributes the most likely level followed by one probability
+column per level, `<attribute>_<level>`.
 
 `lstm()` and `feedforward()` return the settings as objects of class
-`qtldeep_lstm` or `qtldeep_feedforward`.
+`settings_lstm` or `settings_feedforward`, both inheriting from
+`settings_model`.
 
 ## Data
 
@@ -208,20 +230,36 @@ column per attribute:
   the visit identifier does not have to encode order, and skipped,
   delayed or unscheduled visits keep their spacing.
 
-- Attributes are numeric and as collected. Declare positive, skewed
-  attributes such as most laboratory values in `types`; they are
-  modelled and scored on the log scale. Event counts are given as
-  cumulative counts per participant.
+- Numeric attributes are given as collected. State their data type in
+  `types`: `"skewed"` for positive, skewed values such as most
+  laboratory values, `"count"` for events per visit and
+  `"cumulative_count"` for events up to each visit; other numeric
+  attributes are continuous.
+
+- Categorical attributes are factors, logical or character columns. With
+  two levels they are binary, with more levels nominal; ordered factors
+  are ordinal. Convert numeric codes of categories to factors.
 
 - Missing values are allowed and left missing; every visit needs at
   least one observed attribute.
 
+The data type sets how an attribute is transformed, trained and scored;
+`transform`, `residuals` and the `loss` of `lstm()` or `feedforward()`
+override this per attribute, see
+[`attribute_settings()`](https://impala-consortium.github.io/qtldeep/reference/attribute_settings.md).
+The settings are stored with the model, and
+[`score()`](https://impala-consortium.github.io/qtldeep/reference/score.md)
+reuses them.
+
 The data preparation is learned from `data` and reused unchanged for new
-data: skewed attributes are transformed with `log(x + offset)`, all
-attributes are standardized, and missing values are filled with the
-training mean. The models also receive which values were observed and
-the days since the first and the previous visit, and learn only from
-observed values.
+data: numeric attributes are transformed (e.g. `log(x + offset)` for
+skewed attributes), ordinal attributes are coded by rank, and both are
+standardized and their missing values filled with the training mean.
+Attributes trained with the Poisson loss keep their counts. Binary
+attributes are coded 0 and 1 and nominal attributes as one indicator per
+level; missing values of these are filled with the training share. The
+models also receive which values were observed and the days since the
+first and the previous visit, and learn only from observed values.
 
 ## Models
 
@@ -235,7 +273,10 @@ as `model`:
 - `feedforward()` learns each visit on its own, with the days since the
   participant's first visit as time input.
 
-Both are trained with the Huber loss by default.
+By default, both are trained with the Huber loss for continuous, skewed,
+cumulative count and ordinal attributes, the Poisson loss for counts,
+the binary cross-entropy for binary and the cross-entropy over the
+levels for nominal attributes.
 
 ## See also
 
@@ -270,16 +311,22 @@ if (requireNamespace("torch", quietly = TRUE) &&
   scr <- score(m)
   scr
 
-  # squared error for the count attribute, Huber for the others
-  m_mse <- autoencoder(trial, time = "day",
-                       attributes = sim$attributes$name,
-                       model = lstm(epochs = 5, loss = c(count1 = "mse")),
-                       seed = 1, verbose = FALSE)
-  m_mse
+  # Poisson loss for the count attribute, Huber for the others
+  m_poisson <- autoencoder(trial, time = "day",
+                           attributes = sim$attributes$name,
+                           model = lstm(epochs = 5,
+                                        loss = c(count1 = "poisson")),
+                           seed = 1, verbose = FALSE)
+  m_poisson
 }
 #> qtldeep autoencoder
-#>   model: lstm | runs: 1 
-#>   attributes: cont1, cont2, cont3, cont4, count1, bin1 
-#>   losses: huber (delta 1) for cont1, cont2, cont3, cont4, bin1; mse for count1 
+#>   model: lstm | runs: 1 | Huber delta: 1 
+#>    attribute       type transform    loss residuals overridden
+#>        cont1 continuous      none   huber        sd           
+#>        cont2 continuous      none   huber        sd           
+#>        cont3 continuous      none   huber        sd           
+#>        cont4 continuous      none   huber        sd           
+#>       count1 continuous      none poisson        sd       loss
+#>         bin1     binary indicator     bce     brier           
 #>   data: Reference to `trial` (120 rows, 10 columns)
 ```

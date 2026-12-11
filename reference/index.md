@@ -4,6 +4,8 @@
 
 - [`as.data.frame(`*`<hsps>`*`)`](https://impala-consortium.github.io/qtldeep/reference/as.data.frame.hsps.md)
   : Visit-level deviation scores as a data frame
+- [`attribute_settings()`](https://impala-consortium.github.io/qtldeep/reference/attribute_settings.md)
+  : Attribute settings for modelling and scoring
 - [`autoencoder()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
   [`predict(`*`<qtldeep_autoencoder>`*`)`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
   [`print(`*`<qtldeep_autoencoder>`*`)`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
@@ -32,6 +34,8 @@
   : Plot empirical quantile site scores
 - [`plot(`*`<hsps_funnel>`*`)`](https://impala-consortium.github.io/qtldeep/reference/plot.hsps_funnel.md)
   : Plot funnel scores
+- [`print(`*`<settings>`*`)`](https://impala-consortium.github.io/qtldeep/reference/print.settings.md)
+  : Settings objects
 - [`qtl_trial`](https://impala-consortium.github.io/qtldeep/reference/qtl_trial.md)
   [`qtl_trial_labels`](https://impala-consortium.github.io/qtldeep/reference/qtl_trial.md)
   : Example simulated clinical trial data

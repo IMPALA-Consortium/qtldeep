@@ -5,7 +5,7 @@ Direction-aware control limits per attribute
 ## Usage
 
 ``` r
-attribute_limits(x, df, params, attributes)
+attribute_limits(x, df, params)
 ```
 
 ## Arguments
@@ -16,18 +16,14 @@ attribute_limits(x, df, params, attributes)
 
 - df:
 
-  Attribute scores with `attribute` and `exposure`.
+  Attribute scores with `panel`, `direction` and `exposure`.
 
 - params:
 
-  Funnel parameters per attribute.
-
-- attributes:
-
-  Attributes to include.
+  Funnel parameters per panel.
 
 ## Value
 
 Output of
 [`funnel_limits()`](https://impala-consortium.github.io/qtldeep/reference/funnel_limits.md)
-with an `attribute` column.
+with a `panel` column.

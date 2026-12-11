@@ -26,7 +26,8 @@ masked_loss()."></head><body>
       <ul class="navbar-nav me-auto"><li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
+    <li><a class="dropdown-item" href="../articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
     <li><a class="dropdown-item" href="../articles/funnel-scoring.html">Funnel scoring with any prediction model</a></li>
     <li><a class="dropdown-item" href="../articles/qtldeep-workflow.html">End-to-end workflow with qtldeep</a></li>
   </ul></li>
@@ -65,7 +66,7 @@ first visit. The loss is computed on observed values only, see
 <span>  lr <span class="op">=</span> <span class="fl">0.001</span>,</span>
 <span>  dropout <span class="op">=</span> <span class="fl">0.2</span>,</span>
 <span>  batch_size <span class="op">=</span> <span class="fl">32L</span>,</span>
-<span>  loss <span class="op">=</span> <span class="st">"huber"</span>,</span>
+<span>  loss <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  huber_delta <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  device <span class="op">=</span> <span class="st">"cpu"</span>,</span>
 <span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -79,11 +80,11 @@ first visit. The loss is computed on observed values only, see
 
 <dl><dt id="arg-prepared">prepared<a class="anchor" aria-label="anchor" href="#arg-prepared"></a></dt>
 <dd><p>Prepared data from <code><a href="prep_apply.html">prep_apply()</a></code>; uses <code>rows</code>,
-<code>rows_mask</code> and <code>rows_time</code>.</p></dd>
+<code>rows_mask</code>, <code>rows_time</code>, <code>types</code> and <code>columns</code>.</p></dd>
 
 
 <dt id="arg-attributes">attributes<a class="anchor" aria-label="anchor" href="#arg-attributes"></a></dt>
-<dd><p>Attribute names; <code>x1</code>, <code>x2</code>, ... if <code>NULL</code>.</p></dd>
+<dd><p>Attribute names; those of <code>prepared</code> if <code>NULL</code>.</p></dd>
 
 
 <dt id="arg-latent-dim">latent_dim<a class="anchor" aria-label="anchor" href="#arg-latent-dim"></a></dt>
@@ -100,9 +101,8 @@ decoder mirrors it.</p></dd>
 
 
 <dt id="arg-loss">loss<a class="anchor" aria-label="anchor" href="#arg-loss"></a></dt>
-<dd><p><code>"huber"</code> (default) or <code>"mse"</code> for all attributes, or a
-vector named by attribute overriding the default, e.g.
-<code>c(lab = "mse")</code>.</p></dd>
+<dd><p>Loss overrides, see <code><a href="build_loss_map.html">build_loss_map()</a></code>; <code>NULL</code> uses the
+defaults of the data types.</p></dd>
 
 
 <dt id="arg-huber-delta">huber_delta<a class="anchor" aria-label="anchor" href="#arg-huber-delta"></a></dt>

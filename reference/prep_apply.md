@@ -1,8 +1,9 @@
 # Apply a fitted data preparation
 
-Orders visits by participant and time, transforms and standardizes the
-attributes, fills missing values with 0 (the training mean) and builds
-sequences padded at the end.
+Orders visits by participant and time, encodes, transforms and
+standardizes the attributes, fills missing values with 0 (the training
+mean) or, for categorical attributes, the training share of each level,
+and builds sequences padded at the end.
 
 ## Usage
 
@@ -27,7 +28,11 @@ A list with
 
 - `data`: `data` ordered by participant and time;
 
-- `rows`: standardized values, one row per visit of `data`;
+- `types`, `columns`: data types and encoded columns, see
+  [`attribute_columns()`](https://impala-consortium.github.io/qtldeep/reference/attribute_columns.md);
+
+- `rows`: standardized values, one row per visit of `data` and one
+  column per encoded column;
 
 - `rows_mask`: 1 where a value of `rows` was observed;
 

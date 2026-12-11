@@ -9,7 +9,6 @@ attribute_funnel_plot(
   x,
   df,
   params,
-  attributes,
   log_x,
   label_flagged,
   label = "site_id",
@@ -26,15 +25,11 @@ attribute_funnel_plot(
 
 - df:
 
-  Attribute scores with `attribute` and `exposure`.
+  Attribute scores with `panel`, `direction` and `exposure`.
 
 - params:
 
-  Funnel parameters per attribute.
-
-- attributes:
-
-  Attributes to include.
+  Funnel parameters per panel.
 
 - log_x:
 

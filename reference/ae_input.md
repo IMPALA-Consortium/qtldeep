@@ -21,5 +21,5 @@ ae_input(prepared, device)
 
 ## Value
 
-A (visits, 2p + 1) tensor: values, observed indicators and days since
-the first visit.
+A (visits, 2 columns + 1) tensor: values, observed indicators and days
+since the first visit.

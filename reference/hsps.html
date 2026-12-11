@@ -26,7 +26,8 @@ a fitted autoencoder()."></head><body>
       <ul class="navbar-nav me-auto"><li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
+    <li><a class="dropdown-item" href="../articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
     <li><a class="dropdown-item" href="../articles/funnel-scoring.html">Funnel scoring with any prediction model</a></li>
     <li><a class="dropdown-item" href="../articles/qtldeep-workflow.html">End-to-end workflow with qtldeep</a></li>
   </ul></li>
@@ -73,6 +74,8 @@ a fitted <code><a href="autoencoder.html">autoencoder()</a></code>.</p>
 <span>  weight <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"identity"</span>, <span class="st">"mahalanobis"</span><span class="op">)</span>,</span>
 <span>  standardize <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  types <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  transform <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  residuals <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  offsets <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  method <span class="op">=</span> <span class="fu">funnel</span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
@@ -104,9 +107,12 @@ amber and upper red, see <code><a href="flag_z.html">flag_z()</a></code>.</p></d
 
 
 <dt id="arg-transform">transform<a class="anchor" aria-label="anchor" href="#arg-transform"></a></dt>
-<dd><p>Transformation of visit deviation scores before the
-funnel: <code>"log1p"</code>, <code>"log"</code> or <code>"none"</code>. Deviation scores are
-right-skewed; <code>log1p</code> tolerates the zero scores of direction masks.</p></dd>
+<dd><p>In <code>hsps()</code>: optional transformations named by
+attribute, overriding the defaults of the data types, see section
+Attribute settings. In <code>funnel()</code>: transformation of visit deviation
+scores before the funnel, <code>"log1p"</code>, <code>"log"</code> or <code>"none"</code>; deviation
+scores are right-skewed, and <code>log1p</code> tolerates the zero scores of
+direction masks.</p></dd>
 
 
 <dt id="arg-data">data<a class="anchor" aria-label="anchor" href="#arg-data"></a></dt>
@@ -115,8 +121,9 @@ right-skewed; <code>log1p</code> tolerates the zero scores of direction masks.</
 
 <dt id="arg-predictions">predictions<a class="anchor" aria-label="anchor" href="#arg-predictions"></a></dt>
 <dd><p>Data frame with the same identifier columns and one
-column per attribute holding predictions on the observation scale.
-Rows are matched to <code>data</code> by the identifier columns.</p></dd>
+column per attribute holding predictions on the observation scale, or
+level probabilities for nominal attributes, see section Categorical
+attributes. Rows are matched to <code>data</code> by the identifier columns.</p></dd>
 
 
 <dt id="arg-attributes">attributes<a class="anchor" aria-label="anchor" href="#arg-attributes"></a></dt>
@@ -144,21 +151,26 @@ can be negative, so <code><a href="inspect.html">inspect()</a></code> ratios and
 
 
 <dt id="arg-standardize">standardize<a class="anchor" aria-label="anchor" href="#arg-standardize"></a></dt>
-<dd><p>Divide observations and predictions by the pooled
-standard deviation of each observed attribute so attributes measured in
+<dd><p>Divide the residuals of the scoring methods <code>"sd"</code>
+and <code>"brier"</code> by the pooled standard deviation of each observed
+attribute, or of each level indicator, so attributes measured in
 different units are comparable.</p></dd>
 
 
 <dt id="arg-types">types<a class="anchor" aria-label="anchor" href="#arg-types"></a></dt>
-<dd><p>Optional named character vector of data types,
-<code>"continuous"</code> or <code>"skewed"</code> (positive and skewed, e.g. most laboratory
-values); attributes not named are continuous.</p></dd>
+<dd><p>Optional data types named by attribute, e.g.
+<code>c(alt = "skewed", n_ae = "count")</code>, see <code><a href="attribute_settings.html">attribute_settings()</a></code>.</p></dd>
+
+
+<dt id="arg-residuals">residuals<a class="anchor" aria-label="anchor" href="#arg-residuals"></a></dt>
+<dd><p>Optional scoring methods named by attribute, overriding
+the defaults of the data types, see section Attribute settings.</p></dd>
 
 
 <dt id="arg-offsets">offsets<a class="anchor" aria-label="anchor" href="#arg-offsets"></a></dt>
-<dd><p>Optional named offsets of skewed attributes for
-<code>log(x + offset)</code>; skewed attributes not named get half their smallest
-positive observed value.</p></dd>
+<dd><p>Optional named offsets of log-transformed attributes for
+<code>log(x + offset)</code>; those not named get half their smallest positive
+observed value.</p></dd>
 
 
 <dt id="arg-method">method<a class="anchor" aria-label="anchor" href="#arg-method"></a></dt>
@@ -213,9 +225,13 @@ site; unnamed labels must follow the sorted site identifiers.</p></dd>
 <code>flags</code>, or <code>c("hsps_ecdf", "hsps")</code> with <code>patient_scores</code>,
 <code>site_scores</code>, <code>threshold</code> and <code>flags</code>; both with the learned <code>params</code>,
 <code>residuals</code> (one row per visit), the data reference <code>data_ref</code>,
-<code>counts</code>, <code>method</code> and the scoring settings.</p>
+<code>counts</code> and the scoring settings <code>method</code>, the object from <code>funnel()</code>
+or <code>quantile_threshold()</code>; for the latter with <code>g2</code> as used. Attribute
+scores have one row per level of nominal attributes, identified by
+<code>level</code>.</p>
 <p><code>funnel()</code> and <code>quantile_threshold()</code> return the settings as objects of
-class <code>qtldeep_funnel</code> or <code>qtldeep_quantile_threshold</code>.</p>
+class <code>settings_funnel</code> or <code>settings_quantile_threshold</code>, both
+inheriting from <code>settings_scoring</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -231,10 +247,43 @@ is observed. A missing observation gives a missing residual. Visit
 deviation scores use the observed attributes, rescaled to all attributes;
 visits without any observed attribute are not scored. Funnel exposure
 counts observed values only.</p>
-<p>Attributes declared <code>"skewed"</code> in <code>types</code> are scored on the log scale:
-observations and predictions are transformed with <code>log(x + offset)</code>, so a
-residual is a log ratio and a doubling counts the same at low and high
-values. Predictions below 0 are set to 0 with a warning.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="attribute-settings">Attribute settings<a class="anchor" aria-label="anchor" href="#attribute-settings"></a></h2>
+
+
+<p>The data type of every attribute follows from its column and <code>types</code>; it
+sets how observations and predictions are transformed (<code>transform</code>) and
+how they become a standardized signed residual (<code>residuals</code>). Both can be
+overridden per attribute; see <code><a href="attribute_settings.html">attribute_settings()</a></code> for the types,
+defaults and choices.</p><ul><li><p>Skewed attributes are scored on the log scale by default:
+observations and predictions are transformed with <code>log(x + offset)</code>,
+so a residual is a log ratio and a doubling counts the same at low and
+high values. <code>"sqrt"</code> scores on the square-root scale.</p></li>
+<li><p><code>residuals = "sd"</code> divides the difference by the standard deviation of
+the observed values (with <code>standardize</code>); <code>"poisson"</code> divides it by the
+square root of the predicted count, the default for counts;
+<code>"deviance"</code> gives the signed square root of the Poisson deviance.</p></li>
+<li><p>Predictions below 0 of attributes that must be non-negative are set to
+0 with a warning; predicted counts below <code>1e-6</code> count as <code>1e-6</code>.</p></li>
+</ul></div>
+    <div class="section level2">
+    <h2 id="categorical-attributes">Categorical attributes<a class="anchor" aria-label="anchor" href="#categorical-attributes"></a></h2>
+
+
+<p>Factors, logical and character columns are categorical. Ordered factors
+are ordinal and scored by rank; predictions are rank scores. Other
+categorical attributes with two levels are binary: the observation is 1
+for the second level (or <code>TRUE</code>) and 0 otherwise, and the prediction is
+the probability of the second level. With more levels they are nominal:
+<code>predictions</code> hold one probability column per level,
+<code>&lt;attribute&gt;_&lt;level&gt;</code>, summing to 1.</p>
+<p>A nominal attribute has one signed residual per level, the indicator of
+the observed level minus its predicted probability, so funnels show
+which level is over- or under-reported. It contributes half the sum of
+its squared level residuals (half Brier score) to the visit deviation
+score and counts as one attribute; with two levels this equals the
+binary score. Nominal attributes are scored two-sided only.</p>
     </div>
     <div class="section level2">
     <h2 id="scoring-methods">Scoring methods<a class="anchor" aria-label="anchor" href="#scoring-methods"></a></h2>
@@ -279,11 +328,18 @@ and can be applied to new data scored with the same model, see
 <span class="r-out co"><span class="r-pr">#&gt;</span> hsps: hierarchical study prediction scores</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   funnel (exposure: visits, transform: log1p, thresholds: -3/-2/2/3)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   sites: 10 | patients: 50 | visits: 200 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    attribute       type transform residuals</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>        cont1 continuous      none        sd</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>        cont2 continuous      none        sd</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>        cont3 continuous      none        sd</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>        cont4 continuous      none        sd</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       count1 continuous      none        sd</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         bin1     binary indicator     brier</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   flagged sites: 1 </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    lower than expected:</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>    - S001 (score -2.111)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   flagged site x attribute combinations: 3 </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   flagged patients: 1 (1 higher, 0 lower than expected) </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    - S001 (score -2.057)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   flagged site x attribute combinations: 4 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   flagged patients: 2 (2 higher, 0 lower than expected) </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   flagged patient x attribute combinations: 13 </span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># participant means as funnel exposure</span></span></span>
@@ -294,10 +350,22 @@ and can be applied to new data scored with the same model, see
 <span class="r-in"><span><span class="va">scr_ecdf</span> <span class="op">&lt;-</span> <span class="fu">hsps</span><span class="op">(</span><span class="va">trial</span>, <span class="va">pred</span>, <span class="va">attrs</span>, method <span class="op">=</span> <span class="fu">quantile_threshold</span><span class="op">(</span>q <span class="op">=</span> <span class="fl">0.9</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">scr_ecdf</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> hsps: hierarchical study prediction scores</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   ecdf (g1: mean, g2: trimmed, alpha: 6.554, q: 0.9)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   ecdf (g1: mean, g2: trimmed, alpha: 6.609, q: 0.9)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   sites: 10 | patients: 50 | visits: 200 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    attribute       type transform residuals</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>        cont1 continuous      none        sd</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>        cont2 continuous      none        sd</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>        cont3 continuous      none        sd</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>        cont4 continuous      none        sd</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       count1 continuous      none        sd</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         bin1     binary indicator     brier</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   flagged sites: 1 of 10 </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>    - S006 (score 7.467)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    - S006 (score 7.345)</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># cumulative counts scored by Poisson residuals</span></span></span>
+<span class="r-in"><span><span class="va">scr_poisson</span> <span class="op">&lt;-</span> <span class="fu">hsps</span><span class="op">(</span><span class="va">trial</span>, <span class="va">pred</span>, <span class="va">attrs</span>,</span></span>
+<span class="r-in"><span>                    types <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>count1 <span class="op">=</span> <span class="st">"cumulative_count"</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>                    residuals <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>count1 <span class="op">=</span> <span class="st">"poisson"</span><span class="op">)</span><span class="op">)</span></span></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

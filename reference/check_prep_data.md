@@ -5,7 +5,7 @@ Check data against the data requirements
 ## Usage
 
 ``` r
-check_prep_data(data, keys, time, attributes, types)
+check_prep_data(data, keys, time, attributes, settings)
 ```
 
 ## Arguments
@@ -26,9 +26,10 @@ check_prep_data(data, keys, time, attributes, types)
 
   Attribute columns.
 
-- types:
+- settings:
 
-  Data type of every attribute.
+  Settings of every attribute, see
+  [`resolve_settings()`](https://impala-consortium.github.io/qtldeep/reference/resolve_settings.md).
 
 ## Value
 

@@ -13,13 +13,13 @@ score_residuals(residuals, params, directions)
 - residuals:
 
   Data frame with `site_id`, `patient_id`, `visit` and the standardized
-  signed residuals `resid_*`.
+  signed residuals `resid_*`, one per encoded column.
 
 - params:
 
-  Learned parameters, see
-  [`learn_scoring_params()`](https://impala-consortium.github.io/qtldeep/reference/learn_scoring_params.md),
-  plus `weight` and optionally `top_k`.
+  Learned parameters (`Sigma`, `weight`, `columns` and optionally
+  `top_k`), see
+  [`hsps_base()`](https://impala-consortium.github.io/qtldeep/reference/hsps_base.md).
 
 - directions:
 

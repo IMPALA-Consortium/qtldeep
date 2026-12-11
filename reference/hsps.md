@@ -28,6 +28,8 @@ hsps(
   weight = c("identity", "mahalanobis"),
   standardize = TRUE,
   types = NULL,
+  transform = NULL,
+  residuals = NULL,
   offsets = NULL,
   method = funnel()
 )
@@ -59,9 +61,12 @@ quantile_threshold(
 
 - transform:
 
-  Transformation of visit deviation scores before the funnel: `"log1p"`,
-  `"log"` or `"none"`. Deviation scores are right-skewed; `log1p`
-  tolerates the zero scores of direction masks.
+  In `hsps()`: optional transformations named by attribute, overriding
+  the defaults of the data types, see section Attribute settings. In
+  `funnel()`: transformation of visit deviation scores before the
+  funnel, `"log1p"`, `"log"` or `"none"`; deviation scores are
+  right-skewed, and `log1p` tolerates the zero scores of direction
+  masks.
 
 - data:
 
@@ -70,8 +75,9 @@ quantile_threshold(
 - predictions:
 
   Data frame with the same identifier columns and one column per
-  attribute holding predictions on the observation scale. Rows are
-  matched to `data` by the identifier columns.
+  attribute holding predictions on the observation scale, or level
+  probabilities for nominal attributes, see section Categorical
+  attributes. Rows are matched to `data` by the identifier columns.
 
 - attributes:
 
@@ -101,21 +107,27 @@ quantile_threshold(
 
 - standardize:
 
-  Divide observations and predictions by the pooled standard deviation
-  of each observed attribute so attributes measured in different units
-  are comparable.
+  Divide the residuals of the scoring methods `"sd"` and `"brier"` by
+  the pooled standard deviation of each observed attribute, or of each
+  level indicator, so attributes measured in different units are
+  comparable.
 
 - types:
 
-  Optional named character vector of data types, `"continuous"` or
-  `"skewed"` (positive and skewed, e.g. most laboratory values);
-  attributes not named are continuous.
+  Optional data types named by attribute, e.g.
+  `c(alt = "skewed", n_ae = "count")`, see
+  [`attribute_settings()`](https://impala-consortium.github.io/qtldeep/reference/attribute_settings.md).
+
+- residuals:
+
+  Optional scoring methods named by attribute, overriding the defaults
+  of the data types, see section Attribute settings.
 
 - offsets:
 
-  Optional named offsets of skewed attributes for `log(x + offset)`;
-  skewed attributes not named get half their smallest positive observed
-  value.
+  Optional named offsets of log-transformed attributes for
+  `log(x + offset)`; those not named get half their smallest positive
+  observed value.
 
 - method:
 
@@ -168,11 +180,15 @@ An object of class `c("hsps_funnel", "hsps")` with `site_funnel`,
 `patient_funnel`, `attribute_scores`, `patient_attribute_scores` and
 `flags`, or `c("hsps_ecdf", "hsps")` with `patient_scores`,
 `site_scores`, `threshold` and `flags`; both with the learned `params`,
-`residuals` (one row per visit), the data reference `data_ref`,
-`counts`, `method` and the scoring settings.
+`residuals` (one row per visit), the data reference `data_ref`, `counts`
+and the scoring settings `method`, the object from `funnel()` or
+`quantile_threshold()`; for the latter with `g2` as used. Attribute
+scores have one row per level of nominal attributes, identified by
+`level`.
 
 `funnel()` and `quantile_threshold()` return the settings as objects of
-class `qtldeep_funnel` or `qtldeep_quantile_threshold`.
+class `settings_funnel` or `settings_quantile_threshold`, both
+inheriting from `settings_scoring`.
 
 ## Details
 
@@ -198,10 +214,44 @@ deviation scores use the observed attributes, rescaled to all
 attributes; visits without any observed attribute are not scored. Funnel
 exposure counts observed values only.
 
-Attributes declared `"skewed"` in `types` are scored on the log scale:
-observations and predictions are transformed with `log(x + offset)`, so
-a residual is a log ratio and a doubling counts the same at low and high
-values. Predictions below 0 are set to 0 with a warning.
+## Attribute settings
+
+The data type of every attribute follows from its column and `types`; it
+sets how observations and predictions are transformed (`transform`) and
+how they become a standardized signed residual (`residuals`). Both can
+be overridden per attribute; see
+[`attribute_settings()`](https://impala-consortium.github.io/qtldeep/reference/attribute_settings.md)
+for the types, defaults and choices.
+
+- Skewed attributes are scored on the log scale by default: observations
+  and predictions are transformed with `log(x + offset)`, so a residual
+  is a log ratio and a doubling counts the same at low and high values.
+  `"sqrt"` scores on the square-root scale.
+
+- `residuals = "sd"` divides the difference by the standard deviation of
+  the observed values (with `standardize`); `"poisson"` divides it by
+  the square root of the predicted count, the default for counts;
+  `"deviance"` gives the signed square root of the Poisson deviance.
+
+- Predictions below 0 of attributes that must be non-negative are set to
+  0 with a warning; predicted counts below `1e-6` count as `1e-6`.
+
+## Categorical attributes
+
+Factors, logical and character columns are categorical. Ordered factors
+are ordinal and scored by rank; predictions are rank scores. Other
+categorical attributes with two levels are binary: the observation is 1
+for the second level (or `TRUE`) and 0 otherwise, and the prediction is
+the probability of the second level. With more levels they are nominal:
+`predictions` hold one probability column per level,
+`<attribute>_<level>`, summing to 1.
+
+A nominal attribute has one signed residual per level, the indicator of
+the observed level minus its predicted probability, so funnels show
+which level is over- or under-reported. It contributes half the sum of
+its squared level residuals (half Brier score) to the visit deviation
+score and counts as one attribute; with two levels this equals the
+binary score. Nominal attributes are scored two-sided only.
 
 ## Scoring methods
 
@@ -253,11 +303,18 @@ scr
 #> hsps: hierarchical study prediction scores
 #>   funnel (exposure: visits, transform: log1p, thresholds: -3/-2/2/3)
 #>   sites: 10 | patients: 50 | visits: 200 
+#>    attribute       type transform residuals
+#>        cont1 continuous      none        sd
+#>        cont2 continuous      none        sd
+#>        cont3 continuous      none        sd
+#>        cont4 continuous      none        sd
+#>       count1 continuous      none        sd
+#>         bin1     binary indicator     brier
 #>   flagged sites: 1 
 #>    lower than expected:
-#>    - S001 (score -2.111)
-#>   flagged site x attribute combinations: 3 
-#>   flagged patients: 1 (1 higher, 0 lower than expected) 
+#>    - S001 (score -2.057)
+#>   flagged site x attribute combinations: 4 
+#>   flagged patients: 2 (2 higher, 0 lower than expected) 
 #>   flagged patient x attribute combinations: 13 
 
 # participant means as funnel exposure
@@ -268,8 +325,20 @@ scr_patients <- hsps(trial, pred, attrs,
 scr_ecdf <- hsps(trial, pred, attrs, method = quantile_threshold(q = 0.9))
 scr_ecdf
 #> hsps: hierarchical study prediction scores
-#>   ecdf (g1: mean, g2: trimmed, alpha: 6.554, q: 0.9)
+#>   ecdf (g1: mean, g2: trimmed, alpha: 6.609, q: 0.9)
 #>   sites: 10 | patients: 50 | visits: 200 
+#>    attribute       type transform residuals
+#>        cont1 continuous      none        sd
+#>        cont2 continuous      none        sd
+#>        cont3 continuous      none        sd
+#>        cont4 continuous      none        sd
+#>       count1 continuous      none        sd
+#>         bin1     binary indicator     brier
 #>   flagged sites: 1 of 10 
-#>    - S006 (score 7.467)
+#>    - S006 (score 7.345)
+
+# cumulative counts scored by Poisson residuals
+scr_poisson <- hsps(trial, pred, attrs,
+                    types = c(count1 = "cumulative_count"),
+                    residuals = c(count1 = "poisson"))
 ```

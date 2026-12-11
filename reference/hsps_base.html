@@ -18,7 +18,8 @@
       <ul class="navbar-nav me-auto"><li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
+    <li><a class="dropdown-item" href="../articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
     <li><a class="dropdown-item" href="../articles/funnel-scoring.html">Funnel scoring with any prediction model</a></li>
     <li><a class="dropdown-item" href="../articles/qtldeep-workflow.html">End-to-end workflow with qtldeep</a></li>
   </ul></li>
@@ -54,6 +55,8 @@
 <span>  <span class="va">weight</span>,</span>
 <span>  <span class="va">standardize</span>,</span>
 <span>  types <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  transform <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  residuals <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  offsets <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -68,8 +71,9 @@
 
 <dt id="arg-predictions">predictions<a class="anchor" aria-label="anchor" href="#arg-predictions"></a></dt>
 <dd><p>Data frame with the same identifier columns and one
-column per attribute holding predictions on the observation scale.
-Rows are matched to <code>data</code> by the identifier columns.</p></dd>
+column per attribute holding predictions on the observation scale, or
+level probabilities for nominal attributes, see section Categorical
+attributes. Rows are matched to <code>data</code> by the identifier columns.</p></dd>
 
 
 <dt id="arg-attributes">attributes<a class="anchor" aria-label="anchor" href="#arg-attributes"></a></dt>
@@ -101,21 +105,35 @@ can be negative, so <code><a href="inspect.html">inspect()</a></code> ratios and
 
 
 <dt id="arg-standardize">standardize<a class="anchor" aria-label="anchor" href="#arg-standardize"></a></dt>
-<dd><p>Divide observations and predictions by the pooled
-standard deviation of each observed attribute so attributes measured in
+<dd><p>Divide the residuals of the scoring methods <code>"sd"</code>
+and <code>"brier"</code> by the pooled standard deviation of each observed
+attribute, or of each level indicator, so attributes measured in
 different units are comparable.</p></dd>
 
 
 <dt id="arg-types">types<a class="anchor" aria-label="anchor" href="#arg-types"></a></dt>
-<dd><p>Optional named character vector of data types,
-<code>"continuous"</code> or <code>"skewed"</code> (positive and skewed, e.g. most laboratory
-values); attributes not named are continuous.</p></dd>
+<dd><p>Optional data types named by attribute, e.g.
+<code>c(alt = "skewed", n_ae = "count")</code>, see <code><a href="attribute_settings.html">attribute_settings()</a></code>.</p></dd>
+
+
+<dt id="arg-transform">transform<a class="anchor" aria-label="anchor" href="#arg-transform"></a></dt>
+<dd><p>In <code><a href="hsps.html">hsps()</a></code>: optional transformations named by
+attribute, overriding the defaults of the data types, see section
+Attribute settings. In <code><a href="hsps.html">funnel()</a></code>: transformation of visit deviation
+scores before the funnel, <code>"log1p"</code>, <code>"log"</code> or <code>"none"</code>; deviation
+scores are right-skewed, and <code>log1p</code> tolerates the zero scores of
+direction masks.</p></dd>
+
+
+<dt id="arg-residuals">residuals<a class="anchor" aria-label="anchor" href="#arg-residuals"></a></dt>
+<dd><p>Optional scoring methods named by attribute, overriding
+the defaults of the data types, see section Attribute settings.</p></dd>
 
 
 <dt id="arg-offsets">offsets<a class="anchor" aria-label="anchor" href="#arg-offsets"></a></dt>
-<dd><p>Optional named offsets of skewed attributes for
-<code>log(x + offset)</code>; skewed attributes not named get half their smallest
-positive observed value.</p></dd>
+<dd><p>Optional named offsets of log-transformed attributes for
+<code>log(x + offset)</code>; those not named get half their smallest positive
+observed value.</p></dd>
 
 </dl></div>
     <div class="section level2">

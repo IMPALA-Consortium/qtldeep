@@ -114,8 +114,10 @@ trial <- lab |>
     n_ae = coalesce(n_ae, 0L)
   )
 attrs <- c("alt", "ast", "alb", "n_ae")
-# ALT and AST are positive and skewed: modelled and scored on the log scale.
-types <- c(alt = "skewed", ast = "skewed")
+# Data types set how attributes are transformed, trained and scored; ALT and
+# AST are positive and skewed and handled on the log scale.
+types <- c(alt = "skewed", ast = "skewed", n_ae = "count")
+skewed <- c("alt", "ast")
 glimpse(trial)
 #> Rows: 16,385
 #> Columns: 10
@@ -159,9 +161,11 @@ found:
 - **AE under-reporting:** three larger sites report only 10% of their
   AEs.
 
-ALT and AST are declared positive and skewed (`types`), so models and
+ALT and AST are declared positive and skewed in `types`, so models and
 scores use them on the log scale, where doubling is a shift of +0.69 at
-any ALT level.
+any ALT level. AEs are counts per visit (`n_ae`, type `"count"`),
+modelled and scored on their own scale with the Poisson loss and Poisson
+residuals.
 
 ``` r
 
@@ -246,20 +250,25 @@ scr
 #> hsps: hierarchical study prediction scores
 #>   funnel (exposure: visits, transform: log1p, thresholds: -3/-2/2/3)
 #>   sites: 176 | patients: 1299 | visits: 16385 
+#>    attribute       type transform residuals
+#>          alt     skewed       log        sd
+#>          ast     skewed       log        sd
+#>          alb continuous      none        sd
+#>         n_ae      count      none   poisson
 #>   log scale: alt (offset 3), ast (offset 3.5) 
 #>   flagged sites: 7 
 #>    lower than expected:
-#>    - 140 (score -2.493)
+#>    - 140 (score -2.197)
 #>    higher than expected:
-#>    - 8 (score 6.476)
-#>    - 172 (score 4.243)
-#>    - 28 (score 3.237)
-#>    - 148 (score 2.604)
-#>    - 176 (score 2.27)
-#>    - 59 (score 2.262)
+#>    - 8 (score 6.194)
+#>    - 172 (score 4.174)
+#>    - 28 (score 3.931)
+#>    - 148 (score 2.732)
+#>    - 176 (score 2.281)
+#>    - 10 (score 2.254)
 #>   flagged site x attribute combinations: 18 
-#>   flagged patients: 57 (57 higher, 0 lower than expected) 
-#>   flagged patient x attribute combinations: 158
+#>   flagged patients: 59 (59 higher, 0 lower than expected) 
+#>   flagged patient x attribute combinations: 154
 ```
 
 The site funnel plots each site’s mean log deviation score against its
@@ -300,29 +309,31 @@ top_lab_site <- scr$site_funnel |>
 inspect(scr, site_id = top_lab_site) |>
   print(top_patients = 3)
 #> Inspection of site '8' (hsps)
-#>   Site deviation: mean 0.848, exposure 299, z = 6.48, flag +2 (flagged) 
+#>   Site deviation: mean 0.922, exposure 299, z = 6.19, flag +2 (flagged) 
 #> 
 #> Top patients:
 #>  patient_id E_patient n_visits    z flag
-#>        1145      4.15       13 4.51    2
-#>        0678      2.76       13 3.39    2
-#>        1005      2.23       13 2.96    1
+#>        1145      4.28       13 4.28    2
+#>        0678      2.93       13 3.28    2
+#>        1005      2.39       13 2.80    1
 #> 
 #> Top attributes (signed funnel z-score; ratio to study mean contribution; share, %):
-#>  attribute direction ratio share  metric      z flag
-#>        alt two-sided 2.485  31.9  0.4034  5.944    2
-#>        ast two-sided 2.266  29.1 -0.4196 -5.048   -2
-#>        alb two-sided 2.196  28.2 -0.0709 -2.459   -1
-#>       n_ae     under 0.831  10.7  0.3213  0.944    0
+#>  attribute direction ratio share metric     z flag
+#>        alt two-sided 2.458  32.1  0.446  5.71    2
+#>        ast two-sided 2.205  28.8 -0.419 -5.21   -2
+#>        alb two-sided 2.179  28.4 -0.116 -3.60   -2
+#>       n_ae     under 0.824  10.7  0.188  1.16    0
 ```
 
 Attribute `ratio` compares the site’s mean contribution with the study
 mean, so an attribute the model fits poorly everywhere stays near 1;
 `share` expresses the ratios as percentages. Here all ratios are about
-2: the site fits worse than average on every attribute, and the signed
-z-score shows that only ALT is shifted. The same inspection works for a
-single participant, listing their visits with the attribute that
-deviates most relative to the study:
+2: the site fits worse than average on every attribute. The signed
+z-scores show ALT high and AST low: the model reconstructs the two
+correlated labs from each other, so the shifted ALT pulls the AST
+reconstruction up and leaves AST below its prediction. The same
+inspection works for a single participant, listing their visits with the
+attribute that deviates most relative to the study:
 
 ``` r
 
@@ -332,22 +343,22 @@ top_patient <- scr$patient_funnel |>
   pull(patient_id)
 inspect(scr, patient_id = top_patient)
 #> Inspection of patient '1145' at site '8' (hsps)
-#>   Patient deviation: mean 1.38, exposure 13, z = 4.51, flag +2 (flagged) 
+#>   Patient deviation: mean 1.42, exposure 13, z = 4.28, flag +2 (flagged) 
 #> 
 #> Top visits:
 #>  visit score top_attribute
-#>      0 13.13           alb
-#>     28  8.87           alb
-#>      4  8.40           alb
-#>      8  7.02           alb
-#>     12  4.99           alb
+#>      0 12.62           alb
+#>     28  9.20           alb
+#>      4  8.84           alb
+#>      8  7.28           alb
+#>     12  5.05           alb
 #> 
 #> Top attributes (signed funnel z-score; ratio to study mean contribution; share, %):
-#>  attribute direction ratio share  metric      z flag
-#>        alt two-sided  2.37 14.72  0.5444  2.604    1
-#>        ast two-sided  1.88 11.70 -0.6460 -2.444   -1
-#>        alb two-sided 10.25 63.73 -0.2323 -1.964    0
-#>       n_ae     under  1.58  9.85 -0.0372 -0.445    0
+#>  attribute direction ratio share metric      z flag
+#>        ast two-sided  1.80 11.95 -0.652 -2.566   -1
+#>        alt two-sided  2.10 13.89  0.540  2.357    1
+#>        alb two-sided 10.06 66.67 -0.234 -1.780    0
+#>       n_ae     under  1.13  7.49 -0.269 -0.429    0
 ```
 
 The same funnel at patient level uses each participant’s visits as
@@ -392,20 +403,23 @@ observed values closely: an autoencoder sees each value it reconstructs,
 so a shift shows up only where it breaks the relation to the other
 attributes (here ALT vs AST), not as a visible gap per participant.
 
-AE counts behave differently. In the cumulative AE counts, the LSTM’s
-expected count (dashed) stays near the study mean while the observed
-count (solid) of under-reporting sites falls far behind. The right panel
-shows the sites flagged for AEs. z-scores stay moderate because AE
-counts vary widely between sites, which widens the funnel limits; one
-injected site is not flagged:
+AE counts behave differently. The right panel shows the three
+under-reporting sites with their AE counts accumulated per participant,
+observed (solid) and expected by the LSTM (dashed):
 
 ``` r
 
 pred_lstm <- predict(m, trial)
-plot(scr, "cumcounts", attribute = "n_ae", predictions = pred_lstm)
+plot(scr, "cumcounts", attribute = "n_ae", site_id = ae_sites,
+     predictions = pred_lstm)
 ```
 
 ![](funnel-scoring_files/figure-html/lstm-cumcounts-1.png)
+
+The LSTM is trained on the counts per visit with the Poisson loss and
+expects about as many AEs at these sites as in the study (gold), while
+their observed counts fall far behind. Two of the sites are flagged low
+for AEs; the smallest stays inside the limits.
 
 ## 4. Why not a single empirical quantile?
 
@@ -449,8 +463,8 @@ participant and visit. Predictions must be on the observation scale.
 ### Regression, y ~ X
 
 Each attribute gets its own model from visit, age and sex: linear models
-for the labs and a Poisson GLM for the AE count. ALT and AST are
-modelled on the log scale and predicted back with
+for the labs and a Poisson GLM for the AE count per visit. ALT and AST
+are modelled on the log scale and predicted back with
 [`exp()`](https://rdrr.io/r/base/Log.html); `types` tells
 [`hsps()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md)
 to score them on the log scale as well. The model never sees the value
@@ -460,7 +474,6 @@ participants leaves a negative residual.
 ``` r
 
 lab_attrs <- c("alt", "ast", "alb")
-skewed <- names(types)
 lab_formula <- function(a) {
   response <- if (a %in% skewed) paste0("log(", a, ")") else a
   reformulate(c("factor(visit)", "age", "sex"), response)
@@ -484,16 +497,21 @@ scr_glm
 #> hsps: hierarchical study prediction scores
 #>   funnel (exposure: visits, transform: log1p, thresholds: -3/-2/2/3)
 #>   sites: 176 | patients: 1299 | visits: 16385 
+#>    attribute       type transform residuals
+#>          alt     skewed       log        sd
+#>          ast     skewed       log        sd
+#>          alb continuous      none        sd
+#>         n_ae      count      none   poisson
 #>   log scale: alt (offset 3), ast (offset 3.5) 
 #>   flagged sites: 7 
 #>    higher than expected:
-#>    - 28 (score 5.451)
-#>    - 172 (score 3.063)
-#>    - 59 (score 2.852)
-#>    - 8 (score 2.791)
-#>    - 186 (score 2.752)
-#>    - 25 (score 2.219)
-#>    - 10 (score 2.077)
+#>    - 28 (score 5.488)
+#>    - 172 (score 3.082)
+#>    - 59 (score 2.827)
+#>    - 8 (score 2.758)
+#>    - 186 (score 2.747)
+#>    - 25 (score 2.224)
+#>    - 10 (score 2.115)
 #>   flagged site x attribute combinations: 21 
 #>   flagged patients: 54 (54 higher, 0 lower than expected) 
 #>   flagged patient x attribute combinations: 194
@@ -543,12 +561,16 @@ rec <- pc$x[, seq_len(k)] %*% t(pc$rotation[, seq_len(k)])
 rec <- sweep(rec, 2, attr(x, "scaled:scale"), `*`)
 rec <- sweep(rec, 2, attr(x, "scaled:center"), `+`)
 rec[, skewed] <- exp(rec[, skewed])
+# A linear reconstruction can be negative; such counts are set to 0 and
+# scored by their standardized difference.
+rec[, "n_ae"] <- pmax(rec[, "n_ae"], 0)
 pred_pca <- trial |>
   select(-all_of(attrs)) |>
   bind_cols(as_tibble(rec))
 
 scr_pca <- hsps(trial, pred_pca, attributes = attrs, types = types,
-                directions = directions, method = scoring)
+                residuals = c(n_ae = "sd"), directions = directions,
+                method = scoring)
 plot(scr_pca, "site_funnel")
 ```
 
@@ -556,47 +578,61 @@ plot(scr_pca, "site_funnel")
 
 ## 6. Comparison
 
-For each injected site: was the site flagged, and what is the signed
-z-score and flag of the injected attribute? The last row counts flagged
-sites that had nothing injected; real trial data has its own unusual
+For each injected site and model, the table shows two z-scores: the
+deviation z-score of the site, from the visit deviation scores over all
+attributes, and the z-score of the injected attribute, each followed by
+its flag in brackets: $`\pm 1`$ beyond $`\pm 2`$, $`\pm 2`$ beyond
+$`\pm 3`$, attribute z-scores only on the side of the attribute’s
+direction. Only the attribute z-score tells the direction of the
+anomaly. The last output counts the sites without an injected anomaly
+that are flagged for ALT or AEs; real trial data has its own unusual
 sites.
 
 ``` r
 
 scores <- list(lstm = scr, glm = scr_glm, pca = scr_pca)
 
-detect <- function(scr) {
+z_scores <- function(scr, model) {
+  deviation_z <- scr$site_funnel |>
+    transmute(site_id, deviation_z = sprintf("%.1f (%+d)", z, flag))
+  attribute_z <- scr$attribute_scores |>
+    transmute(site_id, attribute,
+              attribute_z = sprintf("%.1f (%+d)", z, flag))
   truth |>
-    left_join(scr$attribute_scores, by = c("site_id", "attribute")) |>
-    left_join(select(as_tibble(scr$flags), site_id, flagged), by = "site_id") |>
-    mutate(result = sprintf("%s | z = %5.1f (%+d)",
-                            if_else(flagged, "site flagged", "-"), z, flag)) |>
-    pull(result)
+    left_join(deviation_z, by = "site_id") |>
+    left_join(attribute_z, by = c("site_id", "attribute")) |>
+    select(deviation_z, attribute_z) |>
+    rename_with(\(column) paste(model, column))
 }
 
 truth |>
   select(site_id, anomaly) |>
-  bind_cols(map(scores, detect)) |>
+  bind_cols(imap(scores, z_scores)) |>
   knitr::kable()
 ```
 
-| site_id | anomaly | lstm | glm | pca |
-|:---|:---|:---|:---|:---|
-| 104 | ALT shift | \- \| z = 1.2 (+0) | \- \| z = 0.8 (+0) | \- \| z = 1.4 (+0) |
-| 8 | ALT shift | site flagged \| z = 5.9 (+2) | site flagged \| z = 3.0 (+2) | site flagged \| z = 5.9 (+2) |
-| 172 | ALT shift | site flagged \| z = 7.7 (+2) | site flagged \| z = 6.7 (+2) | site flagged \| z = 6.6 (+2) |
-| 62 | AE under-reporting | \- \| z = -1.7 (+0) | \- \| z = -1.8 (+0) | site flagged \| z = -0.8 (+0) |
-| 139 | AE under-reporting | \- \| z = -2.7 (-1) | \- \| z = -2.6 (-1) | \- \| z = -2.0 (-1) |
-| 140 | AE under-reporting | site flagged \| z = -3.0 (-1) | \- \| z = -3.1 (-2) | site flagged \| z = -1.6 (+0) |
+| site_id | anomaly | lstm deviation_z | lstm attribute_z | glm deviation_z | glm attribute_z | pca deviation_z | pca attribute_z |
+|:---|:---|:---|:---|:---|:---|:---|:---|
+| 104 | ALT shift | 0.4 (+0) | 1.3 (+0) | -0.1 (+0) | 0.8 (+0) | -0.3 (+0) | 1.4 (+0) |
+| 8 | ALT shift | 6.2 (+2) | 5.7 (+2) | 2.8 (+1) | 3.0 (+2) | 4.3 (+2) | 5.9 (+2) |
+| 172 | ALT shift | 4.2 (+2) | 7.6 (+2) | 3.1 (+2) | 6.7 (+2) | 3.4 (+2) | 6.6 (+2) |
+| 62 | AE under-reporting | -1.5 (+0) | -1.7 (+0) | -1.3 (+0) | -1.7 (+0) | -2.0 (-1) | -0.9 (+0) |
+| 139 | AE under-reporting | -1.5 (+0) | -2.7 (-1) | -1.1 (+0) | -2.6 (-1) | -1.7 (+0) | -2.1 (-1) |
+| 140 | AE under-reporting | -2.2 (-1) | -2.9 (-1) | -1.6 (+0) | -3.0 (-1) | -2.6 (-1) | -1.8 (+0) |
 
 ``` r
 
 
 scores |>
-  map_int(\(scr) sum(scr$flags$flagged &
-                       !scr$flags$site_id %in% truth$site_id))
+  map_int(\(scr) {
+    scr$attribute_scores |>
+      filter(attribute %in% truth$attribute, flag != 0L,
+             !site_id %in% truth$site_id) |>
+      distinct(site_id) |>
+      nrow()
+  })
 #> lstm  glm  pca 
-#>    4    5    6
+#>    3    3    3
 ```
 
 What to take from this:
@@ -608,11 +644,11 @@ What to take from this:
   asks for more evidence from sites with few participants.
 - **AE under-reporting** is a level shift of one attribute. The
   regression model predicts AEs without seeing them, so the residual is
-  negative. Reconstruction models can partly reconstruct each
-  participant’s own low counts; here the LSTM still expects counts near
-  the study mean, so its AE signal is similar to the regression’s. Wide
-  variation in AE counts between sites keeps all z-scores moderate; more
-  visits per site (longer follow-up) helps.
+  negative. The LSTM, trained with the Poisson loss, expects about the
+  study level as well and gives similar AE z-scores. PCA partly
+  reconstructs each participant’s own low counts, so its AE z-scores are
+  weaker. Wide variation in AE counts between sites keeps all z-scores
+  moderate; more visits per site (longer follow-up) helps.
 - The scoring, funnels, flags and drill-down are the same for every
   model; only the predictions differ.
 
