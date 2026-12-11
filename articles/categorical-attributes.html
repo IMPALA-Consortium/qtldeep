@@ -256,7 +256,8 @@ for numeric and ordinal attributes, the binary cross-entropy for
 <span><span class="co">#&gt; 6 dose_reduced           binary indicator           bce     brier           </span></span>
 <span><span class="co">#&gt; 7   visit_mode          nominal indicator cross_entropy     brier</span></span></code></pre></div>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/autoencoder.html">autoencoder</a></span><span class="op">(</span><span class="va">trial</span>, time <span class="op">=</span> <span class="st">"day"</span>, attributes <span class="op">=</span> <span class="va">attrs</span>, types <span class="op">=</span> <span class="va">types</span>,</span>
+<code class="sourceCode R"><span><span class="co"># epochs reduced from the default derived from the data to shorten runtime</span></span>
+<span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/autoencoder.html">autoencoder</a></span><span class="op">(</span><span class="va">trial</span>, time <span class="op">=</span> <span class="st">"day"</span>, attributes <span class="op">=</span> <span class="va">attrs</span>, types <span class="op">=</span> <span class="va">types</span>,</span>
 <span>                 model <span class="op">=</span> <span class="fu"><a href="../reference/autoencoder.html">lstm</a></span><span class="op">(</span>epochs <span class="op">=</span> <span class="fl">30L</span>, latent_dim <span class="op">=</span> <span class="fl">4L</span>,</span>
 <span>                              hidden_dim <span class="op">=</span> <span class="fl">16L</span><span class="op">)</span>,</span>
 <span>                 seed <span class="op">=</span> <span class="fl">1</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
@@ -265,6 +266,7 @@ for numeric and ordinal attributes, the binary cross-entropy for
 <code class="sourceCode R"><span><span class="va">m</span></span>
 <span><span class="co">#&gt; qtldeep autoencoder</span></span>
 <span><span class="co">#&gt;   model: lstm | runs: 1 | Huber delta: 1 </span></span>
+<span><span class="co">#&gt;   training: epochs 30 | batch size 18 (derived) </span></span>
 <span><span class="co">#&gt;       attribute             type transform          loss residuals</span></span>
 <span><span class="co">#&gt;           cont1       continuous      none         huber        sd</span></span>
 <span><span class="co">#&gt;           cont2       continuous      none         huber        sd</span></span>
@@ -285,19 +287,19 @@ followed by one probability column per level:</p>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">subject_id</span>, <span class="va">visit</span>, <span class="va">grade</span>, <span class="va">dose_reduced</span>, <span class="fu"><a href="https://tidyselect.r-lib.org/reference/starts_with.html" class="external-link">starts_with</a></span><span class="op">(</span><span class="st">"visit_mode"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   subject_id visit     grade dose_reduced visit_mode visit_mode_clinic</span></span>
-<span><span class="co">#&gt; 1   S001-001     1 0.8252212   0.04097041     clinic         0.8120785</span></span>
-<span><span class="co">#&gt; 2   S001-001     2 0.8157149   0.03976423     clinic         0.8015527</span></span>
-<span><span class="co">#&gt; 3   S001-001     3 0.8122455   0.03904958     clinic         0.7810961</span></span>
-<span><span class="co">#&gt; 4   S001-001     4 0.8191219   0.04067795     clinic         0.7445587</span></span>
-<span><span class="co">#&gt; 5   S001-001     5 0.8204401   0.04743085     clinic         0.7026733</span></span>
-<span><span class="co">#&gt; 6   S001-001     6 0.8133876   0.06344246     clinic         0.6705661</span></span>
+<span><span class="co">#&gt; 1   S001-001     1 0.8100633   0.04229697     clinic         0.8086010</span></span>
+<span><span class="co">#&gt; 2   S001-001     2 0.8083935   0.04192298     clinic         0.8024925</span></span>
+<span><span class="co">#&gt; 3   S001-001     3 0.8075304   0.04163515     clinic         0.7888749</span></span>
+<span><span class="co">#&gt; 4   S001-001     4 0.8147365   0.04296782     clinic         0.7587116</span></span>
+<span><span class="co">#&gt; 5   S001-001     5 0.8289550   0.04919859     clinic         0.7127013</span></span>
+<span><span class="co">#&gt; 6   S001-001     6 0.8419980   0.06524819     clinic         0.6671823</span></span>
 <span><span class="co">#&gt;   visit_mode_remote visit_mode_phone</span></span>
-<span><span class="co">#&gt; 1         0.1091996       0.07872197</span></span>
-<span><span class="co">#&gt; 2         0.1241441       0.07430326</span></span>
-<span><span class="co">#&gt; 3         0.1488919       0.07001196</span></span>
-<span><span class="co">#&gt; 4         0.1903220       0.06511939</span></span>
-<span><span class="co">#&gt; 5         0.2388112       0.05851553</span></span>
-<span><span class="co">#&gt; 6         0.2764133       0.05302060</span></span></code></pre></div>
+<span><span class="co">#&gt; 1         0.1084921       0.08290694</span></span>
+<span><span class="co">#&gt; 2         0.1192660       0.07824144</span></span>
+<span><span class="co">#&gt; 3         0.1380514       0.07307373</span></span>
+<span><span class="co">#&gt; 4         0.1728970       0.06839137</span></span>
+<span><span class="co">#&gt; 5         0.2237286       0.06357009</span></span>
+<span><span class="co">#&gt; 6         0.2732747       0.05954307</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="score">4. Score<a class="anchor" aria-label="anchor" href="#score"></a>
@@ -311,7 +313,7 @@ levels it has; with two levels this equals the score of a binary
 attribute.</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">scr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/score.html">score</a></span><span class="op">(</span><span class="va">m</span>, directions <span class="op">=</span> <span class="va">directions</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning: 5 predictions of `count1` below 0 were set to 0.</span></span>
+<span><span class="co">#&gt; Warning: 17 predictions of `count1` below 0 were set to 0.</span></span>
 <span><span class="va">scr</span></span>
 <span><span class="co">#&gt; hsps: hierarchical study prediction scores</span></span>
 <span><span class="co">#&gt;   funnel (exposure: visits, transform: log1p, thresholds: -3/-2/2/3)</span></span>
@@ -326,10 +328,10 @@ attribute.</p>
 <span><span class="co">#&gt;      visit_mode          nominal indicator     brier</span></span>
 <span><span class="co">#&gt;   flagged sites: 1 </span></span>
 <span><span class="co">#&gt;    higher than expected:</span></span>
-<span><span class="co">#&gt;    - S011 (score 4.382)</span></span>
-<span><span class="co">#&gt;   flagged site x attribute combinations: 8 </span></span>
-<span><span class="co">#&gt;   flagged patients: 20 (15 higher, 5 lower than expected) </span></span>
-<span><span class="co">#&gt;   flagged patient x attribute combinations: 166</span></span></code></pre></div>
+<span><span class="co">#&gt;    - S011 (score 4.355)</span></span>
+<span><span class="co">#&gt;   flagged site x attribute combinations: 9 </span></span>
+<span><span class="co">#&gt;   flagged patients: 22 (15 higher, 7 lower than expected) </span></span>
+<span><span class="co">#&gt;   flagged patient x attribute combinations: 179</span></span></code></pre></div>
 <p>The site funnel shows each site’s mean visit deviation score against
 its number of visits. Small sites need a larger deviation to be
 flagged:</p>
@@ -349,12 +351,12 @@ injected sites:</p>
 <span><span class="va">scr</span><span class="op">$</span><span class="va">attribute_scores</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter-joins.html" class="external-link">semi_join</a></span><span class="op">(</span><span class="va">injected</span>, by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"site_id"</span>, <span class="st">"attribute"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">site_id</span>, <span class="va">attribute</span>, <span class="va">level</span>, <span class="va">direction</span>, <span class="va">metric</span>, <span class="va">z</span>, <span class="va">flag</span><span class="op">)</span></span>
-<span><span class="co">#&gt;   site_id    attribute  level direction      metric          z flag</span></span>
-<span><span class="co">#&gt; 1    S004        grade   &lt;NA&gt;     under -0.07773719 -2.4152094   -1</span></span>
-<span><span class="co">#&gt; 2    S020 dose_reduced   &lt;NA&gt;     under -0.39869569 -3.5269545   -2</span></span>
-<span><span class="co">#&gt; 3    S011   visit_mode clinic two-sided -1.49205794 -4.5948720   -2</span></span>
-<span><span class="co">#&gt; 4    S011   visit_mode remote two-sided -0.17298965 -0.9290318    0</span></span>
-<span><span class="co">#&gt; 5    S011   visit_mode  phone two-sided  2.79928306  5.1173460    2</span></span></code></pre></div>
+<span><span class="co">#&gt;   site_id    attribute  level direction     metric          z flag</span></span>
+<span><span class="co">#&gt; 1    S004        grade   &lt;NA&gt;     under -0.1026707 -2.3344328   -1</span></span>
+<span><span class="co">#&gt; 2    S020 dose_reduced   &lt;NA&gt;     under -0.4012437 -3.4834952   -2</span></span>
+<span><span class="co">#&gt; 3    S011   visit_mode clinic two-sided -1.5125886 -4.6056295   -2</span></span>
+<span><span class="co">#&gt; 4    S011   visit_mode remote two-sided -0.1503896 -0.9205665    0</span></span>
+<span><span class="co">#&gt; 5    S011   visit_mode  phone two-sided  2.8006633  5.1183404    2</span></span></code></pre></div>
 <p>All three are flagged on the injected side: <code>S004</code> low on
 <code>grade</code>, <code>S020</code> low on <code>dose_reduced</code>,
 and <code>S011</code> high on <code>phone</code> and low on
@@ -378,25 +380,25 @@ level:</p>
 <div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/inspect.html">inspect</a></span><span class="op">(</span><span class="va">scr</span>, site_id <span class="op">=</span> <span class="va">mode_site</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Inspection of site 'S011' (hsps)</span></span>
-<span><span class="co">#&gt;   Site deviation: mean 2.14, exposure 30, z = 4.38, flag +2 (flagged) </span></span>
+<span><span class="co">#&gt;   Site deviation: mean 2.14, exposure 30, z = 4.36, flag +2 (flagged) </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Top patients:</span></span>
 <span><span class="co">#&gt;  patient_id E_patient n_visits    z flag</span></span>
-<span><span class="co">#&gt;    S011-004     10.51        5 3.74    2</span></span>
-<span><span class="co">#&gt;    S011-005      9.82        7 3.71    2</span></span>
-<span><span class="co">#&gt;    S011-003      7.92        8 3.18    2</span></span>
-<span><span class="co">#&gt;    S011-001      9.63        5 2.98    1</span></span>
-<span><span class="co">#&gt;    S011-002      6.68        5 1.34    0</span></span>
+<span><span class="co">#&gt;    S011-004     10.67        5 3.75    2</span></span>
+<span><span class="co">#&gt;    S011-005      9.76        7 3.64    2</span></span>
+<span><span class="co">#&gt;    S011-003      7.95        8 3.14    2</span></span>
+<span><span class="co">#&gt;    S011-001      9.64        5 2.97    1</span></span>
+<span><span class="co">#&gt;    S011-002      6.74        5 1.26    0</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Top attributes (signed funnel z-score; ratio to study mean contribution; share, %):</span></span>
 <span><span class="co">#&gt;     attribute direction ratio share level  metric      z flag</span></span>
-<span><span class="co">#&gt;    visit_mode two-sided 5.040 55.29 phone  2.7993  5.117    2</span></span>
-<span><span class="co">#&gt;         cont3 two-sided 0.561  6.15  &lt;NA&gt;  0.1398  1.409    0</span></span>
-<span><span class="co">#&gt;         cont1 two-sided 0.873  9.58  &lt;NA&gt;  0.1544  1.162    0</span></span>
-<span><span class="co">#&gt;         grade     under 0.338  3.71  &lt;NA&gt;  0.0104 -0.931    0</span></span>
-<span><span class="co">#&gt;        count1     under 0.661  7.25  &lt;NA&gt;  0.0271  0.480    0</span></span>
-<span><span class="co">#&gt;  dose_reduced     under 0.530  5.81  &lt;NA&gt; -0.1062 -0.437    0</span></span>
-<span><span class="co">#&gt;         cont2 two-sided 1.113 12.21  &lt;NA&gt;  0.0405  0.296    0</span></span></code></pre></div>
+<span><span class="co">#&gt;    visit_mode two-sided 5.057 56.27 phone  2.8007  5.118    2</span></span>
+<span><span class="co">#&gt;         cont1 two-sided 0.898  9.99  &lt;NA&gt;  0.2082  1.692    0</span></span>
+<span><span class="co">#&gt;         cont3 two-sided 0.565  6.29  &lt;NA&gt;  0.1364  0.990    0</span></span>
+<span><span class="co">#&gt;         cont2 two-sided 1.100 12.24  &lt;NA&gt;  0.0473  0.591    0</span></span>
+<span><span class="co">#&gt;         grade     under 0.286  3.18  &lt;NA&gt;  0.0277 -0.446    0</span></span>
+<span><span class="co">#&gt;  dose_reduced     under 0.512  5.70  &lt;NA&gt; -0.1071 -0.402    0</span></span>
+<span><span class="co">#&gt;        count1     under 0.569  6.33  &lt;NA&gt;  0.0880  0.241    0</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="levels-over-visits">6. Levels over visits<a class="anchor" aria-label="anchor" href="#levels-over-visits"></a>

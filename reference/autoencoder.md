@@ -38,10 +38,10 @@ print(x, ...)
 feedforward(
   latent_dim = 8L,
   hidden = c(64L, 32L),
-  epochs = 50L,
+  epochs = NULL,
   lr = 0.001,
   dropout = 0.2,
-  batch_size = 32L,
+  batch_size = NULL,
   loss = NULL,
   huber_delta = 1,
   device = "cpu"
@@ -51,10 +51,10 @@ lstm(
   latent_dim = 16L,
   hidden_dim = 32L,
   n_layers = 1L,
-  epochs = 50L,
+  epochs = NULL,
   lr = 0.001,
   dropout = 0.2,
-  batch_size = 16L,
+  batch_size = NULL,
   loss = NULL,
   huber_delta = 1,
   reverse = TRUE,
@@ -146,7 +146,8 @@ lstm(
 
 - epochs:
 
-  Passes through the training data.
+  Passes through the training data; `NULL` derives it from the data, see
+  section Models.
 
 - lr:
 
@@ -159,7 +160,7 @@ lstm(
 - batch_size:
 
   Training batch size: participants for `lstm()`, visits for
-  `feedforward()`.
+  `feedforward()`; `NULL` derives it from the data, see section Models.
 
 - loss:
 
@@ -278,6 +279,14 @@ cumulative count and ordinal attributes, the Poisson loss for counts,
 the binary cross-entropy for binary and the cross-entropy over the
 levels for nominal attributes.
 
+`epochs` and `batch_size` left `NULL` are derived from the number of
+training units `n`, participants for `lstm()` and visits for
+`feedforward()`: the batch size is `n / 30` rounded, within 8 to 128
+(`lstm()`) or 32 to 512 (`feedforward()`), and the number of epochs
+gives about 3,000 updates, within 20 to 300. The fitted model keeps the
+values used in `model`; [`print()`](https://rdrr.io/r/base/print.html)
+marks them as derived.
+
 ## See also
 
 [`score()`](https://impala-consortium.github.io/qtldeep/reference/score.md)
@@ -321,6 +330,7 @@ if (requireNamespace("torch", quietly = TRUE) &&
 }
 #> qtldeep autoencoder
 #>   model: lstm | runs: 1 | Huber delta: 1 
+#>   training: epochs 5 | batch size 8 (derived) 
 #>    attribute       type transform    loss residuals overridden
 #>        cont1 continuous      none   huber        sd           
 #>        cont2 continuous      none   huber        sd           

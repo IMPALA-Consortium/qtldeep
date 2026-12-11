@@ -83,10 +83,10 @@ observations against these predictions with <code><a href="hsps.html">hsps()</a>
 <span><span class="fu">feedforward</span><span class="op">(</span></span>
 <span>  latent_dim <span class="op">=</span> <span class="fl">8L</span>,</span>
 <span>  hidden <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">64L</span>, <span class="fl">32L</span><span class="op">)</span>,</span>
-<span>  epochs <span class="op">=</span> <span class="fl">50L</span>,</span>
+<span>  epochs <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  lr <span class="op">=</span> <span class="fl">0.001</span>,</span>
 <span>  dropout <span class="op">=</span> <span class="fl">0.2</span>,</span>
-<span>  batch_size <span class="op">=</span> <span class="fl">32L</span>,</span>
+<span>  batch_size <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  loss <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  huber_delta <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  device <span class="op">=</span> <span class="st">"cpu"</span></span>
@@ -96,10 +96,10 @@ observations against these predictions with <code><a href="hsps.html">hsps()</a>
 <span>  latent_dim <span class="op">=</span> <span class="fl">16L</span>,</span>
 <span>  hidden_dim <span class="op">=</span> <span class="fl">32L</span>,</span>
 <span>  n_layers <span class="op">=</span> <span class="fl">1L</span>,</span>
-<span>  epochs <span class="op">=</span> <span class="fl">50L</span>,</span>
+<span>  epochs <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  lr <span class="op">=</span> <span class="fl">0.001</span>,</span>
 <span>  dropout <span class="op">=</span> <span class="fl">0.2</span>,</span>
-<span>  batch_size <span class="op">=</span> <span class="fl">16L</span>,</span>
+<span>  batch_size <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  loss <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  huber_delta <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  reverse <span class="op">=</span> <span class="cn">TRUE</span>,</span>
@@ -192,7 +192,8 @@ decoder mirrors them.</p></dd>
 
 
 <dt id="arg-epochs">epochs<a class="anchor" aria-label="anchor" href="#arg-epochs"></a></dt>
-<dd><p>Passes through the training data.</p></dd>
+<dd><p>Passes through the training data; <code>NULL</code> derives it from
+the data, see section Models.</p></dd>
 
 
 <dt id="arg-lr">lr<a class="anchor" aria-label="anchor" href="#arg-lr"></a></dt>
@@ -205,7 +206,8 @@ decoder mirrors them.</p></dd>
 
 <dt id="arg-batch-size">batch_size<a class="anchor" aria-label="anchor" href="#arg-batch-size"></a></dt>
 <dd><p>Training batch size: participants for <code>lstm()</code>, visits
-for <code>feedforward()</code>.</p></dd>
+for <code>feedforward()</code>; <code>NULL</code> derives it from the data, see section
+Models.</p></dd>
 
 
 <dt id="arg-loss">loss<a class="anchor" aria-label="anchor" href="#arg-loss"></a></dt>
@@ -313,6 +315,12 @@ participant's first visit as time input.</p></li>
 cumulative count and ordinal attributes, the Poisson loss for counts, the
 binary cross-entropy for binary and the cross-entropy over the levels for
 nominal attributes.</p>
+<p><code>epochs</code> and <code>batch_size</code> left <code>NULL</code> are derived from the number of
+training units <code>n</code>, participants for <code>lstm()</code> and visits for
+<code>feedforward()</code>: the batch size is <code>n / 30</code> rounded, within 8 to 128
+(<code>lstm()</code>) or 32 to 512 (<code>feedforward()</code>), and the number of epochs gives
+about 3,000 updates, within 20 to 300. The fitted model keeps the values
+used in <code>model</code>; <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> marks them as derived.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -352,6 +360,7 @@ of any model, <code><a href="simulate_trial.html">simulate_trial()</a></code> fo
 <span class="r-in"><span><span class="op">}</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> qtldeep autoencoder</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   model: lstm | runs: 1 | Huber delta: 1 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   training: epochs 5 | batch size 8 (derived) </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    attribute       type transform    loss residuals overridden</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>        cont1 continuous      none   huber        sd           </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>        cont2 continuous      none   huber        sd           </span>

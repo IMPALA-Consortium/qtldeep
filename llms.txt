@@ -67,6 +67,7 @@ sim <- simulate_trial(n_sites = 24, subjects_per_site = 25, n_visits = 6,
 # fit the LSTM autoencoder (3-run ensemble), then score its predictions;
 # scores keep summaries only; `trial` is referenced by name, not copied
 trial <- sim$data
+# epochs reduced from the default derived from the data to shorten runtime
 m <- autoencoder(trial,
                  time = "day",
                  attributes = sim$attributes$name,

@@ -50,6 +50,7 @@ The default funnel scoring, which corrects for site size, is shown in
 ``` r
 
 trial <- sim$data
+# epochs reduced from the default derived from the data to shorten runtime
 m <- autoencoder(
   trial,
   time = "day",
@@ -57,54 +58,55 @@ m <- autoencoder(
   n_runs = 3, seed = 123,
   model = lstm(epochs = 15, latent_dim = 8, hidden_dim = 16)
 )
+#> Derived from 600 participants: batch_size 20
 #> --- ensemble run 1/3
-#> epoch 1/15 - loss 0.8141
-#> epoch 2/15 - loss 0.7672
-#> epoch 3/15 - loss 0.6993
-#> epoch 4/15 - loss 0.6559
-#> epoch 5/15 - loss 0.6215
-#> epoch 6/15 - loss 0.5863
-#> epoch 7/15 - loss 0.5592
-#> epoch 8/15 - loss 0.5285
-#> epoch 9/15 - loss 0.5106
-#> epoch 10/15 - loss 0.5023
-#> epoch 11/15 - loss 0.4951
-#> epoch 12/15 - loss 0.4889
-#> epoch 13/15 - loss 0.4853
-#> epoch 14/15 - loss 0.4791
-#> epoch 15/15 - loss 0.4680
+#> epoch 1/15 - loss 0.8173
+#> epoch 2/15 - loss 0.7820
+#> epoch 3/15 - loss 0.7331
+#> epoch 4/15 - loss 0.6828
+#> epoch 5/15 - loss 0.6488
+#> epoch 6/15 - loss 0.6184
+#> epoch 7/15 - loss 0.5902
+#> epoch 8/15 - loss 0.5654
+#> epoch 9/15 - loss 0.5407
+#> epoch 10/15 - loss 0.5192
+#> epoch 11/15 - loss 0.5078
+#> epoch 12/15 - loss 0.4998
+#> epoch 13/15 - loss 0.4936
+#> epoch 14/15 - loss 0.4881
+#> epoch 15/15 - loss 0.4815
 #> --- ensemble run 2/3
-#> epoch 1/15 - loss 0.8460
-#> epoch 2/15 - loss 0.7777
-#> epoch 3/15 - loss 0.6989
-#> epoch 4/15 - loss 0.6484
-#> epoch 5/15 - loss 0.6068
-#> epoch 6/15 - loss 0.5661
-#> epoch 7/15 - loss 0.5270
-#> epoch 8/15 - loss 0.5076
-#> epoch 9/15 - loss 0.4938
-#> epoch 10/15 - loss 0.4846
-#> epoch 11/15 - loss 0.4720
-#> epoch 12/15 - loss 0.4554
-#> epoch 13/15 - loss 0.4441
-#> epoch 14/15 - loss 0.4371
-#> epoch 15/15 - loss 0.4301
+#> epoch 1/15 - loss 0.8513
+#> epoch 2/15 - loss 0.8008
+#> epoch 3/15 - loss 0.7345
+#> epoch 4/15 - loss 0.6785
+#> epoch 5/15 - loss 0.6402
+#> epoch 6/15 - loss 0.6050
+#> epoch 7/15 - loss 0.5696
+#> epoch 8/15 - loss 0.5334
+#> epoch 9/15 - loss 0.5113
+#> epoch 10/15 - loss 0.4986
+#> epoch 11/15 - loss 0.4893
+#> epoch 12/15 - loss 0.4778
+#> epoch 13/15 - loss 0.4608
+#> epoch 14/15 - loss 0.4497
+#> epoch 15/15 - loss 0.4410
 #> --- ensemble run 3/3
-#> epoch 1/15 - loss 0.8310
-#> epoch 2/15 - loss 0.7927
-#> epoch 3/15 - loss 0.7174
-#> epoch 4/15 - loss 0.6401
-#> epoch 5/15 - loss 0.5716
-#> epoch 6/15 - loss 0.5277
-#> epoch 7/15 - loss 0.5055
-#> epoch 8/15 - loss 0.4956
-#> epoch 9/15 - loss 0.4868
-#> epoch 10/15 - loss 0.4799
-#> epoch 11/15 - loss 0.4692
-#> epoch 12/15 - loss 0.4515
-#> epoch 13/15 - loss 0.4386
-#> epoch 14/15 - loss 0.4304
-#> epoch 15/15 - loss 0.4256
+#> epoch 1/15 - loss 0.8351
+#> epoch 2/15 - loss 0.8072
+#> epoch 3/15 - loss 0.7508
+#> epoch 4/15 - loss 0.6830
+#> epoch 5/15 - loss 0.6174
+#> epoch 6/15 - loss 0.5575
+#> epoch 7/15 - loss 0.5258
+#> epoch 8/15 - loss 0.5067
+#> epoch 9/15 - loss 0.4950
+#> epoch 10/15 - loss 0.4870
+#> epoch 11/15 - loss 0.4768
+#> epoch 12/15 - loss 0.4633
+#> epoch 13/15 - loss 0.4472
+#> epoch 14/15 - loss 0.4366
+#> epoch 15/15 - loss 0.4305
 ```
 
 ``` r
@@ -112,6 +114,7 @@ m <- autoencoder(
 m
 #> qtldeep autoencoder
 #>   model: lstm | runs: 3 | Huber delta: 1 
+#>   training: epochs 15 | batch size 20 (derived) 
 #>    attribute       type transform  loss residuals
 #>        cont1 continuous      none huber        sd
 #>        cont2 continuous      none huber        sd
@@ -125,7 +128,7 @@ scr <- score(m,
              method = quantile_threshold(labels = sim$site_labels))
 scr
 #> hsps: hierarchical study prediction scores
-#>   ecdf (g1: mean, g2: mean, alpha: 2.454, q: 0.635)
+#>   ecdf (g1: mean, g2: mean, alpha: 2.497, q: 0.635)
 #>   sites: 24 | patients: 600 | visits: 3600 
 #>    attribute       type transform residuals
 #>        cont1 continuous      none        sd
@@ -135,14 +138,14 @@ scr
 #>       count1 continuous      none        sd
 #>         bin1     binary indicator     brier
 #>   flagged sites: 8 of 24 
-#>    - S001 (score 2.766)
-#>    - S022 (score 2.689)
-#>    - S017 (score 2.651)
-#>    - S016 (score 2.555)
-#>    - S002 (score 2.532)
-#>    - S009 (score 2.519)
-#>    - S005 (score 2.499)
-#>    - S007 (score 2.488)
+#>    - S001 (score 2.842)
+#>    - S017 (score 2.731)
+#>    - S022 (score 2.721)
+#>    - S016 (score 2.611)
+#>    - S005 (score 2.588)
+#>    - S009 (score 2.576)
+#>    - S002 (score 2.573)
+#>    - S007 (score 2.549)
 ```
 
 Because true labels were supplied, the tail probability `q*` was tuned
@@ -169,24 +172,24 @@ flagged <- scr$flags$site_id[scr$flags$flagged][1]
 dd <- inspect(scr, site_id = flagged)
 dd
 #> Inspection of site 'S001' (hsps_ecdf)
-#>   Site score (g2 = mean): 2.77, threshold 2.45 (flagged) 
+#>   Site score (g2 = mean): 2.84, threshold 2.5 (flagged) 
 #> 
 #> Top patients:
 #>  patient_id E_patient n_visits site_id
-#>    S001-021      5.81        6    S001
-#>    S001-010      3.68        6    S001
-#>    S001-015      3.43        6    S001
-#>    S001-018      3.42        6    S001
-#>    S001-013      2.91        6    S001
+#>    S001-021      5.96        6    S001
+#>    S001-010      3.66        6    S001
+#>    S001-018      3.59        6    S001
+#>    S001-015      3.46        6    S001
+#>    S001-013      3.19        6    S001
 #> 
 #> Top attributes (ratio to study mean contribution; share, %):
 #>  attribute direction ratio share
-#>     count1     under  2.06  26.4
-#>       bin1     under  1.29  16.5
-#>      cont2 two-sided  1.28  16.4
-#>      cont4 two-sided  1.12  14.3
-#>      cont1 two-sided  1.03  13.2
-#>      cont3 two-sided  1.03  13.2
+#>     count1     under  2.19  27.7
+#>      cont2 two-sided  1.27  16.0
+#>       bin1     under  1.25  15.8
+#>      cont4 two-sided  1.13  14.2
+#>      cont1 two-sided  1.05  13.3
+#>      cont3 two-sided  1.02  12.9
 plot(dd)
 ```
 
@@ -205,7 +208,7 @@ thr_new <- recalibrate_rolling(scores, new_scores, q = scr$threshold$q,
                                prior_weight = 0.5)
 thr_new
 #> Calibrated site alert threshold (qtldeep)
-#>   alpha: 2.573 
+#>   alpha: 2.634 
 #>   q: 0.635  
 #>   calibration sites: 36
 ```
@@ -218,6 +221,7 @@ z-score baseline against the true site labels:
 
 ``` r
 
+# fewer epochs than the default to shorten runtime
 benchmark(sim, methods = c("lstm_ae", "ae", "zscore"), q = 0.9,
           directions = c(rep("two-sided", 4), "under", "under"),
           model_args = list(lstm_ae = list(epochs = 15, hidden_dim = 16,

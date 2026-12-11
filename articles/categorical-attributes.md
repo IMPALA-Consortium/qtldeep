@@ -162,6 +162,7 @@ attribute_settings(trial, attrs, types = types)
 
 ``` r
 
+# epochs reduced from the default derived from the data to shorten runtime
 m <- autoencoder(trial, time = "day", attributes = attrs, types = types,
                  model = lstm(epochs = 30L, latent_dim = 4L,
                               hidden_dim = 16L),
@@ -175,6 +176,7 @@ The printed model shows the same settings:
 m
 #> qtldeep autoencoder
 #>   model: lstm | runs: 1 | Huber delta: 1 
+#>   training: epochs 30 | batch size 18 (derived) 
 #>       attribute             type transform          loss residuals
 #>           cont1       continuous      none         huber        sd
 #>           cont2       continuous      none         huber        sd
@@ -198,19 +200,19 @@ pred |>
   select(subject_id, visit, grade, dose_reduced, starts_with("visit_mode")) |>
   head()
 #>   subject_id visit     grade dose_reduced visit_mode visit_mode_clinic
-#> 1   S001-001     1 0.8252212   0.04097041     clinic         0.8120785
-#> 2   S001-001     2 0.8157149   0.03976423     clinic         0.8015527
-#> 3   S001-001     3 0.8122455   0.03904958     clinic         0.7810961
-#> 4   S001-001     4 0.8191219   0.04067795     clinic         0.7445587
-#> 5   S001-001     5 0.8204401   0.04743085     clinic         0.7026733
-#> 6   S001-001     6 0.8133876   0.06344246     clinic         0.6705661
+#> 1   S001-001     1 0.8100633   0.04229697     clinic         0.8086010
+#> 2   S001-001     2 0.8083935   0.04192298     clinic         0.8024925
+#> 3   S001-001     3 0.8075304   0.04163515     clinic         0.7888749
+#> 4   S001-001     4 0.8147365   0.04296782     clinic         0.7587116
+#> 5   S001-001     5 0.8289550   0.04919859     clinic         0.7127013
+#> 6   S001-001     6 0.8419980   0.06524819     clinic         0.6671823
 #>   visit_mode_remote visit_mode_phone
-#> 1         0.1091996       0.07872197
-#> 2         0.1241441       0.07430326
-#> 3         0.1488919       0.07001196
-#> 4         0.1903220       0.06511939
-#> 5         0.2388112       0.05851553
-#> 6         0.2764133       0.05302060
+#> 1         0.1084921       0.08290694
+#> 2         0.1192660       0.07824144
+#> 3         0.1380514       0.07307373
+#> 4         0.1728970       0.06839137
+#> 5         0.2237286       0.06357009
+#> 6         0.2732747       0.05954307
 ```
 
 ## 4. Score
@@ -226,7 +228,7 @@ this equals the score of a binary attribute.
 ``` r
 
 scr <- score(m, directions = directions)
-#> Warning: 5 predictions of `count1` below 0 were set to 0.
+#> Warning: 17 predictions of `count1` below 0 were set to 0.
 scr
 #> hsps: hierarchical study prediction scores
 #>   funnel (exposure: visits, transform: log1p, thresholds: -3/-2/2/3)
@@ -241,10 +243,10 @@ scr
 #>      visit_mode          nominal indicator     brier
 #>   flagged sites: 1 
 #>    higher than expected:
-#>    - S011 (score 4.382)
-#>   flagged site x attribute combinations: 8 
-#>   flagged patients: 20 (15 higher, 5 lower than expected) 
-#>   flagged patient x attribute combinations: 166
+#>    - S011 (score 4.355)
+#>   flagged site x attribute combinations: 9 
+#>   flagged patients: 22 (15 higher, 7 lower than expected) 
+#>   flagged patient x attribute combinations: 179
 ```
 
 The site funnel shows each site’s mean visit deviation score against its
@@ -271,12 +273,12 @@ injected <- tibble(
 scr$attribute_scores |>
   semi_join(injected, by = c("site_id", "attribute")) |>
   select(site_id, attribute, level, direction, metric, z, flag)
-#>   site_id    attribute  level direction      metric          z flag
-#> 1    S004        grade   <NA>     under -0.07773719 -2.4152094   -1
-#> 2    S020 dose_reduced   <NA>     under -0.39869569 -3.5269545   -2
-#> 3    S011   visit_mode clinic two-sided -1.49205794 -4.5948720   -2
-#> 4    S011   visit_mode remote two-sided -0.17298965 -0.9290318    0
-#> 5    S011   visit_mode  phone two-sided  2.79928306  5.1173460    2
+#>   site_id    attribute  level direction     metric          z flag
+#> 1    S004        grade   <NA>     under -0.1026707 -2.3344328   -1
+#> 2    S020 dose_reduced   <NA>     under -0.4012437 -3.4834952   -2
+#> 3    S011   visit_mode clinic two-sided -1.5125886 -4.6056295   -2
+#> 4    S011   visit_mode remote two-sided -0.1503896 -0.9205665    0
+#> 5    S011   visit_mode  phone two-sided  2.8006633  5.1183404    2
 ```
 
 All three are flagged on the injected side: `S004` low on `grade`,
@@ -312,25 +314,25 @@ shows a nominal attribute at its most extreme level:
 
 inspect(scr, site_id = mode_site)
 #> Inspection of site 'S011' (hsps)
-#>   Site deviation: mean 2.14, exposure 30, z = 4.38, flag +2 (flagged) 
+#>   Site deviation: mean 2.14, exposure 30, z = 4.36, flag +2 (flagged) 
 #> 
 #> Top patients:
 #>  patient_id E_patient n_visits    z flag
-#>    S011-004     10.51        5 3.74    2
-#>    S011-005      9.82        7 3.71    2
-#>    S011-003      7.92        8 3.18    2
-#>    S011-001      9.63        5 2.98    1
-#>    S011-002      6.68        5 1.34    0
+#>    S011-004     10.67        5 3.75    2
+#>    S011-005      9.76        7 3.64    2
+#>    S011-003      7.95        8 3.14    2
+#>    S011-001      9.64        5 2.97    1
+#>    S011-002      6.74        5 1.26    0
 #> 
 #> Top attributes (signed funnel z-score; ratio to study mean contribution; share, %):
 #>     attribute direction ratio share level  metric      z flag
-#>    visit_mode two-sided 5.040 55.29 phone  2.7993  5.117    2
-#>         cont3 two-sided 0.561  6.15  <NA>  0.1398  1.409    0
-#>         cont1 two-sided 0.873  9.58  <NA>  0.1544  1.162    0
-#>         grade     under 0.338  3.71  <NA>  0.0104 -0.931    0
-#>        count1     under 0.661  7.25  <NA>  0.0271  0.480    0
-#>  dose_reduced     under 0.530  5.81  <NA> -0.1062 -0.437    0
-#>         cont2 two-sided 1.113 12.21  <NA>  0.0405  0.296    0
+#>    visit_mode two-sided 5.057 56.27 phone  2.8007  5.118    2
+#>         cont1 two-sided 0.898  9.99  <NA>  0.2082  1.692    0
+#>         cont3 two-sided 0.565  6.29  <NA>  0.1364  0.990    0
+#>         cont2 two-sided 1.100 12.24  <NA>  0.0473  0.591    0
+#>         grade     under 0.286  3.18  <NA>  0.0277 -0.446    0
+#>  dose_reduced     under 0.512  5.70  <NA> -0.1071 -0.402    0
+#>        count1     under 0.569  6.33  <NA>  0.0880  0.241    0
 ```
 
 ## 6. Levels over visits

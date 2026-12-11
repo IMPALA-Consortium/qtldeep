@@ -43,12 +43,14 @@
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/check_site_id.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/check_thresholds.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/check_torch_backend.html</loc></url>
+<url><loc>https://impala-consortium.github.io/qtldeep/reference/check_training_settings.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/classification_metrics.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/column_level.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/compute_auc.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/cumcount_data.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/data_fingerprint.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/data_ref.html</loc></url>
+<url><loc>https://impala-consortium.github.io/qtldeep/reference/derive_model_settings.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/deviation_scores_visit.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/direction_mask.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/encode_attributes.html</loc></url>

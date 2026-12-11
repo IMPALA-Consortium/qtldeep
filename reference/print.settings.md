@@ -12,7 +12,8 @@ and
 [`hsps()`](https://impala-consortium.github.io/qtldeep/reference/hsps.md)
 or
 [`score()`](https://impala-consortium.github.io/qtldeep/reference/score.md),
-and kept in the results as `model` and `method`.
+and kept in the results as `model` and `method`. Settings derived from
+the data are marked `(derived)`.
 
 ## Usage
 
