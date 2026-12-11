@@ -59,6 +59,7 @@ funnel scoring, which corrects for site size, is shown in
 
 ```{r fit, results = "hide"}
 trial <- sim$data
+# epochs reduced from the default derived from the data to shorten runtime
 m <- autoencoder(
   trial,
   time = "day",
@@ -116,6 +117,7 @@ thr_new
 a global z-score baseline against the true site labels:
 
 ```{r benchmark}
+# fewer epochs than the default to shorten runtime
 benchmark(sim, methods = c("lstm_ae", "ae", "zscore"), q = 0.9,
           directions = c(rep("two-sided", 4), "under", "under"),
           model_args = list(lstm_ae = list(epochs = 15, hidden_dim = 16,

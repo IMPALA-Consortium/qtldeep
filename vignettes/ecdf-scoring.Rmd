@@ -67,6 +67,7 @@ reconstructions; `method = quantile_threshold()` selects empirical quantile
 scoring and holds its settings.
 
 ```{r lstm, results = "hide"}
+# epochs reduced from the default derived from the data to shorten runtime
 m <- autoencoder(
   trial, time = "day", attributes = attrs, types = types,
   model = lstm(epochs = 20L, latent_dim = 4L, hidden_dim = 16L),

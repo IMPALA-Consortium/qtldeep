@@ -3,11 +3,13 @@
 #'   per visit for `feedforward()`.
 #' @param hidden_dim Width of the LSTM hidden state.
 #' @param n_layers Number of stacked LSTM layers.
-#' @param epochs Passes through the training data.
+#' @param epochs Passes through the training data; `NULL` derives it from
+#'   the data, see section Models.
 #' @param lr Learning rate of the Adam optimizer.
 #' @param dropout Dropout rate.
 #' @param batch_size Training batch size: participants for `lstm()`, visits
-#'   for `feedforward()`.
+#'   for `feedforward()`; `NULL` derives it from the data, see section
+#'   Models.
 #' @param loss Optional training loss overrides: one loss for all numeric
 #'   and ordinal attributes, or a vector named by attribute, e.g.
 #'   `c(alt = "mse", n_ae = "poisson")`. `NULL` uses the defaults of the
@@ -24,10 +26,10 @@
 lstm <- function(latent_dim = 16L,
                  hidden_dim = 32L,
                  n_layers = 1L,
-                 epochs = 50L,
+                 epochs = NULL,
                  lr = 1e-3,
                  dropout = 0.2,
-                 batch_size = 16L,
+                 batch_size = NULL,
                  loss = NULL,
                  huber_delta = 1,
                  reverse = TRUE,
@@ -35,6 +37,7 @@ lstm <- function(latent_dim = 16L,
                  aux_weight = 0.5,
                  device = "cpu") {
   check_loss_settings(loss, huber_delta)
+  check_training_settings(epochs, batch_size)
   structure(
     list(latent_dim = latent_dim, hidden_dim = hidden_dim,
          n_layers = n_layers, epochs = epochs, lr = lr, dropout = dropout,
@@ -59,6 +62,27 @@ check_loss_settings <- function(loss, huber_delta) {
   if (!is.numeric(huber_delta) || length(huber_delta) != 1L ||
       !(huber_delta > 0)) {
     stop("`huber_delta` must be a single positive number.", call. = FALSE)
+  }
+  invisible(NULL)
+}
+
+#' Check training settings
+#'
+#' @param epochs,batch_size See [lstm()].
+#' @return `NULL`, invisibly; errors otherwise.
+#' @keywords internal
+check_training_settings <- function(epochs, batch_size) {
+  is_count <- function(value) {
+    is.null(value) ||
+      (is.numeric(value) && length(value) == 1L && !is.na(value) &&
+         value >= 1 && value == round(value))
+  }
+  if (!is_count(epochs)) {
+    stop("`epochs` must be NULL or a positive whole number.", call. = FALSE)
+  }
+  if (!is_count(batch_size)) {
+    stop("`batch_size` must be NULL or a positive whole number.",
+         call. = FALSE)
   }
   invisible(NULL)
 }

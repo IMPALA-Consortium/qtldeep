@@ -18,5 +18,5 @@
 Settings of a model (\code{\link[=lstm]{lstm()}}, \code{\link[=feedforward]{feedforward()}}) or a scoring method
 (\code{\link[=funnel]{funnel()}}, \code{\link[=quantile_threshold]{quantile_threshold()}}). They are passed to \code{\link[=autoencoder]{autoencoder()}}
 and \code{\link[=hsps]{hsps()}} or \code{\link[=score]{score()}}, and kept in the results as \code{model} and
-\code{method}.
+\code{method}. Settings derived from the data are marked \code{(derived)}.
 }

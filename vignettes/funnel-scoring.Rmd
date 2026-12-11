@@ -79,6 +79,7 @@ the hierarchical study prediction scorer. The result is an `hsps_funnel`
 object; it holds scores only, not the model.
 
 ```{r lstm, results = "hide"}
+# epochs reduced from the default derived from the data to shorten runtime
 m <- autoencoder(
   trial, time = "day", attributes = attrs, types = types,
   model = lstm(epochs = 20L, latent_dim = 4L, hidden_dim = 16L),
