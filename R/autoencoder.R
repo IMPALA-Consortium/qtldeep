@@ -53,6 +53,13 @@
 #' binary cross-entropy for binary and the cross-entropy over the levels for
 #' nominal attributes.
 #'
+#' `epochs` and `batch_size` left `NULL` are derived from the number of
+#' training units `n`, participants for `lstm()` and visits for
+#' `feedforward()`: the batch size is `n / 30` rounded, within 8 to 128
+#' (`lstm()`) or 32 to 512 (`feedforward()`), and the number of epochs gives
+#' about 3,000 updates, within 20 to 300. The fitted model keeps the values
+#' used in `model`; `print()` marks them as derived.
+#'
 #' @param data Data frame with one row per participant and visit, see
 #'   section Data.
 #' @inheritParams shared-params
@@ -162,8 +169,19 @@ autoencoder <- function(data,
                    model$loss, max_levels)
   prepared <- prep_apply(prep, data)
 
+  is_lstm <- inherits(model, "settings_lstm")
+  n_units <- if (is_lstm) dim(prepared$x)[1L] else nrow(prepared$rows)
+  model <- derive_model_settings(model, n_units)
+  derived <- attr(model, "derived")
+  if (verbose && length(derived) > 0L) {
+    message("Derived from ", n_units,
+            if (is_lstm) " participants: " else " visits: ",
+            paste(derived, unlist(model[derived]), sep = " ",
+                  collapse = ", "))
+  }
+
   n_runs <- max(1L, as.integer(n_runs))
-  fitter <- if (inherits(model, "settings_feedforward")) ae_fit else lstm_ae_fit
+  fitter <- if (is_lstm) lstm_ae_fit else ae_fit
   models <- vector("list", n_runs)
   for (r in seq_len(n_runs)) {
     if (verbose && n_runs > 1L) message("--- ensemble run ", r, "/", n_runs)
@@ -225,6 +243,12 @@ print.qtldeep_autoencoder <- function(x, ...) {
   cat("qtldeep autoencoder\n")
   cat("  model:", sub("^settings_", "", class(x$model)[1L]), "| runs:",
       x$n_runs, "| Huber delta:", x$model$huber_delta, "\n")
+  derived <- attr(x$model, "derived")
+  training <- vapply(c("epochs", "batch_size"), function(setting) {
+    paste0(x$model[[setting]], if (setting %in% derived) " (derived)")
+  }, character(1L))
+  cat("  training: epochs", training[["epochs"]], "| batch size",
+      training[["batch_size"]], "\n")
   print_settings(x$prep$settings)
   cat("  data: ")
   print(x$data_ref)

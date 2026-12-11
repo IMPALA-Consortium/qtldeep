@@ -32,10 +32,10 @@ autoencoder(
 feedforward(
   latent_dim = 8L,
   hidden = c(64L, 32L),
-  epochs = 50L,
+  epochs = NULL,
   lr = 0.001,
   dropout = 0.2,
-  batch_size = 32L,
+  batch_size = NULL,
   loss = NULL,
   huber_delta = 1,
   device = "cpu"
@@ -45,10 +45,10 @@ lstm(
   latent_dim = 16L,
   hidden_dim = 32L,
   n_layers = 1L,
-  epochs = 50L,
+  epochs = NULL,
   lr = 0.001,
   dropout = 0.2,
-  batch_size = 16L,
+  batch_size = NULL,
   loss = NULL,
   huber_delta = 1,
   reverse = TRUE,
@@ -104,14 +104,16 @@ per visit for \code{feedforward()}.}
 \item{hidden}{Widths of the hidden layers of the feed-forward encoder; the
 decoder mirrors them.}
 
-\item{epochs}{Passes through the training data.}
+\item{epochs}{Passes through the training data; \code{NULL} derives it from
+the data, see section Models.}
 
 \item{lr}{Learning rate of the Adam optimizer.}
 
 \item{dropout}{Dropout rate.}
 
 \item{batch_size}{Training batch size: participants for \code{lstm()}, visits
-for \code{feedforward()}.}
+for \code{feedforward()}; \code{NULL} derives it from the data, see section
+Models.}
 
 \item{loss}{Optional training loss overrides: one loss for all numeric
 and ordinal attributes, or a vector named by attribute, e.g.
@@ -216,6 +218,13 @@ By default, both are trained with the Huber loss for continuous, skewed,
 cumulative count and ordinal attributes, the Poisson loss for counts, the
 binary cross-entropy for binary and the cross-entropy over the levels for
 nominal attributes.
+
+\code{epochs} and \code{batch_size} left \code{NULL} are derived from the number of
+training units \code{n}, participants for \code{lstm()} and visits for
+\code{feedforward()}: the batch size is \code{n / 30} rounded, within 8 to 128
+(\code{lstm()}) or 32 to 512 (\code{feedforward()}), and the number of epochs gives
+about 3,000 updates, within 20 to 300. The fitted model keeps the values
+used in \code{model}; \code{print()} marks them as derived.
 }
 
 \examples{

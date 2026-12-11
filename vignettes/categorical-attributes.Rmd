@@ -152,6 +152,7 @@ attribute_settings(trial, attrs, types = types)
 ```
 
 ```{r fit, results = "hide"}
+# epochs reduced from the default derived from the data to shorten runtime
 m <- autoencoder(trial, time = "day", attributes = attrs, types = types,
                  model = lstm(epochs = 30L, latent_dim = 4L,
                               hidden_dim = 16L),

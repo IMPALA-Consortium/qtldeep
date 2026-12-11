@@ -151,7 +151,8 @@ test_that("a fitted autoencoder keeps the settings object of its model (#21)", {
   # Simulated study data: lab values and adverse event (ae) counts
   data <- make_scoring_data()$data
   # Feed-forward settings with a Huber threshold of 2
-  model_settings <- feedforward(epochs = 1L, huber_delta = 2)
+  model_settings <- feedforward(epochs = 1L, batch_size = 32L,
+                                huber_delta = 2)
   # Fit
   m <- autoencoder(data, time = "day", attributes = c("lab", "ae"),
                    model = model_settings, verbose = FALSE)
@@ -160,6 +161,41 @@ test_that("a fitted autoencoder keeps the settings object of its model (#21)", {
   expect_identical(m$model, model_settings)
   # print() shows the model type and Huber threshold from the settings
   expect_output(print(m), "model: feedforward \\| runs: 1 \\| Huber delta: 2")
+})
+
+test_that("a fitted model keeps the derived training settings and prints them as derived (#23)", {
+  # Strategy: fit a feed-forward autoencoder with one epoch and no batch
+  # size on fewer than 960 visits. n / 30 is then below 32, so the derived
+  # batch size is the lower limit 32. The model must keep it, mark it as
+  # derived and print it as derived; the given epochs stay as given.
+  skip_if_not_installed("torch")
+  skip_if(!torch::torch_is_installed(), "torch backend not installed")
+
+  # Simulated study data: lab values and adverse event (ae) counts
+  data <- make_scoring_data()$data
+  # Fewer than 960 visits
+  expect_lt(nrow(data), 960L)
+  # Fit with one epoch, batch size derived
+  m <- autoencoder(data, time = "day", attributes = c("lab", "ae"),
+                   model = feedforward(epochs = 1L), verbose = FALSE)
+
+  # The derived batch size is the lower limit
+  expect_equal(m$model$batch_size, 32L)
+  # The given epochs are kept
+  expect_equal(m$model$epochs, 1L)
+  # Only the batch size is marked as derived
+  expect_equal(attr(m$model, "derived"), "batch_size")
+  # print() of the model shows the training settings
+  expect_output(print(m), "training: epochs 1 \\| batch size 32 \\(derived\\)")
+  # print() of the settings marks the derived value
+  expect_output(print(m$model), "batch_size: 32 \\(derived\\)")
+
+  # An LSTM counts participants and reports the derived values
+  expect_message(
+    autoencoder(data, time = "day", attributes = c("lab", "ae"),
+                model = lstm(epochs = 1L), verbose = TRUE),
+    "Derived from [0-9]+ participants: batch_size [0-9]+"
+  )
 })
 
 test_that("numeric attributes use the Huber loss by default and users can choose squared error per attribute (#15)", {
