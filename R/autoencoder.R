@@ -207,28 +207,27 @@ autoencoder <- function(data,
   n_runs <- max(1L, as.integer(n_runs))
   fitter <- if (is_lstm) lstm_ae_fit else ae_fit
   fit_settings <- unclass(model)[setdiff(names(model),
-                                         c("validation", "refit"))]
+                                         c("epochs", "validation", "refit"))]
+  fit_run <- function(holdout, epochs, run_seed) {
+    do.call(fitter, c(
+      list(prepared = prepared, attributes = attributes, seed = run_seed,
+           verbose = verbose, holdout = holdout, epochs = epochs),
+      fit_settings
+    ))
+  }
   models <- vector("list", n_runs)
   for (r in seq_len(n_runs)) {
     if (verbose && n_runs > 1L) message("--- ensemble run ", r, "/", n_runs)
     run_seed <- if (!is.null(seed)) seed + r - 1L
     if (!is.null(run_seed)) set.seed(run_seed)
     holdout <- split_participants(prepared$ids$site_id, model$validation)
-    fit <- function(holdout, epochs) {
-      fit_settings$epochs <- epochs
-      do.call(fitter, c(
-        list(prepared = prepared, attributes = attributes, seed = run_seed,
-             verbose = verbose, holdout = holdout),
-        fit_settings
-      ))
-    }
-    m_run <- fit(holdout, model$epochs)
+    m_run <- fit_run(holdout, model$epochs, run_seed)
     training <- m_run$training
     training$holdout <- prepared$ids$subject_id[holdout]
     if (model$refit && any(holdout)) {
       if (verbose) message("Refit on all participants for ",
                            training$best_epoch, " epochs")
-      m_run <- fit(NULL, training$best_epoch)
+      m_run <- fit_run(NULL, training$best_epoch, run_seed)
       training$refit <- TRUE
     }
     m_run$training <- training
