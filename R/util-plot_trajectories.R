@@ -38,10 +38,10 @@ plot_spaghetti <- function(x, values_from = NULL, flags_from = NULL,
            call. = FALSE)
     }
     vd <- visit_deviation_scores(x)
-    vd$y <- transform_scores(vd$score, x$transform)
+    vd$y <- transform_scores(vd$score, x$method$transform)
     pz <- x$patient_funnel
     sz <- x$site_funnel
-    y_lab <- sub("^Mean ", "", transform_label(x$transform))
+    y_lab <- sub("^Mean ", "", transform_label(x$method$transform))
   } else {
     check_single_attribute(flags_from, x$attributes)
     check_not_nominal(x, flags_from)

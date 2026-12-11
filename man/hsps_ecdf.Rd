@@ -4,22 +4,12 @@
 \alias{hsps_ecdf}
 \title{Empirical quantile scoring of hsps residuals (Equations 4-8)}
 \usage{
-hsps_ecdf(
-  base,
-  top_k = NULL,
-  g1 = c("mean", "median", "sum", "max"),
-  g2 = NULL,
-  trim = 0.1,
-  q = NULL,
-  labels = NULL,
-  metric = c("f1", "precision", "recall"),
-  folds = 5L
-)
+hsps_ecdf(base, method)
 }
 \arguments{
 \item{base}{Output of \code{\link[=hsps_base]{hsps_base()}}.}
 
-\item{top_k, g1, g2, trim, q, labels, metric, folds}{See \code{\link[=quantile_threshold]{quantile_threshold()}}.}
+\item{method}{Scoring settings from \code{\link[=quantile_threshold]{quantile_threshold()}}.}
 }
 \value{
 An \code{hsps_ecdf} object.

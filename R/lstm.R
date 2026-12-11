@@ -41,7 +41,7 @@ lstm <- function(latent_dim = 16L,
          batch_size = batch_size, loss = loss, huber_delta = huber_delta,
          reverse = reverse, aux_outcome = aux_outcome,
          aux_weight = aux_weight, device = device),
-    class = c("qtldeep_lstm", "qtldeep_model")
+    class = c("settings_lstm", "settings_model", "settings")
   )
 }
 
@@ -61,14 +61,4 @@ check_loss_settings <- function(loss, huber_delta) {
     stop("`huber_delta` must be a single positive number.", call. = FALSE)
   }
   invisible(NULL)
-}
-
-#' @export
-print.qtldeep_model <- function(x, ...) {
-  cat(sub("qtldeep_", "", class(x)[1L]), "settings\n")
-  settings <- vapply(unclass(x), function(v) {
-    if (is.null(v)) "NULL" else paste(format(v), collapse = ", ")
-  }, character(1L))
-  cat(paste0("  ", names(settings), ": ", settings, "\n"), sep = "")
-  invisible(x)
 }

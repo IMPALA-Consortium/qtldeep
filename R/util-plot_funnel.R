@@ -18,12 +18,14 @@ NULL
 plot_site_funnel <- function(x, log_x = "auto", label_flagged = TRUE) {
   df <- x$site_funnel
   params <- attr(df, "params")
-  lim <- bound_limits(funnel_limits(params, df$exposure, x$thresholds),
-                      x$transform)
+  method <- x$method
+  lim <- bound_limits(funnel_limits(params, df$exposure, method$thresholds),
+                      method$transform)
   funnel_plot_base(df, lim, data.frame(mu = params$mu),
                    resolve_log_x(log_x, df$exposure), label_flagged) +
-    ggplot2::labs(x = paste("Site exposure", paste0("(", x$exposure, ")")),
-                  y = transform_label(x$transform),
+    ggplot2::labs(x = paste("Site exposure",
+                            paste0("(", method$exposure, ")")),
+                  y = transform_label(method$transform),
                   title = "Site deviation-score funnel")
 }
 
@@ -32,8 +34,9 @@ plot_patient_funnel <- function(x, site_id = NULL, log_x = "auto",
                                 label_flagged = TRUE) {
   df <- x$patient_funnel
   params <- attr(df, "params")
-  lim <- bound_limits(funnel_limits(params, df$exposure, x$thresholds),
-                      x$transform)
+  method <- x$method
+  lim <- bound_limits(funnel_limits(params, df$exposure, method$thresholds),
+                      method$transform)
   log_x <- resolve_log_x(log_x, df$exposure)
   background <- NULL
   if (!is.null(site_id)) {
@@ -44,7 +47,7 @@ plot_patient_funnel <- function(x, site_id = NULL, log_x = "auto",
   funnel_plot_base(df, lim, data.frame(mu = params$mu), log_x, label_flagged,
                    label = "patient_id", background = background) +
     ggplot2::labs(x = "Patient exposure (visits)",
-                  y = transform_label(x$transform),
+                  y = transform_label(method$transform),
                   title = site_title("Patient deviation-score funnel",
                                      site_id))
 }
@@ -57,7 +60,8 @@ plot_site_attribute_funnel <- function(x, attributes = NULL, log_x = "auto",
   df <- attribute_panels(az[az$attribute %in% attributes, , drop = FALSE])
   attribute_funnel_plot(x, df, attr(az, "params"),
                         resolve_log_x(log_x, df$exposure), label_flagged) +
-    ggplot2::labs(x = paste("Site exposure", paste0("(", x$exposure, ")")),
+    ggplot2::labs(x = paste("Site exposure",
+                            paste0("(", x$method$exposure, ")")),
                   title = "Site attribute residual funnels")
 }
 
@@ -104,7 +108,7 @@ attribute_panels <- function(df) {
 #' @return Output of [funnel_limits()] with a `panel` column.
 #' @keywords internal
 attribute_limits <- function(x, df, params) {
-  th <- x$thresholds
+  th <- x$method$thresholds
   do.call(rbind, lapply(unique(df$panel), function(panel) {
     in_panel <- df$panel == panel
     keep <- switch(df$direction[in_panel][1L], `two-sided` = th,

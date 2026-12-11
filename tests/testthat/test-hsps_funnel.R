@@ -355,11 +355,11 @@ test_that("log and untransformed deviation scores are scored and plotted", {
   pred <- simulated$pred
   scr_log <- hsps(data, pred, c("lab", "ae"),
                   method = funnel(transform = "log"))
-  expect_equal(scr_log$transform, "log")
+  expect_equal(scr_log$method$transform, "log")
   expect_plot_builds(plot(scr_log))
   scr_none <- hsps(data, pred, c("lab", "ae"),
                    method = funnel(transform = "none"))
-  expect_equal(scr_none$transform, "none")
+  expect_equal(scr_none$method$transform, "none")
   expect_plot_builds(plot(scr_none))
   scr_over <- hsps(data, pred, c("lab", "ae"), directions = c("over", "under"))
   expect_plot_builds(plot(scr_over, "site_attribute_funnel"))
@@ -590,4 +590,11 @@ test_that("nominal attributes have level funnels for patients and no trajectorie
                "cannot be plotted as trajectories")
   expect_error(plot(scr, "cumcounts", attribute = "status", data = data),
                "cannot be plotted as trajectories")
+})
+
+test_that("funnel validator requires funnel settings", {
+  simulated <- make_scoring_data()
+  scr <- hsps(simulated$data, simulated$pred, c("lab", "ae"))
+  scr$method <- quantile_threshold()
+  expect_error(validate_hsps_funnel(scr), "settings from funnel")
 })

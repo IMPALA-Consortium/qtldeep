@@ -107,6 +107,35 @@ test_that("funnel and ecdf scoring use the same residuals (#4)", {
   expect_equal(as.data.frame(scr_funnel), as.data.frame(scr_ecdf))
 })
 
+test_that("a scoring result keeps the settings object of its scoring method (#21)", {
+  # Strategy: score once with funnel settings and once with empirical
+  # quantile settings that leave g2 to be chosen. Each result must hold the
+  # settings object it was scored with, the quantile settings with the g2
+  # that was used.
+
+  # Simulated study: lab values and adverse event (ae) counts
+  simulated <- make_scoring_data()
+  data <- simulated$data
+  pred <- simulated$pred
+  # Funnel settings with participant exposure
+  funnel_settings <- funnel(exposure = "patients")
+  # Empirical quantile settings without g2
+  quantile_settings <- quantile_threshold(q = 0.9)
+
+  # Score with each
+  scr_funnel <- hsps(data, pred, c("lab", "ae"), method = funnel_settings)
+  scr_ecdf <- hsps(data, pred, c("lab", "ae"), method = quantile_settings)
+
+  # The funnel result keeps its settings unchanged
+  expect_identical(scr_funnel$method, funnel_settings)
+  # The quantile result keeps its settings class
+  expect_s3_class(scr_ecdf$method, "settings_quantile_threshold")
+  # with the g2 that was chosen
+  expect_true(scr_ecdf$method$g2 %in% c("mean", "trimmed", "median"))
+  # and q as given
+  expect_equal(scr_ecdf$method$q, 0.9)
+})
+
 test_that("funnel and ecdf results hold their own scores and options", {
   simulated <- make_scoring_data()
   data <- simulated$data
@@ -168,11 +197,15 @@ test_that("hsps stores residuals and recomputes visit level without data", {
   expect_equal(check$metric, check$mean_log1p)
 })
 
-test_that("hsps validator requires a data reference", {
+test_that("hsps validator requires a data reference and scoring settings", {
   simulated <- make_scoring_data()
   scr <- hsps(simulated$data, simulated$pred, c("lab", "ae"))
-  scr$data_ref <- list()
-  expect_error(validate_hsps(scr), "hsps_dataref")
+  scr_no_ref <- scr
+  scr_no_ref$data_ref <- list()
+  expect_error(validate_hsps(scr_no_ref), "hsps_dataref")
+  scr_no_method <- scr
+  scr_no_method$method <- "funnel"
+  expect_error(validate_hsps(scr_no_method), "scoring settings")
 })
 
 test_that("a visit with a missing value is scored on its observed attributes (#9)", {

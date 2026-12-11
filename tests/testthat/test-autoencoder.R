@@ -98,10 +98,13 @@ test_that("predict() rejects new data the model cannot handle", {
                "more visits")
 })
 
-test_that("autoencoder validator requires a data reference", {
-  model <- list(model_type = "ae", models = list(), n_runs = 1L, prep = list(),
+test_that("autoencoder validator requires a data reference and model settings", {
+  model <- list(model = lstm(), models = list(), n_runs = 1L, prep = list(),
                 attributes = "x", keys = c(), time = "day", data_ref = list())
   expect_error(validate_qtldeep_autoencoder(model), "hsps_dataref")
+  model$data_ref <- structure(list(), class = "hsps_dataref")
+  model$model <- funnel()
+  expect_error(validate_qtldeep_autoencoder(model), "model settings")
 })
 
 test_that("the models receive which values were observed and when visits took place (#8)", {
@@ -136,6 +139,27 @@ test_that("the models receive which values were observed and when visits took pl
   # Predictions hold the 2 attributes
   expect_named(predict(m_ae, data), c("site_id", "subject_id", "visit",
                                       "day", "lab", "ae"))
+})
+
+test_that("a fitted autoencoder keeps the settings object of its model (#21)", {
+  # Strategy: fit a feed-forward autoencoder with given settings. The model
+  # must hold these settings, and print() must name the model type and its
+  # Huber threshold from them.
+  skip_if_not_installed("torch")
+  skip_if(!torch::torch_is_installed(), "torch backend not installed")
+
+  # Simulated study data: lab values and adverse event (ae) counts
+  data <- make_scoring_data()$data
+  # Feed-forward settings with a Huber threshold of 2
+  model_settings <- feedforward(epochs = 1L, huber_delta = 2)
+  # Fit
+  m <- autoencoder(data, time = "day", attributes = c("lab", "ae"),
+                   model = model_settings, verbose = FALSE)
+
+  # The model keeps its settings unchanged
+  expect_identical(m$model, model_settings)
+  # print() shows the model type and Huber threshold from the settings
+  expect_output(print(m), "model: feedforward \\| runs: 1 \\| Huber delta: 2")
 })
 
 test_that("numeric attributes use the Huber loss by default and users can choose squared error per attribute (#15)", {

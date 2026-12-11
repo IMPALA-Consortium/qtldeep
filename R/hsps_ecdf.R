@@ -1,53 +1,43 @@
 #' Empirical quantile scoring of hsps residuals (Equations 4-8)
 #'
 #' @param base Output of [hsps_base()].
-#' @param top_k,g1,g2,trim,q,labels,metric,folds See [quantile_threshold()].
+#' @param method Scoring settings from [quantile_threshold()].
 #' @return An `hsps_ecdf` object.
 #' @keywords internal
-hsps_ecdf <- function(base,
-                      top_k = NULL,
-                      g1 = c("mean", "median", "sum", "max"),
-                      g2 = NULL,
-                      trim = 0.10,
-                      q = NULL,
-                      labels = NULL,
-                      metric = c("f1", "precision", "recall"),
-                      folds = 5L) {
-  g1 <- match.arg(g1)
-  metric <- match.arg(metric)
+hsps_ecdf <- function(base, method) {
+  top_k <- method$top_k
+  g2 <- method$g2
   base$params$top_k <- top_k
   visit_df <- score_residuals(base$residuals, base$params, base$directions)
-  pat <- aggregate_patient(visit_df, g1 = g1)
+  pat <- aggregate_patient(visit_df, g1 = method$g1)
   pat$site_id <- visit_df$site_id[match(pat$patient_id, visit_df$patient_id)]
   if (is.null(g2)) {
     # A single g2 keeps E_site comparable across sites for the shared ECDF.
     g2_site <- recommend_g2(as.integer(table(pat$site_id)))
-    g2 <- names(which.max(table(g2_site)))
-  } else {
-    g2 <- match.arg(g2, c("mean", "trimmed", "median"))
+    method$g2 <- names(which.max(table(g2_site)))
   }
-  site <- aggregate_site(pat, g2 = g2, trim = trim)
+  site <- aggregate_site(pat, g2 = method$g2, trim = method$trim)
   thr <- calibrate_threshold(stats::setNames(site$E_site, site$site_id),
-                             q = q, labels = labels, metric = metric,
-                             folds = folds)
+                             q = method$q, labels = method$labels,
+                             metric = method$metric, folds = method$folds)
   validate_hsps_ecdf(new_hsps(c(base, list(
-    method = "ecdf",
+    method = method,
     patient_scores = pat,
     site_scores = site,
     threshold = thr,
-    flags = flag_sites(site, thr),
-    g1 = g1,
-    g2 = g2,
-    trim = trim,
-    top_k = top_k
+    flags = flag_sites(site, thr)
   )), class = "hsps_ecdf"))
 }
 
 #' @rdname qtldeep-classes
 validate_hsps_ecdf <- function(x) {
   validate_hsps(x)
-  check_fields(x, c("patient_scores", "site_scores", "threshold", "g1",
-                    "g2", "trim"), "hsps_ecdf")
+  check_fields(x, c("patient_scores", "site_scores", "threshold"),
+               "hsps_ecdf")
+  if (!inherits(x$method, "settings_quantile_threshold")) {
+    stop("Invalid `hsps_ecdf`: `method` must be settings from ",
+         "quantile_threshold().", call. = FALSE)
+  }
   if (!inherits(x$threshold, "hsps_threshold") ||
       !inherits(x$flags, "hsps_flags")) {
     stop("Invalid `hsps_ecdf`: `threshold` and `flags` must be ",
@@ -58,9 +48,10 @@ validate_hsps_ecdf <- function(x) {
 
 #' @export
 print.hsps_ecdf <- function(x, ...) {
+  method <- x$method
   print_hsps_header(x, paste0(
-    "ecdf (g1: ", x$g1, ", g2: ", x$g2,
-    if (!is.null(x$top_k)) paste0(", top_k: ", x$top_k),
+    "ecdf (g1: ", method$g1, ", g2: ", method$g2,
+    if (!is.null(method$top_k)) paste0(", top_k: ", method$top_k),
     ", alpha: ", signif(x$threshold$alpha, 4), ", q: ", x$threshold$q, ")"
   ))
   flagged <- x$flags[x$flags$flagged, , drop = FALSE]
@@ -137,7 +128,7 @@ inspect.hsps_ecdf <- function(x, site_id = NULL, patient_id = NULL, ...) {
       level = "site", id = site_id,
       summary = data.frame(site_id = site_id, score = fl$score,
                            threshold = fl$threshold, flagged = fl$flagged,
-                           g2 = x$g2, stringsAsFactors = FALSE),
+                           g2 = x$method$g2, stringsAsFactors = FALSE),
       patients = pat
     )
   } else {
@@ -147,7 +138,7 @@ inspect.hsps_ecdf <- function(x, site_id = NULL, patient_id = NULL, ...) {
       level = "patient", id = patient_id,
       summary = data.frame(patient_id = patient_id, site_id = ps$site_id,
                            score = ps$E_patient, n_visits = ps$n_visits,
-                           g1 = x$g1, stringsAsFactors = FALSE),
+                           g1 = x$method$g1, stringsAsFactors = FALSE),
       visits = visit_table(x, sub)
     )
   }

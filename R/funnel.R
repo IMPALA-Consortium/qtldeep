@@ -11,11 +11,6 @@ funnel <- function(thresholds = c(-3, -2, 2, 3),
   structure(
     list(thresholds = thresholds, exposure = match.arg(exposure),
          transform = match.arg(transform)),
-    class = c("qtldeep_funnel", "qtldeep_method")
+    class = c("settings_funnel", "settings_scoring", "settings")
   )
-}
-
-#' @export
-print.qtldeep_method <- function(x, ...) {
-  print.qtldeep_model(x, ...)
 }

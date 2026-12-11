@@ -137,7 +137,8 @@ second head.}
 }
 \value{
 \code{autoencoder()} returns an object of class \code{qtldeep_autoencoder}
-with the fitted \code{models} of all runs, \code{model_type}, \code{n_runs}, the data
+with the fitted \code{models} of all runs, the model settings \code{model} (the
+object from \code{lstm()} or \code{feedforward()}), \code{n_runs}, the data
 preparation (\code{prep}), \code{attributes}, the identifier columns (\code{keys}), the
 \code{time} column and a reference to the training data (\code{data_ref}, see
 \link{hsps_dataref}).
@@ -152,7 +153,8 @@ attributes the most likely level followed by one probability column
 per level, \verb{<attribute>_<level>}.
 
 \code{lstm()} and \code{feedforward()} return the settings as objects of class
-\code{qtldeep_lstm} or \code{qtldeep_feedforward}.
+\code{settings_lstm} or \code{settings_feedforward}, both inheriting from
+\code{settings_model}.
 }
 \description{
 Fits an LSTM (default) or feed-forward autoencoder that learns normal

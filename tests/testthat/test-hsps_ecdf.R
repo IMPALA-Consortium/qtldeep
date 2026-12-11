@@ -125,7 +125,7 @@ test_that("default site aggregation follows the site-size guideline (#3)", {
   scr_ecdf <- hsps(data, pred, attributes = c("lab", "ae"),
                    method = quantile_threshold(q = 0.9))
   # The most common recommendation is used for all sites
-  expect_equal(scr_ecdf$g2, most_common_g2)
+  expect_equal(scr_ecdf$method$g2, most_common_g2)
 })
 
 test_that("top-k visit deviation scores average the largest attribute contributions (#3)", {
@@ -228,10 +228,13 @@ test_that("inspect works on ecdf results at site and patient level", {
                "exactly one")
 })
 
-test_that("ecdf validator requires threshold and flag objects", {
+test_that("ecdf validator requires threshold, flag and settings objects", {
   simulated <- make_scoring_data()
   scr_ecdf <- hsps(simulated$data, simulated$pred, c("lab", "ae"),
                    method = quantile_threshold(q = 0.9))
+  scr_funnel_method <- scr_ecdf
+  scr_funnel_method$method <- funnel()
+  expect_error(validate_hsps_ecdf(scr_funnel_method), "quantile_threshold")
   scr_ecdf$threshold <- unclass(scr_ecdf$threshold)
   expect_error(validate_hsps_ecdf(scr_ecdf), "hsps_threshold")
 })
