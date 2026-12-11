@@ -55,7 +55,9 @@ lstm_ae_net <- torch::nn_module(
 #' @param latent_dim Size of the latent code `z`.
 #' @param hidden_dim Width of the LSTM hidden state.
 #' @param n_layers Number of stacked LSTM layers.
-#' @param epochs,lr,dropout,batch_size Training hyper-parameters.
+#' @param epochs,lr,dropout,batch_size Training hyper-parameters; `epochs`
+#'   is the upper limit with early stopping.
+#' @param weight_decay,holdout,patience,tolerance See [ae_fit()].
 #' @inheritParams ae_fit
 #' @param reverse Reconstruct the sequence in reverse order (composite task).
 #' @param aux_outcome Optional numeric vector with one auxiliary outcome per
@@ -66,7 +68,7 @@ lstm_ae_net <- torch::nn_module(
 #' @param verbose Print training progress.
 #'
 #' @return An object of class `qtldeep_lstm_ae` containing the trained network
-#'   and training configuration.
+#'   and training configuration; `training` as in [ae_fit()].
 #' @keywords internal
 lstm_ae_fit <- function(prepared,
                         attributes = NULL,
@@ -77,6 +79,10 @@ lstm_ae_fit <- function(prepared,
                         lr = 1e-3,
                         dropout = 0.2,
                         batch_size = 16L,
+                        weight_decay = 0,
+                        holdout = NULL,
+                        patience = 10L,
+                        tolerance = 0,
                         loss = NULL,
                         huber_delta = 1,
                         reverse = TRUE,
@@ -99,7 +105,7 @@ lstm_ae_fit <- function(prepared,
   net <- lstm_ae_net(input$size(3L), p, as.integer(hidden_dim),
                      as.integer(latent_dim), as.integer(n_layers), dropout)
   net$to(device = device)
-  opt <- torch::optim_adam(net$parameters, lr = lr)
+  opt <- training_optimizer(net$parameters, lr, weight_decay)
 
   xt <- torch::torch_tensor(prepared$x, dtype = torch::torch_float(),
                             device = device)
@@ -109,30 +115,38 @@ lstm_ae_fit <- function(prepared,
     torch::torch_tensor(as.numeric(aux_outcome), dtype = torch::torch_float(),
                         device = device)
   }
-  n <- dim(prepared$x)[1L]
-  history <- numeric(epochs)
+  held_out <- if (is.null(holdout)) logical(dim(prepared$x)[1L]) else holdout
+  train_units <- which(!held_out)
+  validation_units <- which(held_out)
+  n <- length(train_units)
+  history <- numeric(0)
+  validation_history <- numeric(0)
+  candidates <- list()
+  batch_loss <- function(idx) {
+    xb <- xt[idx, , , drop = FALSE]
+    mb <- mt[idx, , , drop = FALSE]
+    # Values and their mask are flipped together, so the mask still marks
+    # the observed values of the reversed target.
+    target <- if (reverse) torch::torch_flip(xb, dims = 2L) else xb
+    mtarget <- if (reverse) torch::torch_flip(mb, dims = 2L) else mb
+    out <- net(input[idx, , , drop = FALSE])
+    l <- masked_loss(out$recon, target, mtarget, loss_map, huber_delta,
+                     column_attribute)
+    if (!is.null(aux_t)) {
+      l <- l + aux_weight * torch::nnf_mse_loss(out$aux, aux_t[idx])
+    }
+    l
+  }
 
   for (epoch in seq_len(epochs)) {
     net$train()
-    perm <- sample(n)
+    perm <- train_units[sample(n)]
     epoch_loss <- 0
     n_batches <- ceiling(n / batch_size)
     for (b in seq_len(n_batches)) {
       idx <- perm[((b - 1L) * batch_size + 1L):min(b * batch_size, n)]
-      xb <- xt[idx, , ]
-      mb <- mt[idx, , ]
-      # Values and their mask are flipped together, so the mask still marks
-      # the observed values of the reversed target.
-      target <- if (reverse) torch::torch_flip(xb, dims = 2L) else xb
-      mtarget <- if (reverse) torch::torch_flip(mb, dims = 2L) else mb
       opt$zero_grad()
-      out <- net(input[idx, , ])
-      l <- masked_loss(out$recon, target, mtarget, loss_map, huber_delta,
-                       column_attribute)
-      if (!is.null(aux_t)) {
-        l <- l + aux_weight *
-          torch::nnf_mse_loss(out$aux, aux_t[idx])
-      }
+      l <- batch_loss(idx)
       l$backward()
       opt$step()
       epoch_loss <- epoch_loss + l$item()
@@ -142,6 +156,20 @@ lstm_ae_fit <- function(prepared,
       message(sprintf("epoch %d/%d - loss %.4f", epoch, epochs,
                       history[epoch]))
     }
+    if (length(validation_units) > 0L) {
+      net$eval()
+      torch::with_no_grad({
+        validation_history[epoch] <- batch_loss(validation_units)$item()
+      })
+      candidates <- keep_near_best(candidates, net, validation_history,
+                                   tolerance)
+      if (!is.null(early_stop_epoch(validation_history, patience,
+                                    tolerance))) break
+    }
+  }
+  training <- training_record(history, validation_history, tolerance)
+  if (length(candidates) > 0L) {
+    net$load_state_dict(candidates[[as.character(training$best_epoch)]])
   }
 
   validate_qtldeep_lstm_ae(new_qtldeep_lstm_ae(
@@ -149,7 +177,7 @@ lstm_ae_fit <- function(prepared,
          columns = names(prepared$columns),
          latent_dim = latent_dim, hidden_dim = hidden_dim,
          n_layers = n_layers, reverse = reverse, loss_map = loss_map,
-         huber_delta = huber_delta, history = history,
+         huber_delta = huber_delta, history = history, training = training,
          device = device, max_len = dim(prepared$x)[2L])
   ))
 }

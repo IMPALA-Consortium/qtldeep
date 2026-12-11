@@ -30,3 +30,22 @@ test_that("LSTM autoencoder supports the dual-headed variant", {
   expect_s3_class(m, "qtldeep_lstm_ae")
   expect_equal(m$attributes, c("lab", "ae"))
 })
+
+test_that("batches with a single participant or visit train", {
+  skip_if_not_installed("torch")
+  skip_if(!torch::torch_is_installed(), "torch backend not installed")
+  simulated <- make_scoring_data()
+  data <- simulated$data
+  keys <- c(site_id = "site_id", subject_id = "subject_id", visit = "visit")
+  prepared <- prep_apply(prep_fit(data, keys, "day", c("lab", "ae")), data)
+  n_participants <- length(prepared$lengths)
+  holdout <- seq_len(n_participants) == 1L
+  m_lstm <- lstm_ae_fit(prepared, epochs = 1L, batch_size = n_participants - 2L,
+                        holdout = holdout, verbose = FALSE)
+  expect_length(m_lstm$training$validation_loss, 1L)
+  n_visits <- nrow(prepared$rows)
+  m_ae <- ae_fit(prepared, epochs = 1L,
+                 batch_size = n_visits - prepared$lengths[1L] - 1L,
+                 holdout = holdout, verbose = FALSE)
+  expect_length(m_ae$training$validation_loss, 1L)
+})

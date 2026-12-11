@@ -14,6 +14,10 @@ lstm_ae_fit(
   lr = 0.001,
   dropout = 0.2,
   batch_size = 16L,
+  weight_decay = 0,
+  holdout = NULL,
+  patience = 10L,
+  tolerance = 0,
   loss = NULL,
   huber_delta = 1,
   reverse = TRUE,
@@ -36,7 +40,10 @@ lstm_ae_fit(
 
 \item{n_layers}{Number of stacked LSTM layers.}
 
-\item{epochs, lr, dropout, batch_size}{Training hyper-parameters.}
+\item{epochs, lr, dropout, batch_size}{Training hyper-parameters; \code{epochs}
+is the upper limit with early stopping.}
+
+\item{weight_decay, holdout, patience, tolerance}{See \code{\link[=ae_fit]{ae_fit()}}.}
 
 \item{loss}{Loss overrides, see \code{\link[=build_loss_map]{build_loss_map()}}; \code{NULL} uses the
 defaults of the data types.}
@@ -59,7 +66,7 @@ participant; enables the dual-headed decoder variant.}
 }
 \value{
 An object of class \code{qtldeep_lstm_ae} containing the trained network
-and training configuration.
+and training configuration; \code{training} as in \code{\link[=ae_fit]{ae_fit()}}.
 }
 \description{
 Trains a sequence-to-sequence LSTM autoencoder on per-participant visit

@@ -152,7 +152,17 @@ ae_net <- torch::nn_module(
 #' @param latent_dim Size of the latent code `z`.
 #' @param hidden Integer vector of hidden layer widths for the encoder; the
 #'   decoder mirrors it.
-#' @param epochs,lr,dropout,batch_size Training hyper-parameters.
+#' @param epochs,lr,dropout,batch_size Training hyper-parameters; `epochs`
+#'   is the upper limit with early stopping.
+#' @param weight_decay Strength of the decoupled weight decay.
+#' @param holdout Optional logical vector, one value per participant,
+#'   `TRUE` for participants held out for early stopping; see
+#'   [split_participants()].
+#' @param patience Epochs without improvement on the held-out participants
+#'   before training stops.
+#' @param tolerance Relative improvement of the held-out loss that counts;
+#'   the best epoch is the earliest within it of the lowest loss, see
+#'   [early_stop_epoch()].
 #' @param loss Loss overrides, see [build_loss_map()]; `NULL` uses the
 #'   defaults of the data types.
 #' @param huber_delta Huber threshold on the standardized scale (standard
@@ -162,7 +172,8 @@ ae_net <- torch::nn_module(
 #' @param verbose Print training progress.
 #'
 #' @return An object of class `qtldeep_ae` containing the trained network and
-#'   training configuration.
+#'   training configuration; `training` holds the loss per epoch, the loss
+#'   on held-out participants, the best and the last epoch.
 #' @keywords internal
 ae_fit <- function(prepared,
                    attributes = NULL,
@@ -172,6 +183,10 @@ ae_fit <- function(prepared,
                    lr = 1e-3,
                    dropout = 0.2,
                    batch_size = 32L,
+                   weight_decay = 0,
+                   holdout = NULL,
+                   patience = 10L,
+                   tolerance = 0,
                    loss = NULL,
                    huber_delta = 1,
                    device = "cpu",
@@ -192,26 +207,33 @@ ae_fit <- function(prepared,
   net <- ae_net(input$size(2L), p, as.integer(latent_dim),
                 as.integer(hidden), dropout)
   net$to(device = device)
-  opt <- torch::optim_adam(net$parameters, lr = lr)
+  opt <- training_optimizer(net$parameters, lr, weight_decay)
   xt <- torch::torch_tensor(x, dtype = torch::torch_float(), device = device)
   mt <- torch::torch_tensor(prepared$rows_mask, dtype = torch::torch_float(),
                             device = device)
-  n <- nrow(x)
-  history <- numeric(epochs)
+  participant <- rep(seq_along(prepared$lengths), prepared$lengths)
+  held_out <- if (is.null(holdout)) logical(nrow(x)) else
+    holdout[participant]
+  train_rows <- which(!held_out)
+  validation_rows <- which(held_out)
+  n <- length(train_rows)
+  history <- numeric(0)
+  validation_history <- numeric(0)
+  candidates <- list()
 
   # Manual minibatch loop (rather than a torch dataloader) keeps shuffling
   # on the R side, which is what makes runs reproducible from `seed`.
   for (epoch in seq_len(epochs)) {
     net$train()
-    perm <- sample(n)
+    perm <- train_rows[sample(n)]
     epoch_loss <- 0
     n_batches <- ceiling(n / batch_size)
     for (b in seq_len(n_batches)) {
       idx <- perm[((b - 1L) * batch_size + 1L):min(b * batch_size, n)]
       opt$zero_grad()
-      yhat <- net(input[idx, ])
-      l <- masked_loss(yhat, xt[idx, ], mt[idx, ], loss_map, huber_delta,
-                       column_attribute)
+      yhat <- net(input[idx, , drop = FALSE])
+      l <- masked_loss(yhat, xt[idx, , drop = FALSE], mt[idx, , drop = FALSE],
+                       loss_map, huber_delta, column_attribute)
       l$backward()
       opt$step()
       epoch_loss <- epoch_loss + l$item()
@@ -221,13 +243,33 @@ ae_fit <- function(prepared,
       message(sprintf("epoch %d/%d - loss %.4f", epoch, epochs,
                       history[epoch]))
     }
+    if (length(validation_rows) > 0L) {
+      net$eval()
+      torch::with_no_grad({
+        validation_history[epoch] <- masked_loss(
+          net(input[validation_rows, , drop = FALSE]),
+          xt[validation_rows, , drop = FALSE],
+          mt[validation_rows, , drop = FALSE], loss_map, huber_delta,
+          column_attribute
+        )$item()
+      })
+      candidates <- keep_near_best(candidates, net, validation_history,
+                                   tolerance)
+      if (!is.null(early_stop_epoch(validation_history, patience,
+                                    tolerance))) break
+    }
+  }
+  training <- training_record(history, validation_history, tolerance)
+  if (length(candidates) > 0L) {
+    net$load_state_dict(candidates[[as.character(training$best_epoch)]])
   }
 
   validate_qtldeep_ae(new_qtldeep_ae(
     list(model = net, p = p, attributes = attributes,
          columns = names(prepared$columns),
          latent_dim = latent_dim, hidden = hidden, loss_map = loss_map,
-         huber_delta = huber_delta, history = history, device = device)
+         huber_delta = huber_delta, history = history, training = training,
+         device = device)
   ))
 }
 

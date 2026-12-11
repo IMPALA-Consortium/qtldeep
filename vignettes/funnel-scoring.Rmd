@@ -124,8 +124,8 @@ inspect(scr, site_id = top_lab_site) |>
 
 Attribute `ratio` compares the site's mean contribution with the study
 mean, so an attribute the model fits poorly everywhere stays near 1;
-`share` expresses the ratios as percentages. Here all ratios are about 2: the site fits worse than average on every
-attribute. The signed z-scores show ALT high and AST low: the model
+`share` expresses the ratios as percentages. Here the ratios of the labs are 1.7 to 1.9: the site fits worse than average on every
+lab, but not on AEs. The signed z-scores show ALT high and AST low: the model
 reconstructs the two correlated labs from each other, so the shifted ALT
 pulls the AST reconstruction up and leaves AST below its prediction. The same inspection works for a single
 participant, listing their visits with the attribute that deviates most

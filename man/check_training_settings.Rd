@@ -4,10 +4,18 @@
 \alias{check_training_settings}
 \title{Check training settings}
 \usage{
-check_training_settings(epochs, batch_size)
+check_training_settings(
+  epochs,
+  batch_size,
+  weight_decay = 0,
+  validation = NULL,
+  patience = 1L,
+  refit = TRUE,
+  tolerance = 0
+)
 }
 \arguments{
-\item{epochs, batch_size}{See \code{\link[=lstm]{lstm()}}.}
+\item{epochs, batch_size, weight_decay, validation, patience, refit, tolerance}{See \code{\link[=lstm]{lstm()}}.}
 }
 \value{
 \code{NULL}, invisibly; errors otherwise.

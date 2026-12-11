@@ -60,6 +60,28 @@
 #' about 3,000 updates, within 20 to 300. The fitted model keeps the values
 #' used in `model`; `print()` marks them as derived.
 #'
+#' @section Regularization:
+#' Training is regularized by default:
+#' * Decoupled weight decay (AdamW) with strength `weight_decay`.
+#' * Early stopping: a share `validation` of the participants is held out,
+#'   drawn within sites and never split; sites with one participant stay in
+#'   training. Left `NULL`, the share holds out 10% of the participants, at
+#'   least 20 and at most 200, and none below 40 participants. Training
+#'   stops after `patience` epochs in which the loss on the held-out
+#'   participants did not fall by more than `tolerance` (relative), and
+#'   keeps the weights of the earliest epoch within `tolerance` of the
+#'   lowest loss, close to the elbow of the loss curve; `epochs` is an
+#'   upper limit. With `refit = TRUE`, the model is then
+#'   trained again on all participants for the best number of epochs;
+#'   otherwise held-out participants are scored by a model that has not
+#'   seen them.
+#'
+#' Each run keeps its losses per epoch, its best epoch and its held-out
+#' participants in `training`. `plot()` draws the loss per epoch of each
+#' run on the training participants and, with early stopping, on the
+#' held-out participants, with the best epoch marked; the training loss is
+#' averaged over the batches of an epoch, with dropout.
+#'
 #' @param data Data frame with one row per participant and visit, see
 #'   section Data.
 #' @inheritParams shared-params
@@ -149,7 +171,8 @@ autoencoder <- function(data,
                         n_runs = 1L,
                         seed = NULL,
                         verbose = TRUE) {
-  # See ADR-0009, ADR-0011, ADR-0012, ADR-0014, ADR-0016 and ADR-0017.
+  # See ADR-0009, ADR-0011, ADR-0012, ADR-0014, ADR-0016, ADR-0017, ADR-0018
+  # and ADR-0019.
   if (missing(time)) {
     stop("`time` is required: the column with the visit date or study day.",
          call. = FALSE)
@@ -171,26 +194,45 @@ autoencoder <- function(data,
 
   is_lstm <- inherits(model, "settings_lstm")
   n_units <- if (is_lstm) dim(prepared$x)[1L] else nrow(prepared$rows)
-  model <- derive_model_settings(model, n_units)
+  n_participants <- dim(prepared$x)[1L]
+  model <- derive_model_settings(model, n_units, n_participants)
   derived <- attr(model, "derived")
   if (verbose && length(derived) > 0L) {
     message("Derived from ", n_units,
             if (is_lstm) " participants: " else " visits: ",
-            paste(derived, unlist(model[derived]), sep = " ",
+            paste(derived, signif(unlist(model[derived]), 3), sep = " ",
                   collapse = ", "))
   }
 
   n_runs <- max(1L, as.integer(n_runs))
   fitter <- if (is_lstm) lstm_ae_fit else ae_fit
+  fit_settings <- unclass(model)[setdiff(names(model),
+                                         c("validation", "refit"))]
   models <- vector("list", n_runs)
   for (r in seq_len(n_runs)) {
     if (verbose && n_runs > 1L) message("--- ensemble run ", r, "/", n_runs)
     run_seed <- if (!is.null(seed)) seed + r - 1L
-    models[[r]] <- do.call(fitter, c(
-      list(prepared = prepared, attributes = attributes, seed = run_seed,
-           verbose = verbose),
-      unclass(model)
-    ))
+    if (!is.null(run_seed)) set.seed(run_seed)
+    holdout <- split_participants(prepared$ids$site_id, model$validation)
+    fit <- function(holdout, epochs) {
+      fit_settings$epochs <- epochs
+      do.call(fitter, c(
+        list(prepared = prepared, attributes = attributes, seed = run_seed,
+             verbose = verbose, holdout = holdout),
+        fit_settings
+      ))
+    }
+    m_run <- fit(holdout, model$epochs)
+    training <- m_run$training
+    training$holdout <- prepared$ids$subject_id[holdout]
+    if (model$refit && any(holdout)) {
+      if (verbose) message("Refit on all participants for ",
+                           training$best_epoch, " epochs")
+      m_run <- fit(NULL, training$best_epoch)
+      training$refit <- TRUE
+    }
+    m_run$training <- training
+    models[[r]] <- m_run
   }
 
   validate_qtldeep_autoencoder(new_qtldeep_autoencoder(list(
@@ -249,10 +291,64 @@ print.qtldeep_autoencoder <- function(x, ...) {
   }, character(1L))
   cat("  training: epochs", training[["epochs"]], "| batch size",
       training[["batch_size"]], "\n")
+  runs <- lapply(x$models, `[[`, "training")
+  n_held_out <- length(runs[[1L]]$holdout)
+  stopping <- if (n_held_out == 0L) "no early stopping" else {
+    best <- vapply(runs, `[[`, numeric(1L), "best_epoch")
+    paste0("held out ", n_held_out, " participants | best epoch ",
+           paste(best, collapse = ", "), " of max ", x$model$epochs,
+           if (runs[[1L]]$refit) " | refit")
+  }
+  cat("  regularization: weight decay", format(x$model$weight_decay), "|",
+      stopping, "\n")
   print_settings(x$prep$settings)
   cat("  data: ")
   print(x$data_ref)
   invisible(x)
+}
+
+#' @rdname autoencoder
+#' @export
+plot.qtldeep_autoencoder <- function(x, ...) {
+  runs <- lapply(seq_along(x$models), function(r) {
+    training <- x$models[[r]]$training
+    epochs <- seq_along(training$loss)
+    losses <- data.frame(run = r, epoch = epochs, loss = training$loss,
+                         set = "training")
+    if (!is.null(training$validation_loss)) {
+      losses <- rbind(losses, data.frame(
+        run = r, epoch = epochs, loss = training$validation_loss,
+        set = "held-out participants"
+      ))
+    }
+    losses
+  })
+  losses <- do.call(rbind, runs)
+  best <- data.frame(
+    run = seq_along(x$models),
+    epoch = vapply(x$models, function(m) m$training$best_epoch, numeric(1L))
+  )
+  if (!any(losses$set == "held-out participants")) {
+    message("No participants were held out; only the training loss is ",
+            "shown.")
+  }
+  p <- ggplot2::ggplot(losses, ggplot2::aes(.data$epoch, .data$loss)) +
+    ggplot2::geom_line(ggplot2::aes(linetype = .data$set)) +
+    ggplot2::geom_vline(data = best,
+                        ggplot2::aes(xintercept = .data$epoch),
+                        linetype = "dotted", colour = "firebrick") +
+    ggplot2::scale_linetype_manual(
+      values = c(training = "solid", `held-out participants` = "dashed"),
+      name = NULL
+    ) +
+    ggplot2::theme_minimal() +
+    ggplot2::theme(legend.position = "bottom") +
+    ggplot2::labs(x = "Epoch", y = "Loss", title = "Training progress",
+                  subtitle = "Dotted line: best epoch")
+  if (length(x$models) > 1L) {
+    p <- p + ggplot2::facet_wrap(~run, labeller = ggplot2::label_both)
+  }
+  p
 }
 
 #' @rdname qtldeep-classes

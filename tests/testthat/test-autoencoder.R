@@ -152,7 +152,7 @@ test_that("a fitted autoencoder keeps the settings object of its model (#21)", {
   data <- make_scoring_data()$data
   # Feed-forward settings with a Huber threshold of 2
   model_settings <- feedforward(epochs = 1L, batch_size = 32L,
-                                huber_delta = 2)
+                                validation = 0, huber_delta = 2)
   # Fit
   m <- autoencoder(data, time = "day", attributes = c("lab", "ae"),
                    model = model_settings, verbose = FALSE)
@@ -177,7 +177,8 @@ test_that("a fitted model keeps the derived training settings and prints them as
   expect_lt(nrow(data), 960L)
   # Fit with one epoch, batch size derived
   m <- autoencoder(data, time = "day", attributes = c("lab", "ae"),
-                   model = feedforward(epochs = 1L), verbose = FALSE)
+                   model = feedforward(epochs = 1L, validation = 0),
+                   verbose = FALSE)
 
   # The derived batch size is the lower limit
   expect_equal(m$model$batch_size, 32L)
@@ -196,6 +197,89 @@ test_that("a fitted model keeps the derived training settings and prints them as
                 model = lstm(epochs = 1L), verbose = TRUE),
     "Derived from [0-9]+ participants: batch_size [0-9]+"
   )
+})
+
+test_that("a fitted model records the best epoch and is refit on all participants unless refit is turned off (#25)", {
+  # Strategy: fit a feed-forward autoencoder with at most 30 epochs and a
+  # patience of 2 on a trial with enough participants to hold some out.
+  # The best epoch must be the earliest whose loss on the held-out
+  # participants is within the default tolerance of 3% of the lowest;
+  # refit, the model is trained again for exactly that many epochs, and
+  # without refit it keeps the early-stopped training.
+  skip_if_not_installed("torch")
+  skip_if(!torch::torch_is_installed(), "torch backend not installed")
+
+  # Simulated study data: lab values and adverse event (ae) counts
+  data <- make_scoring_data()$data
+  # Fit with refit (default) and without
+  m <- autoencoder(data, time = "day", attributes = c("lab", "ae"),
+                   model = feedforward(epochs = 30L, patience = 2L),
+                   seed = 1, verbose = FALSE)
+  m_no_refit <- autoencoder(data, time = "day", attributes = c("lab", "ae"),
+                            model = feedforward(epochs = 30L, patience = 2L,
+                                                refit = FALSE),
+                            seed = 1, verbose = FALSE)
+
+  # Training record of the refit model
+  training <- m$models[[1]]$training
+  # Some participants of the trial were held out
+  expect_gt(length(training$holdout), 0L)
+  expect_true(all(training$holdout %in% data$subject_id))
+  # The best epoch is the earliest within 3% of the lowest held-out loss
+  lowest <- min(training$validation_loss)
+  close_to_lowest <- training$validation_loss <= lowest + 0.03 * abs(lowest)
+  expect_equal(training$best_epoch, which(close_to_lowest)[1])
+  # Training stopped at or before the upper limit of 30 epochs
+  expect_lte(training$last_epoch, 30L)
+  # The model was trained again for the best number of epochs
+  expect_true(training$refit)
+  expect_length(m$models[[1]]$history, training$best_epoch)
+  # print() shows the held-out participants, the best epoch and the refit
+  expect_output(print(m), "held out [0-9]+ participants \\| best epoch [0-9]+ of max 30 \\| refit")
+
+  # Without refit, the model keeps its early-stopped training
+  training_no_refit <- m_no_refit$models[[1]]$training
+  expect_false(training_no_refit$refit)
+  expect_length(m_no_refit$models[[1]]$history, training_no_refit$last_epoch)
+})
+
+test_that("the training plot shows the loss on held-out participants and marks the best epoch (#25)", {
+  # Strategy: fit a feed-forward autoencoder with early stopping and plot
+  # it. The plot must draw a training and a held-out loss curve and a
+  # vertical line at the best epoch.
+  skip_if_not_installed("torch")
+  skip_if(!torch::torch_is_installed(), "torch backend not installed")
+
+  # Simulated study data: lab values and adverse event (ae) counts
+  data <- make_scoring_data()$data
+  # Fit with early stopping
+  m <- autoencoder(data, time = "day", attributes = c("lab", "ae"),
+                   model = feedforward(epochs = 10L, patience = 2L),
+                   seed = 1, verbose = FALSE)
+  # Plot the training progress
+  p <- plot(m)
+
+  # Line layer: one curve per set of participants
+  curves <- ggplot2::layer_data(p, 1L) %>%
+    distinct(group) %>%
+    nrow()
+  expect_equal(curves, 2L)
+  # Vertical line at the best epoch
+  best_line <- ggplot2::layer_data(p, 2L) %>%
+    pull(xintercept)
+  expect_equal(best_line, m$models[[1]]$training$best_epoch)
+})
+
+test_that("without held-out participants the plot shows the training loss only", {
+  skip_if_not_installed("torch")
+  skip_if(!torch::torch_is_installed(), "torch backend not installed")
+  data <- make_scoring_data()$data
+  m <- autoencoder(data, time = "day", attributes = c("lab", "ae"),
+                   model = feedforward(epochs = 2L, validation = 0),
+                   n_runs = 2L, seed = 1, verbose = FALSE)
+  expect_output(print(m), "no early stopping")
+  expect_message(p <- plot(m), "No participants were held out")
+  expect_s3_class(p$facet, "FacetWrap")
 })
 
 test_that("numeric attributes use the Huber loss by default and users can choose squared error per attribute (#15)", {

@@ -4,6 +4,7 @@
 \alias{autoencoder}
 \alias{predict.qtldeep_autoencoder}
 \alias{print.qtldeep_autoencoder}
+\alias{plot.qtldeep_autoencoder}
 \alias{feedforward}
 \alias{lstm}
 \title{Fit an autoencoder to trial data}
@@ -29,6 +30,8 @@ autoencoder(
 
 \method{print}{qtldeep_autoencoder}(x, ...)
 
+\method{plot}{qtldeep_autoencoder}(x, ...)
+
 feedforward(
   latent_dim = 8L,
   hidden = c(64L, 32L),
@@ -36,6 +39,11 @@ feedforward(
   lr = 0.001,
   dropout = 0.2,
   batch_size = NULL,
+  weight_decay = 1e-04,
+  validation = NULL,
+  patience = 10L,
+  tolerance = 0.01,
+  refit = TRUE,
   loss = NULL,
   huber_delta = 1,
   device = "cpu"
@@ -49,6 +57,11 @@ lstm(
   lr = 0.001,
   dropout = 0.2,
   batch_size = NULL,
+  weight_decay = 1e-04,
+  validation = NULL,
+  patience = 10L,
+  tolerance = 0.01,
+  refit = TRUE,
   loss = NULL,
   huber_delta = 1,
   reverse = TRUE,
@@ -104,16 +117,33 @@ per visit for \code{feedforward()}.}
 \item{hidden}{Widths of the hidden layers of the feed-forward encoder; the
 decoder mirrors them.}
 
-\item{epochs}{Passes through the training data; \code{NULL} derives it from
-the data, see section Models.}
+\item{epochs}{Passes through the training data; with early stopping the
+upper limit. \code{NULL} derives it from the data, see section Models.}
 
-\item{lr}{Learning rate of the Adam optimizer.}
+\item{lr}{Learning rate of the AdamW optimizer.}
 
 \item{dropout}{Dropout rate.}
 
 \item{batch_size}{Training batch size: participants for \code{lstm()}, visits
 for \code{feedforward()}; \code{NULL} derives it from the data, see section
 Models.}
+
+\item{weight_decay}{Strength of the decoupled weight decay; \code{0} turns it
+off. See section Regularization.}
+
+\item{validation}{Share of participants held out for early stopping;
+\code{NULL} derives it from the data, \code{0} turns early stopping off. See
+section Regularization.}
+
+\item{patience}{Epochs without improvement on the held-out participants
+before training stops.}
+
+\item{tolerance}{Relative improvement of the loss on the held-out
+participants that counts; the best epoch is the earliest within it of
+the lowest loss. See section Regularization.}
+
+\item{refit}{Train again on all participants for the best number of
+epochs after early stopping.}
 
 \item{loss}{Optional training loss overrides: one loss for all numeric
 and ordinal attributes, or a vector named by attribute, e.g.
@@ -225,6 +255,32 @@ training units \code{n}, participants for \code{lstm()} and visits for
 (\code{lstm()}) or 32 to 512 (\code{feedforward()}), and the number of epochs gives
 about 3,000 updates, within 20 to 300. The fitted model keeps the values
 used in \code{model}; \code{print()} marks them as derived.
+}
+
+\section{Regularization}{
+
+Training is regularized by default:
+\itemize{
+\item Decoupled weight decay (AdamW) with strength \code{weight_decay}.
+\item Early stopping: a share \code{validation} of the participants is held out,
+drawn within sites and never split; sites with one participant stay in
+training. Left \code{NULL}, the share holds out 10\% of the participants, at
+least 20 and at most 200, and none below 40 participants. Training
+stops after \code{patience} epochs in which the loss on the held-out
+participants did not fall by more than \code{tolerance} (relative), and
+keeps the weights of the earliest epoch within \code{tolerance} of the
+lowest loss, close to the elbow of the loss curve; \code{epochs} is an
+upper limit. With \code{refit = TRUE}, the model is then
+trained again on all participants for the best number of epochs;
+otherwise held-out participants are scored by a model that has not
+seen them.
+}
+
+Each run keeps its losses per epoch, its best epoch and its held-out
+participants in \code{training}. \code{plot()} draws the loss per epoch of each
+run on the training participants and, with early stopping, on the
+held-out participants, with the best epoch marked; the training loss is
+averaged over the batches of an epoch, with dropout.
 }
 
 \examples{
