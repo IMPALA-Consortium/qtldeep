@@ -104,7 +104,7 @@ site_sizes |>
                                     n_patients >= 5 ~ "trimmed",
                                     .default = "median")) |>
   count(recommended_g2)
-scr_ecdf$g2
+scr_ecdf$method$g2
 ```
 
 Other aggregations need no refit; scoring the same model again is enough.

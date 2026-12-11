@@ -113,11 +113,14 @@
 #'   `flags`, or `c("hsps_ecdf", "hsps")` with `patient_scores`,
 #'   `site_scores`, `threshold` and `flags`; both with the learned `params`,
 #'   `residuals` (one row per visit), the data reference `data_ref`,
-#'   `counts`, `method` and the scoring settings. Attribute scores have one
-#'   row per level of nominal attributes, identified by `level`.
+#'   `counts` and the scoring settings `method`, the object from `funnel()`
+#'   or `quantile_threshold()`; for the latter with `g2` as used. Attribute
+#'   scores have one row per level of nominal attributes, identified by
+#'   `level`.
 #'
 #'   `funnel()` and `quantile_threshold()` return the settings as objects of
-#'   class `qtldeep_funnel` or `qtldeep_quantile_threshold`.
+#'   class `settings_funnel` or `settings_quantile_threshold`, both
+#'   inheriting from `settings_scoring`.
 #'
 #' @seealso [score()] to score a fitted [autoencoder()], [inspect()] and
 #'   [plot.hsps_funnel()] to explore the scores.
@@ -194,15 +197,18 @@ hsps_build <- function(data, predictions, attributes, keys, ref,
   weight <- match.arg(weight)
   # See ADR-0002, ADR-0003, ADR-0007, ADR-0010, ADR-0013, ADR-0016 and
   # ADR-0017.
-  if (!inherits(method, "qtldeep_method")) {
+  if (!inherits(method, "settings_scoring")) {
     stop("`method` must be funnel() or quantile_threshold().",
          call. = FALSE)
   }
   base <- hsps_base(data, predictions, attributes, keys, ref, directions,
                     weight, standardize, types, transform, residuals,
                     offsets)
-  scorer <- if (inherits(method, "qtldeep_funnel")) hsps_funnel else hsps_ecdf
-  do.call(scorer, c(list(base), unclass(method)))
+  if (inherits(method, "settings_funnel")) {
+    hsps_funnel(base, method)
+  } else {
+    hsps_ecdf(base, method)
+  }
 }
 
 #' Residuals and parameters shared by all scoring methods
@@ -345,6 +351,10 @@ validate_hsps <- function(x) {
   if (!inherits(x$data_ref, "hsps_dataref")) {
     stop("Invalid `hsps`: `data_ref` must be an hsps_dataref.",
          call. = FALSE)
+  }
+  if (!inherits(x$method, "settings_scoring")) {
+    stop("Invalid `hsps`: `method` must be scoring settings from funnel() ",
+         "or quantile_threshold().", call. = FALSE)
   }
   x
 }

@@ -16,6 +16,6 @@ feedforward <- function(latent_dim = 8L,
     list(latent_dim = latent_dim, hidden = hidden, epochs = epochs, lr = lr,
          dropout = dropout, batch_size = batch_size, loss = loss,
          huber_delta = huber_delta, device = device),
-    class = c("qtldeep_feedforward", "qtldeep_model")
+    class = c("settings_feedforward", "settings_model", "settings")
   )
 }

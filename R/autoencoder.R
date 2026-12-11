@@ -76,7 +76,8 @@
 #' @param verbose Print training progress.
 #'
 #' @return `autoencoder()` returns an object of class `qtldeep_autoencoder`
-#'   with the fitted `models` of all runs, `model_type`, `n_runs`, the data
+#'   with the fitted `models` of all runs, the model settings `model` (the
+#'   object from `lstm()` or `feedforward()`), `n_runs`, the data
 #'   preparation (`prep`), `attributes`, the identifier columns (`keys`), the
 #'   `time` column and a reference to the training data (`data_ref`, see
 #'   [hsps_dataref]).
@@ -91,7 +92,8 @@
 #'   per level, `<attribute>_<level>`.
 #'
 #'   `lstm()` and `feedforward()` return the settings as objects of class
-#'   `qtldeep_lstm` or `qtldeep_feedforward`.
+#'   `settings_lstm` or `settings_feedforward`, both inheriting from
+#'   `settings_model`.
 #'
 #' @seealso [score()] to score a fitted model, [hsps()] to score predictions
 #'   of any model, [simulate_trial()] for example data and
@@ -145,7 +147,7 @@ autoencoder <- function(data,
     stop("`time` is required: the column with the visit date or study day.",
          call. = FALSE)
   }
-  if (!inherits(model, "qtldeep_model")) {
+  if (!inherits(model, "settings_model")) {
     stop("`model` must be lstm() or feedforward().", call. = FALSE)
   }
 
@@ -161,8 +163,7 @@ autoencoder <- function(data,
   prepared <- prep_apply(prep, data)
 
   n_runs <- max(1L, as.integer(n_runs))
-  model_type <- sub("qtldeep_", "", class(model)[1L])
-  fitter <- if (model_type == "feedforward") ae_fit else lstm_ae_fit
+  fitter <- if (inherits(model, "settings_feedforward")) ae_fit else lstm_ae_fit
   models <- vector("list", n_runs)
   for (r in seq_len(n_runs)) {
     if (verbose && n_runs > 1L) message("--- ensemble run ", r, "/", n_runs)
@@ -176,7 +177,7 @@ autoencoder <- function(data,
 
   validate_qtldeep_autoencoder(new_qtldeep_autoencoder(list(
     models = models,
-    model_type = model_type,
+    model = model,
     n_runs = n_runs,
     prep = prep,
     attributes = attributes,
@@ -197,17 +198,17 @@ autoencoder <- function(data,
 predict.qtldeep_autoencoder <- function(object, newdata, ...) {
   prep <- object$prep
   prepared <- prep_apply(prep, newdata)
-  if (object$model_type == "lstm" &&
-      any(prepared$lengths > prep$max_len)) {
+  is_lstm <- inherits(object$model, "settings_lstm")
+  if (is_lstm && any(prepared$lengths > prep$max_len)) {
     stop("`newdata` has participants with more visits than the model was ",
          "trained on (", prep$max_len, ").", call. = FALSE)
   }
   pred <- 0
   for (m in object$models) {
-    pred_r <- if (object$model_type == "feedforward") {
-      reconstruct(m, prepared)
-    } else {
+    pred_r <- if (is_lstm) {
       do.call(rbind, reconstruct(m, prepared))
+    } else {
+      reconstruct(m, prepared)
     }
     pred <- pred + pred_r / length(object$models)
   }
@@ -222,8 +223,8 @@ predict.qtldeep_autoencoder <- function(object, newdata, ...) {
 #' @export
 print.qtldeep_autoencoder <- function(x, ...) {
   cat("qtldeep autoencoder\n")
-  cat("  model:", x$model_type, "| runs:", x$n_runs, "| Huber delta:",
-      x$models[[1L]]$huber_delta, "\n")
+  cat("  model:", sub("^settings_", "", class(x$model)[1L]), "| runs:",
+      x$n_runs, "| Huber delta:", x$model$huber_delta, "\n")
   print_settings(x$prep$settings)
   cat("  data: ")
   print(x$data_ref)
@@ -238,11 +239,15 @@ new_qtldeep_autoencoder <- function(x) {
 
 #' @rdname qtldeep-classes
 validate_qtldeep_autoencoder <- function(x) {
-  check_fields(x, c("model_type", "models", "n_runs", "prep", "attributes",
+  check_fields(x, c("model", "models", "n_runs", "prep", "attributes",
                     "keys", "time", "data_ref"), "qtldeep_autoencoder")
   if (!inherits(x$data_ref, "hsps_dataref")) {
     stop("Invalid `qtldeep_autoencoder`: `data_ref` must be an ",
          "hsps_dataref.", call. = FALSE)
+  }
+  if (!inherits(x$model, "settings_model")) {
+    stop("Invalid `qtldeep_autoencoder`: `model` must be model settings ",
+         "from lstm() or feedforward().", call. = FALSE)
   }
   x
 }

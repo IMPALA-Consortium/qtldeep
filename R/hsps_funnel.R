@@ -1,16 +1,13 @@
 #' Funnel scoring of hsps residuals
 #'
 #' @param base Output of [hsps_base()].
-#' @param thresholds,exposure,transform See [funnel()].
+#' @param method Scoring settings from [funnel()].
 #' @return An `hsps_funnel` object.
 #' @keywords internal
-hsps_funnel <- function(base,
-                        thresholds = c(-3, -2, 2, 3),
-                        exposure = c("visits", "patients"),
-                        transform = c("log1p", "log", "none")) {
-  exposure <- match.arg(exposure)
-  transform <- match.arg(transform)
-  check_thresholds(thresholds)
+hsps_funnel <- function(base, method) {
+  thresholds <- method$thresholds
+  exposure <- method$exposure
+  transform <- method$transform
   directions <- base$directions
   visit_df <- score_residuals(base$residuals, base$params, directions)
 
@@ -82,15 +79,12 @@ hsps_funnel <- function(base,
   )))
 
   validate_hsps_funnel(new_hsps(c(base, list(
-    method = "funnel",
+    method = method,
     site_funnel = site_funnel,
     patient_funnel = patient_funnel,
     attribute_scores = attribute_scores,
     patient_attribute_scores = patient_attribute_scores,
-    flags = flags,
-    thresholds = thresholds,
-    exposure = exposure,
-    transform = transform
+    flags = flags
   )), class = "hsps_funnel"))
 }
 
@@ -153,16 +147,20 @@ transform_scores <- function(x, transform) {
 validate_hsps_funnel <- function(x) {
   validate_hsps(x)
   check_fields(x, c("site_funnel", "patient_funnel", "attribute_scores",
-                    "patient_attribute_scores", "thresholds", "exposure",
-                    "transform"), "hsps_funnel")
+                    "patient_attribute_scores"), "hsps_funnel")
+  if (!inherits(x$method, "settings_funnel")) {
+    stop("Invalid `hsps_funnel`: `method` must be settings from funnel().",
+         call. = FALSE)
+  }
   x
 }
 
 #' @export
 print.hsps_funnel <- function(x, ...) {
+  method <- x$method
   print_hsps_header(x, paste0(
-    "funnel (exposure: ", x$exposure, ", transform: ", x$transform,
-    ", thresholds: ", paste(x$thresholds, collapse = "/"), ")"
+    "funnel (exposure: ", method$exposure, ", transform: ", method$transform,
+    ", thresholds: ", paste(method$thresholds, collapse = "/"), ")"
   ))
   n_flag <- sum(x$flags$flagged)
   cat("  flagged sites:", n_flag, "\n")

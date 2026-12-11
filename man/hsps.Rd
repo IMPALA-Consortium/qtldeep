@@ -125,11 +125,14 @@ An object of class \code{c("hsps_funnel", "hsps")} with \code{site_funnel},
 \code{flags}, or \code{c("hsps_ecdf", "hsps")} with \code{patient_scores},
 \code{site_scores}, \code{threshold} and \code{flags}; both with the learned \code{params},
 \code{residuals} (one row per visit), the data reference \code{data_ref},
-\code{counts}, \code{method} and the scoring settings. Attribute scores have one
-row per level of nominal attributes, identified by \code{level}.
+\code{counts} and the scoring settings \code{method}, the object from \code{funnel()}
+or \code{quantile_threshold()}; for the latter with \code{g2} as used. Attribute
+scores have one row per level of nominal attributes, identified by
+\code{level}.
 
 \code{funnel()} and \code{quantile_threshold()} return the settings as objects of
-class \code{qtldeep_funnel} or \code{qtldeep_quantile_threshold}.
+class \code{settings_funnel} or \code{settings_quantile_threshold}, both
+inheriting from \code{settings_scoring}.
 }
 \description{
 Model-agnostic scoring layer: takes observed values and predictions from

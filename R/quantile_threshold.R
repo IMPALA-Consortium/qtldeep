@@ -28,6 +28,6 @@ quantile_threshold <- function(top_k = NULL,
   structure(
     list(top_k = top_k, g1 = match.arg(g1), g2 = g2, trim = trim, q = q,
          labels = labels, metric = match.arg(metric), folds = folds),
-    class = c("qtldeep_quantile_threshold", "qtldeep_method")
+    class = c("settings_quantile_threshold", "settings_scoring", "settings")
   )
 }

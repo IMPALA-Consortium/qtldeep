@@ -4,17 +4,12 @@
 \alias{hsps_funnel}
 \title{Funnel scoring of hsps residuals}
 \usage{
-hsps_funnel(
-  base,
-  thresholds = c(-3, -2, 2, 3),
-  exposure = c("visits", "patients"),
-  transform = c("log1p", "log", "none")
-)
+hsps_funnel(base, method)
 }
 \arguments{
 \item{base}{Output of \code{\link[=hsps_base]{hsps_base()}}.}
 
-\item{thresholds, exposure, transform}{See \code{\link[=funnel]{funnel()}}.}
+\item{method}{Scoring settings from \code{\link[=funnel]{funnel()}}.}
 }
 \value{
 An \code{hsps_funnel} object.
