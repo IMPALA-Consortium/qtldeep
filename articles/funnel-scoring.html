@@ -35,6 +35,7 @@
 <li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
     <li><a class="dropdown-item" href="../articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
     <li><a class="dropdown-item" href="../articles/funnel-scoring.html">Funnel scoring with any prediction model</a></li>
+    <li><a class="dropdown-item" href="../articles/model-tuning.html">Model tuning</a></li>
     <li><a class="dropdown-item" href="../articles/qtldeep-workflow.html">End-to-end workflow with qtldeep</a></li>
   </ul>
 </li>
@@ -302,19 +303,18 @@ the model.</p>
 <span><span class="co">#&gt;         n_ae      count      none   poisson</span></span>
 <span><span class="co">#&gt;   log scale: alt (offset 3), ast (offset 3.5) </span></span>
 <span><span class="co">#&gt;   flagged sites: 8 </span></span>
-<span><span class="co">#&gt;    lower than expected:</span></span>
-<span><span class="co">#&gt;    - 140 (score -2.022)</span></span>
 <span><span class="co">#&gt;    higher than expected:</span></span>
-<span><span class="co">#&gt;    - 8 (score 5.069)</span></span>
-<span><span class="co">#&gt;    - 28 (score 5.05)</span></span>
-<span><span class="co">#&gt;    - 172 (score 3.384)</span></span>
-<span><span class="co">#&gt;    - 59 (score 3.149)</span></span>
-<span><span class="co">#&gt;    - 25 (score 2.543)</span></span>
-<span><span class="co">#&gt;    - 10 (score 2.337)</span></span>
-<span><span class="co">#&gt;    - 148 (score 2.117)</span></span>
-<span><span class="co">#&gt;   flagged site x attribute combinations: 16 </span></span>
-<span><span class="co">#&gt;   flagged patients: 55 (55 higher, 0 lower than expected) </span></span>
-<span><span class="co">#&gt;   flagged patient x attribute combinations: 170</span></span></code></pre></div>
+<span><span class="co">#&gt;    - 28 (score 5.196)</span></span>
+<span><span class="co">#&gt;    - 8 (score 4.774)</span></span>
+<span><span class="co">#&gt;    - 172 (score 3.087)</span></span>
+<span><span class="co">#&gt;    - 59 (score 2.917)</span></span>
+<span><span class="co">#&gt;    - 25 (score 2.825)</span></span>
+<span><span class="co">#&gt;    - 10 (score 2.536)</span></span>
+<span><span class="co">#&gt;    - 107 (score 2.356)</span></span>
+<span><span class="co">#&gt;    - 89 (score 2)</span></span>
+<span><span class="co">#&gt;   flagged site x attribute combinations: 18 </span></span>
+<span><span class="co">#&gt;   flagged patients: 43 (43 higher, 0 lower than expected) </span></span>
+<span><span class="co">#&gt;   flagged patient x attribute combinations: 163</span></span></code></pre></div>
 <p>The site funnel plots each site’s mean log deviation score against
 its exposure. Limits are wide for small sites and narrow for large ones.
 Visit counts per site span more than an order of magnitude, so the
@@ -340,29 +340,30 @@ matching each attribute’s direction is flagged.</p>
 <span><span class="fu"><a href="../reference/inspect.html">inspect</a></span><span class="op">(</span><span class="va">scr</span>, site_id <span class="op">=</span> <span class="va">top_lab_site</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span>top_patients <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Inspection of site '8' (hsps)</span></span>
-<span><span class="co">#&gt;   Site deviation: mean 0.946, exposure 299, z = 5.07, flag +2 (flagged) </span></span>
+<span><span class="co">#&gt;   Site deviation: mean 0.988, exposure 299, z = 4.77, flag +2 (flagged) </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Top patients:</span></span>
 <span><span class="co">#&gt;  patient_id E_patient n_visits    z flag</span></span>
-<span><span class="co">#&gt;        1145      4.48       13 3.53    2</span></span>
-<span><span class="co">#&gt;        0678      3.54       13 2.96    1</span></span>
-<span><span class="co">#&gt;        1128      2.32       13 2.18    1</span></span>
+<span><span class="co">#&gt;        1145      4.40       13 3.13    2</span></span>
+<span><span class="co">#&gt;        0678      3.79       13 2.65    1</span></span>
+<span><span class="co">#&gt;        1128      2.53       13 2.11    1</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Top attributes (signed funnel z-score; ratio to study mean contribution; share, %):</span></span>
-<span><span class="co">#&gt;  attribute direction ratio share metric     z flag</span></span>
-<span><span class="co">#&gt;        alt two-sided 2.036  30.6  0.458  5.35    2</span></span>
-<span><span class="co">#&gt;        ast two-sided 1.885  28.3 -0.393 -5.27   -2</span></span>
-<span><span class="co">#&gt;        alb two-sided 1.951  29.3 -0.126 -1.82    0</span></span>
-<span><span class="co">#&gt;       n_ae     under 0.784  11.8  0.299  1.53    0</span></span></code></pre></div>
+<span><span class="co">#&gt;  attribute direction ratio share  metric     z flag</span></span>
+<span><span class="co">#&gt;        alt two-sided 1.742  27.2  0.4028  5.63    2</span></span>
+<span><span class="co">#&gt;        ast two-sided 1.849  28.9 -0.4647 -5.14   -2</span></span>
+<span><span class="co">#&gt;        alb two-sided 1.912  29.9 -0.0636 -1.35    0</span></span>
+<span><span class="co">#&gt;       n_ae     under 0.894  14.0  0.1896  1.04    0</span></span></code></pre></div>
 <p>Attribute <code>ratio</code> compares the site’s mean contribution
 with the study mean, so an attribute the model fits poorly everywhere
 stays near 1; <code>share</code> expresses the ratios as percentages.
-Here all ratios are about 2: the site fits worse than average on every
-attribute. The signed z-scores show ALT high and AST low: the model
-reconstructs the two correlated labs from each other, so the shifted ALT
-pulls the AST reconstruction up and leaves AST below its prediction. The
-same inspection works for a single participant, listing their visits
-with the attribute that deviates most relative to the study:</p>
+Here the ratios of the labs are 1.7 to 1.9: the site fits worse than
+average on every lab, but not on AEs. The signed z-scores show ALT high
+and AST low: the model reconstructs the two correlated labs from each
+other, so the shifted ALT pulls the AST reconstruction up and leaves AST
+below its prediction. The same inspection works for a single
+participant, listing their visits with the attribute that deviates most
+relative to the study:</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">top_patient</span> <span class="op">&lt;-</span> <span class="va">scr</span><span class="op">$</span><span class="va">patient_funnel</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">site_id</span> <span class="op">==</span> <span class="va">top_lab_site</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -370,22 +371,22 @@ with the attribute that deviates most relative to the study:</p>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/pull.html" class="external-link">pull</a></span><span class="op">(</span><span class="va">patient_id</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/inspect.html">inspect</a></span><span class="op">(</span><span class="va">scr</span>, patient_id <span class="op">=</span> <span class="va">top_patient</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Inspection of patient '1145' at site '8' (hsps)</span></span>
-<span><span class="co">#&gt;   Patient deviation: mean 1.45, exposure 13, z = 3.53, flag +2 (flagged) </span></span>
+<span><span class="co">#&gt;   Patient deviation: mean 1.43, exposure 13, z = 3.13, flag +2 (flagged) </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Top visits:</span></span>
 <span><span class="co">#&gt;  visit score top_attribute</span></span>
-<span><span class="co">#&gt;      4 11.11           alb</span></span>
-<span><span class="co">#&gt;      0 10.68           alb</span></span>
-<span><span class="co">#&gt;      8  8.86           alb</span></span>
-<span><span class="co">#&gt;     28  7.64           alb</span></span>
-<span><span class="co">#&gt;     12  6.43           alb</span></span>
+<span><span class="co">#&gt;      0 13.05           alb</span></span>
+<span><span class="co">#&gt;      4  9.15           alb</span></span>
+<span><span class="co">#&gt;     28  8.56           alb</span></span>
+<span><span class="co">#&gt;      8  8.01           alb</span></span>
+<span><span class="co">#&gt;     12  5.54           alb</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Top attributes (signed funnel z-score; ratio to study mean contribution; share, %):</span></span>
-<span><span class="co">#&gt;  attribute direction ratio share metric     z flag</span></span>
-<span><span class="co">#&gt;        ast two-sided  1.14  8.64 -0.596 -2.26   -1</span></span>
-<span><span class="co">#&gt;        alb two-sided  9.35 70.58 -0.546 -2.15   -1</span></span>
-<span><span class="co">#&gt;        alt two-sided  1.61 12.17  0.542  2.09    1</span></span>
-<span><span class="co">#&gt;       n_ae     under  1.14  8.61 -0.187 -0.39    0</span></span></code></pre></div>
+<span><span class="co">#&gt;  attribute direction ratio share metric      z flag</span></span>
+<span><span class="co">#&gt;        alt two-sided  1.44  11.5  0.521  2.244    1</span></span>
+<span><span class="co">#&gt;        ast two-sided  1.36  10.9 -0.686 -2.188   -1</span></span>
+<span><span class="co">#&gt;        alb two-sided  8.26  65.9 -0.361 -1.436    0</span></span>
+<span><span class="co">#&gt;       n_ae     under  1.47  11.7 -0.291 -0.541    0</span></span></code></pre></div>
 <p>The same funnel at patient level uses each participant’s visits as
 exposure. The site’s participants are highlighted; all other
 participants are grey:</p>
@@ -624,8 +625,8 @@ ALT or AEs; real trial data has its own unusual sites.</p>
 <tr class="odd">
 <td align="left">104</td>
 <td align="left">ALT shift</td>
-<td align="left">0.5 (+0)</td>
-<td align="left">1.4 (+0)</td>
+<td align="left">0.3 (+0)</td>
+<td align="left">1.2 (+0)</td>
 <td align="left">-0.1 (+0)</td>
 <td align="left">0.8 (+0)</td>
 <td align="left">-0.3 (+0)</td>
@@ -634,8 +635,8 @@ ALT or AEs; real trial data has its own unusual sites.</p>
 <tr class="even">
 <td align="left">8</td>
 <td align="left">ALT shift</td>
-<td align="left">5.1 (+2)</td>
-<td align="left">5.4 (+2)</td>
+<td align="left">4.8 (+2)</td>
+<td align="left">5.6 (+2)</td>
 <td align="left">2.8 (+1)</td>
 <td align="left">3.0 (+2)</td>
 <td align="left">4.3 (+2)</td>
@@ -644,7 +645,7 @@ ALT or AEs; real trial data has its own unusual sites.</p>
 <tr class="odd">
 <td align="left">172</td>
 <td align="left">ALT shift</td>
-<td align="left">3.4 (+2)</td>
+<td align="left">3.1 (+2)</td>
 <td align="left">7.9 (+2)</td>
 <td align="left">3.1 (+2)</td>
 <td align="left">6.7 (+2)</td>
@@ -654,8 +655,8 @@ ALT or AEs; real trial data has its own unusual sites.</p>
 <tr class="even">
 <td align="left">62</td>
 <td align="left">AE under-reporting</td>
-<td align="left">-1.4 (+0)</td>
-<td align="left">-1.8 (+0)</td>
+<td align="left">-1.3 (+0)</td>
+<td align="left">-1.7 (+0)</td>
 <td align="left">-1.3 (+0)</td>
 <td align="left">-1.7 (+0)</td>
 <td align="left">-2.0 (-1)</td>
@@ -664,8 +665,8 @@ ALT or AEs; real trial data has its own unusual sites.</p>
 <tr class="odd">
 <td align="left">139</td>
 <td align="left">AE under-reporting</td>
-<td align="left">-1.8 (+0)</td>
-<td align="left">-2.9 (-1)</td>
+<td align="left">-1.4 (+0)</td>
+<td align="left">-2.7 (-1)</td>
 <td align="left">-1.1 (+0)</td>
 <td align="left">-2.6 (-1)</td>
 <td align="left">-1.7 (+0)</td>
@@ -674,8 +675,8 @@ ALT or AEs; real trial data has its own unusual sites.</p>
 <tr class="even">
 <td align="left">140</td>
 <td align="left">AE under-reporting</td>
-<td align="left">-2.0 (-1)</td>
-<td align="left">-3.1 (-2)</td>
+<td align="left">-1.9 (+0)</td>
+<td align="left">-3.0 (-1)</td>
 <td align="left">-1.6 (+0)</td>
 <td align="left">-3.0 (-1)</td>
 <td align="left">-2.6 (-1)</td>
@@ -694,7 +695,7 @@ ALT or AEs; real trial data has its own unusual sites.</p>
 <span>      <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="op">)</span></span>
 <span>  <span class="op">}</span><span class="op">)</span></span>
 <span><span class="co">#&gt; lstm  glm  pca </span></span>
-<span><span class="co">#&gt;    1    3    3</span></span></code></pre></div>
+<span><span class="co">#&gt;    2    3    3</span></span></code></pre></div>
 <p>What to take from this:</p>
 <ul>
 <li>The <strong>ALT shift</strong> breaks the ALT/AST correlation. The

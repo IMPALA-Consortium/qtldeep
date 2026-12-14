@@ -7,6 +7,7 @@
 <url><loc>https://impala-consortium.github.io/qtldeep/articles/ecdf-scoring.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/articles/funnel-scoring.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/articles/index.html</loc></url>
+<url><loc>https://impala-consortium.github.io/qtldeep/articles/model-tuning.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/articles/qtldeep-workflow.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/authors.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/copilot-instructions.html</loc></url>
@@ -28,6 +29,7 @@
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/attribute_values.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/autoencoder.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/benchmark.html</loc></url>
+<url><loc>https://impala-consortium.github.io/qtldeep/reference/best_epoch.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/bound_limits.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/build_loss_map.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/calibrate_threshold.html</loc></url>
@@ -53,6 +55,7 @@
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/derive_model_settings.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/deviation_scores_visit.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/direction_mask.html</loc></url>
+<url><loc>https://impala-consortium.github.io/qtldeep/reference/early_stop_epoch.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/encode_attributes.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/flag_colour_scale.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/flag_lines.html</loc></url>
@@ -74,11 +77,13 @@
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/inspect.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/inspect_patient.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/inspect_site.html</loc></url>
+<url><loc>https://impala-consortium.github.io/qtldeep/reference/keep_near_best.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/key_frame.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/lstm_ae_fit.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/lstm_input.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/masked_loss.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/merge_predictions.html</loc></url>
+<url><loc>https://impala-consortium.github.io/qtldeep/reference/near_best.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/non_negative_settings.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/plot.hsps_ecdf.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/plot.hsps_funnel.html</loc></url>
@@ -112,6 +117,9 @@
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/simulate_trial.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/site_facets.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/site_title.html</loc></url>
+<url><loc>https://impala-consortium.github.io/qtldeep/reference/split_participants.html</loc></url>
+<url><loc>https://impala-consortium.github.io/qtldeep/reference/training_optimizer.html</loc></url>
+<url><loc>https://impala-consortium.github.io/qtldeep/reference/training_record.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/transform_label.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/transform_scores.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/transform_values.html</loc></url>

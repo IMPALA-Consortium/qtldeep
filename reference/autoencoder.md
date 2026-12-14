@@ -35,6 +35,9 @@ predict(object, newdata, ...)
 # S3 method for class 'qtldeep_autoencoder'
 print(x, ...)
 
+# S3 method for class 'qtldeep_autoencoder'
+plot(x, ...)
+
 feedforward(
   latent_dim = 8L,
   hidden = c(64L, 32L),
@@ -42,6 +45,11 @@ feedforward(
   lr = 0.001,
   dropout = 0.2,
   batch_size = NULL,
+  weight_decay = 1e-04,
+  validation = NULL,
+  patience = 10L,
+  tolerance = 0.03,
+  refit = TRUE,
   loss = NULL,
   huber_delta = 1,
   device = "cpu"
@@ -55,6 +63,11 @@ lstm(
   lr = 0.001,
   dropout = 0.2,
   batch_size = NULL,
+  weight_decay = 1e-04,
+  validation = NULL,
+  patience = 10L,
+  tolerance = 0.03,
+  refit = TRUE,
   loss = NULL,
   huber_delta = 1,
   reverse = TRUE,
@@ -146,12 +159,12 @@ lstm(
 
 - epochs:
 
-  Passes through the training data; `NULL` derives it from the data, see
-  section Models.
+  Passes through the training data; with early stopping the upper limit.
+  `NULL` derives it from the data, see section Models.
 
 - lr:
 
-  Learning rate of the Adam optimizer.
+  Learning rate of the AdamW optimizer.
 
 - dropout:
 
@@ -161,6 +174,33 @@ lstm(
 
   Training batch size: participants for `lstm()`, visits for
   `feedforward()`; `NULL` derives it from the data, see section Models.
+
+- weight_decay:
+
+  Strength of the decoupled weight decay; `0` turns it off. See section
+  Regularization.
+
+- validation:
+
+  Share of participants held out for early stopping; `NULL` derives it
+  from the data, `0` turns early stopping off. See section
+  Regularization.
+
+- patience:
+
+  Epochs without improvement on the held-out participants before
+  training stops.
+
+- tolerance:
+
+  Relative improvement of the loss on the held-out participants that
+  counts; the best epoch is the earliest within it of the lowest loss.
+  See section Regularization.
+
+- refit:
+
+  Train again on all participants for the best number of epochs after
+  early stopping.
 
 - loss:
 
@@ -287,6 +327,31 @@ gives about 3,000 updates, within 20 to 300. The fitted model keeps the
 values used in `model`; [`print()`](https://rdrr.io/r/base/print.html)
 marks them as derived.
 
+## Regularization
+
+Training is regularized by default:
+
+- Decoupled weight decay (AdamW) with strength `weight_decay`.
+
+- Early stopping: a share `validation` of the participants is held out,
+  drawn within sites and never split; sites with one participant stay in
+  training. Left `NULL`, the share holds out 10% of the participants, at
+  least 20 and at most 200, and none below 40 participants. Training
+  stops after `patience` epochs in which the loss on the held-out
+  participants did not fall by more than `tolerance` (relative), and
+  keeps the weights of the earliest epoch within `tolerance` of the
+  lowest loss, close to the elbow of the loss curve; `epochs` is an
+  upper limit. With `refit = TRUE`, the model is then trained again on
+  all participants for the best number of epochs; otherwise held-out
+  participants are scored by a model that has not seen them.
+
+Each run keeps its losses per epoch, its best epoch and its held-out
+participants in `training`.
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the loss
+per epoch of each run on the training participants and, with early
+stopping, on the held-out participants, with the best epoch marked; the
+training loss is averaged over the batches of an epoch, with dropout.
+
 ## See also
 
 [`score()`](https://impala-consortium.github.io/qtldeep/reference/score.md)
@@ -331,6 +396,7 @@ if (requireNamespace("torch", quietly = TRUE) &&
 #> qtldeep autoencoder
 #>   model: lstm | runs: 1 | Huber delta: 1 
 #>   training: epochs 5 | batch size 8 (derived) 
+#>   regularization: weight decay 1e-04 | no early stopping 
 #>    attribute       type transform    loss residuals overridden
 #>        cont1 continuous      none   huber        sd           
 #>        cont2 continuous      none   huber        sd           

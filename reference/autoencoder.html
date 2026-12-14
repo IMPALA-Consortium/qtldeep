@@ -29,6 +29,7 @@ observations against these predictions with hsps()."></head><body>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
     <li><a class="dropdown-item" href="../articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
     <li><a class="dropdown-item" href="../articles/funnel-scoring.html">Funnel scoring with any prediction model</a></li>
+    <li><a class="dropdown-item" href="../articles/model-tuning.html">Model tuning</a></li>
     <li><a class="dropdown-item" href="../articles/qtldeep-workflow.html">End-to-end workflow with qtldeep</a></li>
   </ul></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -80,6 +81,9 @@ observations against these predictions with <code><a href="hsps.html">hsps()</a>
 <span><span class="co"># S3 method for class 'qtldeep_autoencoder'</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
+<span><span class="co"># S3 method for class 'qtldeep_autoencoder'</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span>
+<span></span>
 <span><span class="fu">feedforward</span><span class="op">(</span></span>
 <span>  latent_dim <span class="op">=</span> <span class="fl">8L</span>,</span>
 <span>  hidden <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">64L</span>, <span class="fl">32L</span><span class="op">)</span>,</span>
@@ -87,6 +91,11 @@ observations against these predictions with <code><a href="hsps.html">hsps()</a>
 <span>  lr <span class="op">=</span> <span class="fl">0.001</span>,</span>
 <span>  dropout <span class="op">=</span> <span class="fl">0.2</span>,</span>
 <span>  batch_size <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  weight_decay <span class="op">=</span> <span class="fl">1e-04</span>,</span>
+<span>  validation <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  patience <span class="op">=</span> <span class="fl">10L</span>,</span>
+<span>  tolerance <span class="op">=</span> <span class="fl">0.03</span>,</span>
+<span>  refit <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  loss <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  huber_delta <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  device <span class="op">=</span> <span class="st">"cpu"</span></span>
@@ -100,6 +109,11 @@ observations against these predictions with <code><a href="hsps.html">hsps()</a>
 <span>  lr <span class="op">=</span> <span class="fl">0.001</span>,</span>
 <span>  dropout <span class="op">=</span> <span class="fl">0.2</span>,</span>
 <span>  batch_size <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  weight_decay <span class="op">=</span> <span class="fl">1e-04</span>,</span>
+<span>  validation <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  patience <span class="op">=</span> <span class="fl">10L</span>,</span>
+<span>  tolerance <span class="op">=</span> <span class="fl">0.03</span>,</span>
+<span>  refit <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  loss <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  huber_delta <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  reverse <span class="op">=</span> <span class="cn">TRUE</span>,</span>
@@ -192,12 +206,12 @@ decoder mirrors them.</p></dd>
 
 
 <dt id="arg-epochs">epochs<a class="anchor" aria-label="anchor" href="#arg-epochs"></a></dt>
-<dd><p>Passes through the training data; <code>NULL</code> derives it from
-the data, see section Models.</p></dd>
+<dd><p>Passes through the training data; with early stopping the
+upper limit. <code>NULL</code> derives it from the data, see section Models.</p></dd>
 
 
 <dt id="arg-lr">lr<a class="anchor" aria-label="anchor" href="#arg-lr"></a></dt>
-<dd><p>Learning rate of the Adam optimizer.</p></dd>
+<dd><p>Learning rate of the AdamW optimizer.</p></dd>
 
 
 <dt id="arg-dropout">dropout<a class="anchor" aria-label="anchor" href="#arg-dropout"></a></dt>
@@ -208,6 +222,33 @@ the data, see section Models.</p></dd>
 <dd><p>Training batch size: participants for <code>lstm()</code>, visits
 for <code>feedforward()</code>; <code>NULL</code> derives it from the data, see section
 Models.</p></dd>
+
+
+<dt id="arg-weight-decay">weight_decay<a class="anchor" aria-label="anchor" href="#arg-weight-decay"></a></dt>
+<dd><p>Strength of the decoupled weight decay; <code>0</code> turns it
+off. See section Regularization.</p></dd>
+
+
+<dt id="arg-validation">validation<a class="anchor" aria-label="anchor" href="#arg-validation"></a></dt>
+<dd><p>Share of participants held out for early stopping;
+<code>NULL</code> derives it from the data, <code>0</code> turns early stopping off. See
+section Regularization.</p></dd>
+
+
+<dt id="arg-patience">patience<a class="anchor" aria-label="anchor" href="#arg-patience"></a></dt>
+<dd><p>Epochs without improvement on the held-out participants
+before training stops.</p></dd>
+
+
+<dt id="arg-tolerance">tolerance<a class="anchor" aria-label="anchor" href="#arg-tolerance"></a></dt>
+<dd><p>Relative improvement of the loss on the held-out
+participants that counts; the best epoch is the earliest within it of
+the lowest loss. See section Regularization.</p></dd>
+
+
+<dt id="arg-refit">refit<a class="anchor" aria-label="anchor" href="#arg-refit"></a></dt>
+<dd><p>Train again on all participants for the best number of
+epochs after early stopping.</p></dd>
 
 
 <dt id="arg-loss">loss<a class="anchor" aria-label="anchor" href="#arg-loss"></a></dt>
@@ -323,6 +364,29 @@ about 3,000 updates, within 20 to 300. The fitted model keeps the values
 used in <code>model</code>; <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> marks them as derived.</p>
     </div>
     <div class="section level2">
+    <h2 id="regularization">Regularization<a class="anchor" aria-label="anchor" href="#regularization"></a></h2>
+
+
+<p>Training is regularized by default:</p><ul><li><p>Decoupled weight decay (AdamW) with strength <code>weight_decay</code>.</p></li>
+<li><p>Early stopping: a share <code>validation</code> of the participants is held out,
+drawn within sites and never split; sites with one participant stay in
+training. Left <code>NULL</code>, the share holds out 10% of the participants, at
+least 20 and at most 200, and none below 40 participants. Training
+stops after <code>patience</code> epochs in which the loss on the held-out
+participants did not fall by more than <code>tolerance</code> (relative), and
+keeps the weights of the earliest epoch within <code>tolerance</code> of the
+lowest loss, close to the elbow of the loss curve; <code>epochs</code> is an
+upper limit. With <code>refit = TRUE</code>, the model is then
+trained again on all participants for the best number of epochs;
+otherwise held-out participants are scored by a model that has not
+seen them.</p></li>
+</ul><p>Each run keeps its losses per epoch, its best epoch and its held-out
+participants in <code>training</code>. <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> draws the loss per epoch of each
+run on the training participants and, with early stopping, on the
+held-out participants, with the best epoch marked; the training loss is
+averaged over the batches of an epoch, with dropout.</p>
+    </div>
+    <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="score.html">score()</a></code> to score a fitted model, <code><a href="hsps.html">hsps()</a></code> to score predictions
 of any model, <code><a href="simulate_trial.html">simulate_trial()</a></code> for example data and
@@ -361,6 +425,7 @@ of any model, <code><a href="simulate_trial.html">simulate_trial()</a></code> fo
 <span class="r-out co"><span class="r-pr">#&gt;</span> qtldeep autoencoder</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   model: lstm | runs: 1 | Huber delta: 1 </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   training: epochs 5 | batch size 8 (derived) </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   regularization: weight decay 1e-04 | no early stopping </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    attribute       type transform    loss residuals overridden</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>        cont1 continuous      none   huber        sd           </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>        cont2 continuous      none   huber        sd           </span>

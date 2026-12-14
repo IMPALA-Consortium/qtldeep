@@ -9,6 +9,7 @@
 - [`autoencoder()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
   [`predict(`*`<qtldeep_autoencoder>`*`)`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
   [`print(`*`<qtldeep_autoencoder>`*`)`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
+  [`plot(`*`<qtldeep_autoencoder>`*`)`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
   [`feedforward()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
   [`lstm()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
   : Fit an autoencoder to trial data

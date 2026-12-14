@@ -18,6 +18,10 @@ ae_fit(
   lr = 0.001,
   dropout = 0.2,
   batch_size = 32L,
+  weight_decay = 0,
+  holdout = NULL,
+  patience = 10L,
+  tolerance = 0,
   loss = NULL,
   huber_delta = 1,
   device = "cpu",
@@ -49,7 +53,29 @@ ae_fit(
 
 - epochs, lr, dropout, batch_size:
 
-  Training hyper-parameters.
+  Training hyper-parameters; `epochs` is the upper limit with early
+  stopping.
+
+- weight_decay:
+
+  Strength of the decoupled weight decay.
+
+- holdout:
+
+  Optional logical vector, one value per participant, `TRUE` for
+  participants held out for early stopping; see
+  [`split_participants()`](https://impala-consortium.github.io/qtldeep/reference/split_participants.md).
+
+- patience:
+
+  Epochs without improvement on the held-out participants before
+  training stops.
+
+- tolerance:
+
+  Relative improvement of the held-out loss that counts; the best epoch
+  is the earliest within it of the lowest loss, see
+  [`early_stop_epoch()`](https://impala-consortium.github.io/qtldeep/reference/early_stop_epoch.md).
 
 - loss:
 
@@ -77,4 +103,5 @@ ae_fit(
 ## Value
 
 An object of class `qtldeep_ae` containing the trained network and
-training configuration.
+training configuration; `training` holds the loss per epoch, the loss on
+held-out participants, the best and the last epoch.

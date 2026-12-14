@@ -258,19 +258,18 @@ scr
 #>         n_ae      count      none   poisson
 #>   log scale: alt (offset 3), ast (offset 3.5) 
 #>   flagged sites: 8 
-#>    lower than expected:
-#>    - 140 (score -2.022)
 #>    higher than expected:
-#>    - 8 (score 5.069)
-#>    - 28 (score 5.05)
-#>    - 172 (score 3.384)
-#>    - 59 (score 3.149)
-#>    - 25 (score 2.543)
-#>    - 10 (score 2.337)
-#>    - 148 (score 2.117)
-#>   flagged site x attribute combinations: 16 
-#>   flagged patients: 55 (55 higher, 0 lower than expected) 
-#>   flagged patient x attribute combinations: 170
+#>    - 28 (score 5.196)
+#>    - 8 (score 4.774)
+#>    - 172 (score 3.087)
+#>    - 59 (score 2.917)
+#>    - 25 (score 2.825)
+#>    - 10 (score 2.536)
+#>    - 107 (score 2.356)
+#>    - 89 (score 2)
+#>   flagged site x attribute combinations: 18 
+#>   flagged patients: 43 (43 higher, 0 lower than expected) 
+#>   flagged patient x attribute combinations: 163
 ```
 
 The site funnel plots each site’s mean log deviation score against its
@@ -311,31 +310,31 @@ top_lab_site <- scr$site_funnel |>
 inspect(scr, site_id = top_lab_site) |>
   print(top_patients = 3)
 #> Inspection of site '8' (hsps)
-#>   Site deviation: mean 0.946, exposure 299, z = 5.07, flag +2 (flagged) 
+#>   Site deviation: mean 0.988, exposure 299, z = 4.77, flag +2 (flagged) 
 #> 
 #> Top patients:
 #>  patient_id E_patient n_visits    z flag
-#>        1145      4.48       13 3.53    2
-#>        0678      3.54       13 2.96    1
-#>        1128      2.32       13 2.18    1
+#>        1145      4.40       13 3.13    2
+#>        0678      3.79       13 2.65    1
+#>        1128      2.53       13 2.11    1
 #> 
 #> Top attributes (signed funnel z-score; ratio to study mean contribution; share, %):
-#>  attribute direction ratio share metric     z flag
-#>        alt two-sided 2.036  30.6  0.458  5.35    2
-#>        ast two-sided 1.885  28.3 -0.393 -5.27   -2
-#>        alb two-sided 1.951  29.3 -0.126 -1.82    0
-#>       n_ae     under 0.784  11.8  0.299  1.53    0
+#>  attribute direction ratio share  metric     z flag
+#>        alt two-sided 1.742  27.2  0.4028  5.63    2
+#>        ast two-sided 1.849  28.9 -0.4647 -5.14   -2
+#>        alb two-sided 1.912  29.9 -0.0636 -1.35    0
+#>       n_ae     under 0.894  14.0  0.1896  1.04    0
 ```
 
 Attribute `ratio` compares the site’s mean contribution with the study
 mean, so an attribute the model fits poorly everywhere stays near 1;
-`share` expresses the ratios as percentages. Here all ratios are about
-2: the site fits worse than average on every attribute. The signed
-z-scores show ALT high and AST low: the model reconstructs the two
-correlated labs from each other, so the shifted ALT pulls the AST
-reconstruction up and leaves AST below its prediction. The same
-inspection works for a single participant, listing their visits with the
-attribute that deviates most relative to the study:
+`share` expresses the ratios as percentages. Here the ratios of the labs
+are 1.7 to 1.9: the site fits worse than average on every lab, but not
+on AEs. The signed z-scores show ALT high and AST low: the model
+reconstructs the two correlated labs from each other, so the shifted ALT
+pulls the AST reconstruction up and leaves AST below its prediction. The
+same inspection works for a single participant, listing their visits
+with the attribute that deviates most relative to the study:
 
 ``` r
 
@@ -345,22 +344,22 @@ top_patient <- scr$patient_funnel |>
   pull(patient_id)
 inspect(scr, patient_id = top_patient)
 #> Inspection of patient '1145' at site '8' (hsps)
-#>   Patient deviation: mean 1.45, exposure 13, z = 3.53, flag +2 (flagged) 
+#>   Patient deviation: mean 1.43, exposure 13, z = 3.13, flag +2 (flagged) 
 #> 
 #> Top visits:
 #>  visit score top_attribute
-#>      4 11.11           alb
-#>      0 10.68           alb
-#>      8  8.86           alb
-#>     28  7.64           alb
-#>     12  6.43           alb
+#>      0 13.05           alb
+#>      4  9.15           alb
+#>     28  8.56           alb
+#>      8  8.01           alb
+#>     12  5.54           alb
 #> 
 #> Top attributes (signed funnel z-score; ratio to study mean contribution; share, %):
-#>  attribute direction ratio share metric     z flag
-#>        ast two-sided  1.14  8.64 -0.596 -2.26   -1
-#>        alb two-sided  9.35 70.58 -0.546 -2.15   -1
-#>        alt two-sided  1.61 12.17  0.542  2.09    1
-#>       n_ae     under  1.14  8.61 -0.187 -0.39    0
+#>  attribute direction ratio share metric      z flag
+#>        alt two-sided  1.44  11.5  0.521  2.244    1
+#>        ast two-sided  1.36  10.9 -0.686 -2.188   -1
+#>        alb two-sided  8.26  65.9 -0.361 -1.436    0
+#>       n_ae     under  1.47  11.7 -0.291 -0.541    0
 ```
 
 The same funnel at patient level uses each participant’s visits as
@@ -615,12 +614,12 @@ truth |>
 
 | site_id | anomaly | lstm deviation_z | lstm attribute_z | glm deviation_z | glm attribute_z | pca deviation_z | pca attribute_z |
 |:---|:---|:---|:---|:---|:---|:---|:---|
-| 104 | ALT shift | 0.5 (+0) | 1.4 (+0) | -0.1 (+0) | 0.8 (+0) | -0.3 (+0) | 1.4 (+0) |
-| 8 | ALT shift | 5.1 (+2) | 5.4 (+2) | 2.8 (+1) | 3.0 (+2) | 4.3 (+2) | 5.9 (+2) |
-| 172 | ALT shift | 3.4 (+2) | 7.9 (+2) | 3.1 (+2) | 6.7 (+2) | 3.4 (+2) | 6.6 (+2) |
-| 62 | AE under-reporting | -1.4 (+0) | -1.8 (+0) | -1.3 (+0) | -1.7 (+0) | -2.0 (-1) | -0.9 (+0) |
-| 139 | AE under-reporting | -1.8 (+0) | -2.9 (-1) | -1.1 (+0) | -2.6 (-1) | -1.7 (+0) | -2.1 (-1) |
-| 140 | AE under-reporting | -2.0 (-1) | -3.1 (-2) | -1.6 (+0) | -3.0 (-1) | -2.6 (-1) | -1.8 (+0) |
+| 104 | ALT shift | 0.3 (+0) | 1.2 (+0) | -0.1 (+0) | 0.8 (+0) | -0.3 (+0) | 1.4 (+0) |
+| 8 | ALT shift | 4.8 (+2) | 5.6 (+2) | 2.8 (+1) | 3.0 (+2) | 4.3 (+2) | 5.9 (+2) |
+| 172 | ALT shift | 3.1 (+2) | 7.9 (+2) | 3.1 (+2) | 6.7 (+2) | 3.4 (+2) | 6.6 (+2) |
+| 62 | AE under-reporting | -1.3 (+0) | -1.7 (+0) | -1.3 (+0) | -1.7 (+0) | -2.0 (-1) | -0.9 (+0) |
+| 139 | AE under-reporting | -1.4 (+0) | -2.7 (-1) | -1.1 (+0) | -2.6 (-1) | -1.7 (+0) | -2.1 (-1) |
+| 140 | AE under-reporting | -1.9 (+0) | -3.0 (-1) | -1.6 (+0) | -3.0 (-1) | -2.6 (-1) | -1.8 (+0) |
 
 ``` r
 
@@ -634,7 +633,7 @@ scores |>
       nrow()
   })
 #> lstm  glm  pca 
-#>    1    3    3
+#>    2    3    3
 ```
 
 What to take from this:

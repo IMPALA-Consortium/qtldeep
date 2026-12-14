@@ -58,55 +58,98 @@ m <- autoencoder(
   n_runs = 3, seed = 123,
   model = lstm(epochs = 15, latent_dim = 8, hidden_dim = 16)
 )
-#> Derived from 600 participants: batch_size 20
+#> Derived from 600 participants: batch_size 20, validation 0.1
 #> --- ensemble run 1/3
-#> epoch 1/15 - loss 0.8173
-#> epoch 2/15 - loss 0.7820
-#> epoch 3/15 - loss 0.7331
-#> epoch 4/15 - loss 0.6828
-#> epoch 5/15 - loss 0.6488
-#> epoch 6/15 - loss 0.6184
-#> epoch 7/15 - loss 0.5902
-#> epoch 8/15 - loss 0.5654
-#> epoch 9/15 - loss 0.5407
-#> epoch 10/15 - loss 0.5192
-#> epoch 11/15 - loss 0.5078
-#> epoch 12/15 - loss 0.4998
-#> epoch 13/15 - loss 0.4936
-#> epoch 14/15 - loss 0.4881
-#> epoch 15/15 - loss 0.4815
+#> epoch 1/15 - loss 0.8223
+#> epoch 2/15 - loss 0.7895
+#> epoch 3/15 - loss 0.7459
+#> epoch 4/15 - loss 0.7018
+#> epoch 5/15 - loss 0.6555
+#> epoch 6/15 - loss 0.6521
+#> epoch 7/15 - loss 0.6111
+#> epoch 8/15 - loss 0.5843
+#> epoch 9/15 - loss 0.5702
+#> epoch 10/15 - loss 0.5471
+#> epoch 11/15 - loss 0.5240
+#> epoch 12/15 - loss 0.5252
+#> epoch 13/15 - loss 0.5021
+#> epoch 14/15 - loss 0.4958
+#> epoch 15/15 - loss 0.4888
+#> Refit on all participants for 13 epochs
+#> epoch 1/13 - loss 0.8173
+#> epoch 2/13 - loss 0.7820
+#> epoch 3/13 - loss 0.7331
+#> epoch 4/13 - loss 0.6828
+#> epoch 5/13 - loss 0.6488
+#> epoch 6/13 - loss 0.6184
+#> epoch 7/13 - loss 0.5902
+#> epoch 8/13 - loss 0.5654
+#> epoch 9/13 - loss 0.5407
+#> epoch 10/13 - loss 0.5192
+#> epoch 11/13 - loss 0.5078
+#> epoch 12/13 - loss 0.4998
+#> epoch 13/13 - loss 0.4936
 #> --- ensemble run 2/3
-#> epoch 1/15 - loss 0.8513
-#> epoch 2/15 - loss 0.8008
-#> epoch 3/15 - loss 0.7345
-#> epoch 4/15 - loss 0.6785
-#> epoch 5/15 - loss 0.6402
-#> epoch 6/15 - loss 0.6050
-#> epoch 7/15 - loss 0.5696
-#> epoch 8/15 - loss 0.5334
-#> epoch 9/15 - loss 0.5113
-#> epoch 10/15 - loss 0.4986
-#> epoch 11/15 - loss 0.4893
-#> epoch 12/15 - loss 0.4778
-#> epoch 13/15 - loss 0.4608
-#> epoch 14/15 - loss 0.4497
-#> epoch 15/15 - loss 0.4410
+#> epoch 1/15 - loss 0.8563
+#> epoch 2/15 - loss 0.8117
+#> epoch 3/15 - loss 0.7518
+#> epoch 4/15 - loss 0.6961
+#> epoch 5/15 - loss 0.6603
+#> epoch 6/15 - loss 0.6287
+#> epoch 7/15 - loss 0.5908
+#> epoch 8/15 - loss 0.5669
+#> epoch 9/15 - loss 0.5302
+#> epoch 10/15 - loss 0.5144
+#> epoch 11/15 - loss 0.5004
+#> epoch 12/15 - loss 0.4966
+#> epoch 13/15 - loss 0.4903
+#> epoch 14/15 - loss 0.4778
+#> epoch 15/15 - loss 0.4766
+#> Refit on all participants for 14 epochs
+#> epoch 1/14 - loss 0.8513
+#> epoch 2/14 - loss 0.8008
+#> epoch 3/14 - loss 0.7345
+#> epoch 4/14 - loss 0.6785
+#> epoch 5/14 - loss 0.6402
+#> epoch 6/14 - loss 0.6050
+#> epoch 7/14 - loss 0.5696
+#> epoch 8/14 - loss 0.5334
+#> epoch 9/14 - loss 0.5113
+#> epoch 10/14 - loss 0.4986
+#> epoch 11/14 - loss 0.4893
+#> epoch 12/14 - loss 0.4778
+#> epoch 13/14 - loss 0.4608
+#> epoch 14/14 - loss 0.4497
 #> --- ensemble run 3/3
-#> epoch 1/15 - loss 0.8351
-#> epoch 2/15 - loss 0.8072
-#> epoch 3/15 - loss 0.7508
-#> epoch 4/15 - loss 0.6830
-#> epoch 5/15 - loss 0.6174
-#> epoch 6/15 - loss 0.5575
-#> epoch 7/15 - loss 0.5258
-#> epoch 8/15 - loss 0.5067
-#> epoch 9/15 - loss 0.4950
-#> epoch 10/15 - loss 0.4870
-#> epoch 11/15 - loss 0.4768
-#> epoch 12/15 - loss 0.4633
-#> epoch 13/15 - loss 0.4472
-#> epoch 14/15 - loss 0.4366
-#> epoch 15/15 - loss 0.4305
+#> epoch 1/15 - loss 0.8356
+#> epoch 2/15 - loss 0.8123
+#> epoch 3/15 - loss 0.7666
+#> epoch 4/15 - loss 0.7082
+#> epoch 5/15 - loss 0.6531
+#> epoch 6/15 - loss 0.5797
+#> epoch 7/15 - loss 0.5510
+#> epoch 8/15 - loss 0.5256
+#> epoch 9/15 - loss 0.5104
+#> epoch 10/15 - loss 0.4971
+#> epoch 11/15 - loss 0.4893
+#> epoch 12/15 - loss 0.4752
+#> epoch 13/15 - loss 0.4670
+#> epoch 14/15 - loss 0.4536
+#> epoch 15/15 - loss 0.4430
+#> Refit on all participants for 13 epochs
+#> epoch 1/13 - loss 0.8351
+#> epoch 2/13 - loss 0.8072
+#> epoch 3/13 - loss 0.7508
+#> epoch 4/13 - loss 0.6830
+#> epoch 5/13 - loss 0.6174
+#> epoch 6/13 - loss 0.5575
+#> epoch 7/13 - loss 0.5258
+#> epoch 8/13 - loss 0.5067
+#> epoch 9/13 - loss 0.4950
+#> epoch 10/13 - loss 0.4870
+#> epoch 11/13 - loss 0.4768
+#> epoch 12/13 - loss 0.4633
+#> epoch 13/13 - loss 0.4472
 ```
 
 ``` r
@@ -115,6 +158,7 @@ m
 #> qtldeep autoencoder
 #>   model: lstm | runs: 3 | Huber delta: 1 
 #>   training: epochs 15 | batch size 20 (derived) 
+#>   regularization: weight decay 1e-04 | held out 59 participants | best epoch 13, 14, 13 of max 15 | refit 
 #>    attribute       type transform  loss residuals
 #>        cont1 continuous      none huber        sd
 #>        cont2 continuous      none huber        sd
@@ -128,7 +172,7 @@ scr <- score(m,
              method = quantile_threshold(labels = sim$site_labels))
 scr
 #> hsps: hierarchical study prediction scores
-#>   ecdf (g1: mean, g2: mean, alpha: 2.497, q: 0.635)
+#>   ecdf (g1: mean, g2: mean, alpha: 2.654, q: 0.805)
 #>   sites: 24 | patients: 600 | visits: 3600 
 #>    attribute       type transform residuals
 #>        cont1 continuous      none        sd
@@ -137,15 +181,11 @@ scr
 #>        cont4 continuous      none        sd
 #>       count1 continuous      none        sd
 #>         bin1     binary indicator     brier
-#>   flagged sites: 8 of 24 
-#>    - S001 (score 2.842)
-#>    - S017 (score 2.731)
-#>    - S022 (score 2.721)
-#>    - S016 (score 2.611)
-#>    - S005 (score 2.588)
-#>    - S009 (score 2.576)
-#>    - S002 (score 2.573)
-#>    - S007 (score 2.549)
+#>   flagged sites: 4 of 24 
+#>    - S001 (score 2.932)
+#>    - S017 (score 2.827)
+#>    - S022 (score 2.716)
+#>    - S005 (score 2.69)
 ```
 
 Because true labels were supplied, the tail probability `q*` was tuned
@@ -172,24 +212,24 @@ flagged <- scr$flags$site_id[scr$flags$flagged][1]
 dd <- inspect(scr, site_id = flagged)
 dd
 #> Inspection of site 'S001' (hsps_ecdf)
-#>   Site score (g2 = mean): 2.84, threshold 2.5 (flagged) 
+#>   Site score (g2 = mean): 2.93, threshold 2.65 (flagged) 
 #> 
 #> Top patients:
 #>  patient_id E_patient n_visits site_id
-#>    S001-021      5.96        6    S001
-#>    S001-010      3.66        6    S001
-#>    S001-018      3.59        6    S001
-#>    S001-015      3.46        6    S001
-#>    S001-013      3.19        6    S001
+#>    S001-021      6.07        6    S001
+#>    S001-018      3.74        6    S001
+#>    S001-010      3.65        6    S001
+#>    S001-015      3.50        6    S001
+#>    S001-013      3.39        6    S001
 #> 
 #> Top attributes (ratio to study mean contribution; share, %):
 #>  attribute direction ratio share
-#>     count1     under  2.19  27.7
-#>      cont2 two-sided  1.27  16.0
-#>       bin1     under  1.25  15.8
-#>      cont4 two-sided  1.13  14.2
-#>      cont1 two-sided  1.05  13.3
-#>      cont3 two-sided  1.02  12.9
+#>     count1     under  3.25  36.1
+#>      cont2 two-sided  1.27  14.1
+#>       bin1     under  1.24  13.8
+#>      cont4 two-sided  1.16  12.9
+#>      cont1 two-sided  1.08  11.9
+#>      cont3 two-sided  1.02  11.3
 plot(dd)
 ```
 
@@ -208,8 +248,8 @@ thr_new <- recalibrate_rolling(scores, new_scores, q = scr$threshold$q,
                                prior_weight = 0.5)
 thr_new
 #> Calibrated site alert threshold (qtldeep)
-#>   alpha: 2.634 
-#>   q: 0.635  
+#>   alpha: 2.84 
+#>   q: 0.805  
 #>   calibration sites: 36
 ```
 
@@ -247,21 +287,21 @@ benchmark(sim, methods = c("lstm_ae", "ae", "zscore"), q = 0.9,
 #> epoch 1/15 - loss 0.7644
 #> epoch 2/15 - loss 0.6091
 #> epoch 3/15 - loss 0.5510
-#> epoch 4/15 - loss 0.5107
-#> epoch 5/15 - loss 0.4965
+#> epoch 4/15 - loss 0.5106
+#> epoch 5/15 - loss 0.4964
 #> epoch 6/15 - loss 0.4828
-#> epoch 7/15 - loss 0.4762
-#> epoch 8/15 - loss 0.4727
-#> epoch 9/15 - loss 0.4655
-#> epoch 10/15 - loss 0.4599
-#> epoch 11/15 - loss 0.4576
-#> epoch 12/15 - loss 0.4525
-#> epoch 13/15 - loss 0.4442
-#> epoch 14/15 - loss 0.4230
-#> epoch 15/15 - loss 0.4069
+#> epoch 7/15 - loss 0.4760
+#> epoch 8/15 - loss 0.4723
+#> epoch 9/15 - loss 0.4650
+#> epoch 10/15 - loss 0.4594
+#> epoch 11/15 - loss 0.4574
+#> epoch 12/15 - loss 0.4530
+#> epoch 13/15 - loss 0.4461
+#> epoch 14/15 - loss 0.4260
+#> epoch 15/15 - loss 0.4091
 #> --- method: zscore
 #>    method       auc precision    recall  f1
 #> 1 lstm_ae 0.8730159       0.5 0.3333333 0.4
-#> 2      ae 0.5714286       0.0 0.0000000 0.0
+#> 2      ae 0.4920635       0.0 0.0000000 0.0
 #> 3  zscore 0.9841270       1.0 0.6666667 0.8
 ```

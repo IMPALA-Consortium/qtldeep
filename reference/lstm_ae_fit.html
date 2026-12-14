@@ -35,6 +35,7 @@ predict an outcome (e.g. a QTL metric) from the latent code."></head><body>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
     <li><a class="dropdown-item" href="../articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
     <li><a class="dropdown-item" href="../articles/funnel-scoring.html">Funnel scoring with any prediction model</a></li>
+    <li><a class="dropdown-item" href="../articles/model-tuning.html">Model tuning</a></li>
     <li><a class="dropdown-item" href="../articles/qtldeep-workflow.html">End-to-end workflow with qtldeep</a></li>
   </ul></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -76,6 +77,10 @@ predict an outcome (e.g. a QTL metric) from the latent code.</p>
 <span>  lr <span class="op">=</span> <span class="fl">0.001</span>,</span>
 <span>  dropout <span class="op">=</span> <span class="fl">0.2</span>,</span>
 <span>  batch_size <span class="op">=</span> <span class="fl">16L</span>,</span>
+<span>  weight_decay <span class="op">=</span> <span class="fl">0</span>,</span>
+<span>  holdout <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  patience <span class="op">=</span> <span class="fl">10L</span>,</span>
+<span>  tolerance <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  loss <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  huber_delta <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  reverse <span class="op">=</span> <span class="cn">TRUE</span>,</span>
@@ -113,7 +118,12 @@ predict an outcome (e.g. a QTL metric) from the latent code.</p>
 
 
 <dt id="arg-epochs-lr-dropout-batch-size">epochs, lr, dropout, batch_size<a class="anchor" aria-label="anchor" href="#arg-epochs-lr-dropout-batch-size"></a></dt>
-<dd><p>Training hyper-parameters.</p></dd>
+<dd><p>Training hyper-parameters; <code>epochs</code>
+is the upper limit with early stopping.</p></dd>
+
+
+<dt id="arg-weight-decay-holdout-patience-tolerance">weight_decay, holdout, patience, tolerance<a class="anchor" aria-label="anchor" href="#arg-weight-decay-holdout-patience-tolerance"></a></dt>
+<dd><p>See <code><a href="ae_fit.html">ae_fit()</a></code>.</p></dd>
 
 
 <dt id="arg-loss">loss<a class="anchor" aria-label="anchor" href="#arg-loss"></a></dt>
@@ -154,7 +164,7 @@ participant; enables the dual-headed decoder variant.</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An object of class <code>qtldeep_lstm_ae</code> containing the trained network
-and training configuration.</p>
+and training configuration; <code>training</code> as in <code><a href="ae_fit.html">ae_fit()</a></code>.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

@@ -23,6 +23,10 @@ lstm_ae_fit(
   lr = 0.001,
   dropout = 0.2,
   batch_size = 16L,
+  weight_decay = 0,
+  holdout = NULL,
+  patience = 10L,
+  tolerance = 0,
   loss = NULL,
   huber_delta = 1,
   reverse = TRUE,
@@ -60,7 +64,13 @@ lstm_ae_fit(
 
 - epochs, lr, dropout, batch_size:
 
-  Training hyper-parameters.
+  Training hyper-parameters; `epochs` is the upper limit with early
+  stopping.
+
+- weight_decay, holdout, patience, tolerance:
+
+  See
+  [`ae_fit()`](https://impala-consortium.github.io/qtldeep/reference/ae_fit.md).
 
 - loss:
 
@@ -101,4 +111,5 @@ lstm_ae_fit(
 ## Value
 
 An object of class `qtldeep_lstm_ae` containing the trained network and
-training configuration.
+training configuration; `training` as in
+[`ae_fit()`](https://impala-consortium.github.io/qtldeep/reference/ae_fit.md).

@@ -35,6 +35,7 @@
 <li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
     <li><a class="dropdown-item" href="../articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
     <li><a class="dropdown-item" href="../articles/funnel-scoring.html">Funnel scoring with any prediction model</a></li>
+    <li><a class="dropdown-item" href="../articles/model-tuning.html">Model tuning</a></li>
     <li><a class="dropdown-item" href="../articles/qtldeep-workflow.html">End-to-end workflow with qtldeep</a></li>
   </ul>
 </li>
@@ -303,7 +304,7 @@ sites are flagged.</p>
 <span>                  method <span class="op">=</span> <span class="fu"><a href="../reference/hsps.html">quantile_threshold</a></span><span class="op">(</span>q <span class="op">=</span> <span class="fl">0.95</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">scr_ecdf</span></span>
 <span><span class="co">#&gt; hsps: hierarchical study prediction scores</span></span>
-<span><span class="co">#&gt;   ecdf (g1: mean, g2: median, alpha: 1.866, q: 0.95)</span></span>
+<span><span class="co">#&gt;   ecdf (g1: mean, g2: median, alpha: 2.144, q: 0.95)</span></span>
 <span><span class="co">#&gt;   sites: 176 | patients: 1299 | visits: 16385 </span></span>
 <span><span class="co">#&gt;    attribute       type transform residuals</span></span>
 <span><span class="co">#&gt;          alt     skewed       log        sd</span></span>
@@ -312,14 +313,14 @@ sites are flagged.</p>
 <span><span class="co">#&gt;         n_ae      count      none   poisson</span></span>
 <span><span class="co">#&gt;   log scale: alt (offset 3), ast (offset 3.5) </span></span>
 <span><span class="co">#&gt;   flagged sites: 8 of 176 </span></span>
-<span><span class="co">#&gt;    - 25 (score 4.397)</span></span>
-<span><span class="co">#&gt;    - 28 (score 3.39)</span></span>
-<span><span class="co">#&gt;    - 145 (score 3.202)</span></span>
-<span><span class="co">#&gt;    - 148 (score 2.756)</span></span>
-<span><span class="co">#&gt;    - 81 (score 2.464)</span></span>
-<span><span class="co">#&gt;    - 89 (score 2.26)</span></span>
-<span><span class="co">#&gt;    - 52 (score 2.069)</span></span>
-<span><span class="co">#&gt;    - 132 (score 2.041)</span></span></code></pre></div>
+<span><span class="co">#&gt;    - 25 (score 4.941)</span></span>
+<span><span class="co">#&gt;    - 28 (score 4.126)</span></span>
+<span><span class="co">#&gt;    - 145 (score 3.744)</span></span>
+<span><span class="co">#&gt;    - 148 (score 2.821)</span></span>
+<span><span class="co">#&gt;    - 81 (score 2.756)</span></span>
+<span><span class="co">#&gt;    - 132 (score 2.575)</span></span>
+<span><span class="co">#&gt;    - 52 (score 2.355)</span></span>
+<span><span class="co">#&gt;    - 89 (score 2.202)</span></span></code></pre></div>
 <p>The plot sorts the site scores and draws the threshold:</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">scr_ecdf</span><span class="op">)</span></span></code></pre></div>
@@ -357,7 +358,7 @@ the median per site is robust to a single extreme participant:</p>
 <span>                                                    g2 <span class="op">=</span> <span class="st">"median"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">scr_max_median</span></span>
 <span><span class="co">#&gt; hsps: hierarchical study prediction scores</span></span>
-<span><span class="co">#&gt;   ecdf (g1: max, g2: median, alpha: 7.482, q: 0.95)</span></span>
+<span><span class="co">#&gt;   ecdf (g1: max, g2: median, alpha: 8.477, q: 0.95)</span></span>
 <span><span class="co">#&gt;   sites: 176 | patients: 1299 | visits: 16385 </span></span>
 <span><span class="co">#&gt;    attribute       type transform residuals</span></span>
 <span><span class="co">#&gt;          alt     skewed       log        sd</span></span>
@@ -366,14 +367,14 @@ the median per site is robust to a single extreme participant:</p>
 <span><span class="co">#&gt;         n_ae      count      none   poisson</span></span>
 <span><span class="co">#&gt;   log scale: alt (offset 3), ast (offset 3.5) </span></span>
 <span><span class="co">#&gt;   flagged sites: 8 of 176 </span></span>
-<span><span class="co">#&gt;    - 25 (score 20.46)</span></span>
-<span><span class="co">#&gt;    - 9 (score 12.49)</span></span>
-<span><span class="co">#&gt;    - 119 (score 11.82)</span></span>
-<span><span class="co">#&gt;    - 111 (score 11.03)</span></span>
-<span><span class="co">#&gt;    - 12 (score 9.658)</span></span>
-<span><span class="co">#&gt;    - 52 (score 9.334)</span></span>
-<span><span class="co">#&gt;    - 163 (score 7.976)</span></span>
-<span><span class="co">#&gt;    - 176 (score 7.782)</span></span></code></pre></div>
+<span><span class="co">#&gt;    - 25 (score 21.37)</span></span>
+<span><span class="co">#&gt;    - 119 (score 12.24)</span></span>
+<span><span class="co">#&gt;    - 9 (score 11.75)</span></span>
+<span><span class="co">#&gt;    - 111 (score 11.67)</span></span>
+<span><span class="co">#&gt;    - 52 (score 9.794)</span></span>
+<span><span class="co">#&gt;    - 12 (score 9.695)</span></span>
+<span><span class="co">#&gt;    - 57 (score 9.076)</span></span>
+<span><span class="co">#&gt;    - 32 (score 8.581)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="top-k-visit-deviation-scores">6. Top-k visit deviation scores<a class="anchor" aria-label="anchor" href="#top-k-visit-deviation-scores"></a>
@@ -390,7 +391,7 @@ attributes.</p>
 <span>                  method <span class="op">=</span> <span class="fu"><a href="../reference/hsps.html">quantile_threshold</a></span><span class="op">(</span>q <span class="op">=</span> <span class="fl">0.95</span>, top_k <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">scr_top1</span></span>
 <span><span class="co">#&gt; hsps: hierarchical study prediction scores</span></span>
-<span><span class="co">#&gt;   ecdf (g1: mean, g2: median, top_k: 1, alpha: 1.254, q: 0.95)</span></span>
+<span><span class="co">#&gt;   ecdf (g1: mean, g2: median, top_k: 1, alpha: 1.318, q: 0.95)</span></span>
 <span><span class="co">#&gt;   sites: 176 | patients: 1299 | visits: 16385 </span></span>
 <span><span class="co">#&gt;    attribute       type transform residuals</span></span>
 <span><span class="co">#&gt;          alt     skewed       log        sd</span></span>
@@ -399,14 +400,14 @@ attributes.</p>
 <span><span class="co">#&gt;         n_ae      count      none   poisson</span></span>
 <span><span class="co">#&gt;   log scale: alt (offset 3), ast (offset 3.5) </span></span>
 <span><span class="co">#&gt;   flagged sites: 8 of 176 </span></span>
-<span><span class="co">#&gt;    - 145 (score 2.823)</span></span>
-<span><span class="co">#&gt;    - 28 (score 2.508)</span></span>
-<span><span class="co">#&gt;    - 25 (score 2.448)</span></span>
-<span><span class="co">#&gt;    - 148 (score 1.775)</span></span>
-<span><span class="co">#&gt;    - 81 (score 1.632)</span></span>
-<span><span class="co">#&gt;    - 132 (score 1.397)</span></span>
-<span><span class="co">#&gt;    - 89 (score 1.381)</span></span>
-<span><span class="co">#&gt;    - 8 (score 1.281)</span></span></code></pre></div>
+<span><span class="co">#&gt;    - 28 (score 2.944)</span></span>
+<span><span class="co">#&gt;    - 145 (score 2.832)</span></span>
+<span><span class="co">#&gt;    - 25 (score 2.689)</span></span>
+<span><span class="co">#&gt;    - 81 (score 1.956)</span></span>
+<span><span class="co">#&gt;    - 148 (score 1.825)</span></span>
+<span><span class="co">#&gt;    - 132 (score 1.643)</span></span>
+<span><span class="co">#&gt;    - 52 (score 1.386)</span></span>
+<span><span class="co">#&gt;    - 8 (score 1.351)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="threshold-tuned-by-cross-validation">7. Threshold tuned by cross-validation<a class="anchor" aria-label="anchor" href="#threshold-tuned-by-cross-validation"></a>
@@ -427,7 +428,7 @@ labels; in a real trial, labels come from adjudicated findings.</p>
 <span>                   method <span class="op">=</span> <span class="fu"><a href="../reference/hsps.html">quantile_threshold</a></span><span class="op">(</span>labels <span class="op">=</span> <span class="va">site_labels</span>,</span>
 <span>                                               metric <span class="op">=</span> <span class="st">"f1"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">scr_tuned</span><span class="op">$</span><span class="va">threshold</span><span class="op">$</span><span class="va">q</span></span>
-<span><span class="co">#&gt; [1] 0.825</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] 0.74</span></span></code></pre></div>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">scr_tuned</span><span class="op">$</span><span class="va">threshold</span><span class="op">$</span><span class="va">cv</span>, <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">q</span>, <span class="va">value</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">geom_line</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
@@ -449,20 +450,20 @@ ranked by their share of the site’s deviation relative to the study.</p>
 <span><span class="va">dd</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/inspect.html">inspect</a></span><span class="op">(</span><span class="va">scr_ecdf</span>, site_id <span class="op">=</span> <span class="va">top_site_id</span><span class="op">)</span></span>
 <span><span class="va">dd</span></span>
 <span><span class="co">#&gt; Inspection of site '25' (hsps_ecdf)</span></span>
-<span><span class="co">#&gt;   Site score (g2 = median): 4.4, threshold 1.87 (flagged) </span></span>
+<span><span class="co">#&gt;   Site score (g2 = median): 4.94, threshold 2.14 (flagged) </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Top patients:</span></span>
 <span><span class="co">#&gt;  patient_id E_patient n_visits site_id</span></span>
-<span><span class="co">#&gt;        0592     4.764       12      25</span></span>
-<span><span class="co">#&gt;        0548     4.397       13      25</span></span>
-<span><span class="co">#&gt;        0485     0.845       13      25</span></span>
+<span><span class="co">#&gt;        0592      5.31       12      25</span></span>
+<span><span class="co">#&gt;        0548      4.94       13      25</span></span>
+<span><span class="co">#&gt;        0485      1.18       13      25</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Top attributes (ratio to study mean contribution; share, %):</span></span>
 <span><span class="co">#&gt;  attribute direction ratio share</span></span>
-<span><span class="co">#&gt;        ast two-sided  3.69  35.0</span></span>
-<span><span class="co">#&gt;        alt two-sided  3.16  30.0</span></span>
-<span><span class="co">#&gt;        alb two-sided  2.17  20.6</span></span>
-<span><span class="co">#&gt;       n_ae     under  1.52  14.4</span></span>
+<span><span class="co">#&gt;        ast two-sided  3.51  32.5</span></span>
+<span><span class="co">#&gt;        alt two-sided  3.21  29.8</span></span>
+<span><span class="co">#&gt;        alb two-sided  2.50  23.2</span></span>
+<span><span class="co">#&gt;       n_ae     under  1.56  14.5</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">dd</span><span class="op">)</span></span></code></pre></div>
 <p><img src="ecdf-scoring_files/figure-html/inspect-1.png" class="r-plt" alt="" width="672"></p>
 </div>
@@ -512,7 +513,7 @@ ranked by their share of the site’s deviation relative to the study.</p>
 <td align="left">FALSE</td>
 <td align="left">FALSE</td>
 <td align="left">FALSE</td>
-<td align="left">FALSE</td>
+<td align="left">TRUE</td>
 </tr>
 <tr class="even">
 <td align="left">8</td>
@@ -567,7 +568,7 @@ ranked by their share of the site’s deviation relative to the study.</p>
 <span>  <span class="fu"><a href="https://purrr.tidyverse.org/reference/map.html" class="external-link">map_int</a></span><span class="op">(</span>\<span class="op">(</span><span class="va">scr</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">scr</span><span class="op">$</span><span class="va">flags</span><span class="op">$</span><span class="va">flagged</span> <span class="op">&amp;</span></span>
 <span>                       <span class="op">!</span><span class="va">scr</span><span class="op">$</span><span class="va">flags</span><span class="op">$</span><span class="va">site_id</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="va">truth</span><span class="op">$</span><span class="va">site_id</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;    default max_median       top1      tuned </span></span>
-<span><span class="co">#&gt;          8          8          7         28</span></span></code></pre></div>
+<span><span class="co">#&gt;          8          8          7         42</span></span></code></pre></div>
 <p>The spread of site scores is much larger for small sites, so a single
 quantile threshold mostly catches small sites, and large sites with a
 real anomaly can stay below it:</p>

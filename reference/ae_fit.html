@@ -29,6 +29,7 @@ masked_loss()."></head><body>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
     <li><a class="dropdown-item" href="../articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
     <li><a class="dropdown-item" href="../articles/funnel-scoring.html">Funnel scoring with any prediction model</a></li>
+    <li><a class="dropdown-item" href="../articles/model-tuning.html">Model tuning</a></li>
     <li><a class="dropdown-item" href="../articles/qtldeep-workflow.html">End-to-end workflow with qtldeep</a></li>
   </ul></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -66,6 +67,10 @@ first visit. The loss is computed on observed values only, see
 <span>  lr <span class="op">=</span> <span class="fl">0.001</span>,</span>
 <span>  dropout <span class="op">=</span> <span class="fl">0.2</span>,</span>
 <span>  batch_size <span class="op">=</span> <span class="fl">32L</span>,</span>
+<span>  weight_decay <span class="op">=</span> <span class="fl">0</span>,</span>
+<span>  holdout <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  patience <span class="op">=</span> <span class="fl">10L</span>,</span>
+<span>  tolerance <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  loss <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  huber_delta <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  device <span class="op">=</span> <span class="st">"cpu"</span>,</span>
@@ -97,7 +102,29 @@ decoder mirrors it.</p></dd>
 
 
 <dt id="arg-epochs-lr-dropout-batch-size">epochs, lr, dropout, batch_size<a class="anchor" aria-label="anchor" href="#arg-epochs-lr-dropout-batch-size"></a></dt>
-<dd><p>Training hyper-parameters.</p></dd>
+<dd><p>Training hyper-parameters; <code>epochs</code>
+is the upper limit with early stopping.</p></dd>
+
+
+<dt id="arg-weight-decay">weight_decay<a class="anchor" aria-label="anchor" href="#arg-weight-decay"></a></dt>
+<dd><p>Strength of the decoupled weight decay.</p></dd>
+
+
+<dt id="arg-holdout">holdout<a class="anchor" aria-label="anchor" href="#arg-holdout"></a></dt>
+<dd><p>Optional logical vector, one value per participant,
+<code>TRUE</code> for participants held out for early stopping; see
+<code><a href="split_participants.html">split_participants()</a></code>.</p></dd>
+
+
+<dt id="arg-patience">patience<a class="anchor" aria-label="anchor" href="#arg-patience"></a></dt>
+<dd><p>Epochs without improvement on the held-out participants
+before training stops.</p></dd>
+
+
+<dt id="arg-tolerance">tolerance<a class="anchor" aria-label="anchor" href="#arg-tolerance"></a></dt>
+<dd><p>Relative improvement of the held-out loss that counts;
+the best epoch is the earliest within it of the lowest loss, see
+<code><a href="early_stop_epoch.html">early_stop_epoch()</a></code>.</p></dd>
 
 
 <dt id="arg-loss">loss<a class="anchor" aria-label="anchor" href="#arg-loss"></a></dt>
@@ -125,7 +152,8 @@ deviations); default 1.</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An object of class <code>qtldeep_ae</code> containing the trained network and
-training configuration.</p>
+training configuration; <code>training</code> holds the loss per epoch, the loss
+on held-out participants, the best and the last epoch.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
