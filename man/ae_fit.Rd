@@ -13,6 +13,10 @@ ae_fit(
   lr = 0.001,
   dropout = 0.2,
   batch_size = 32L,
+  weight_decay = 0,
+  holdout = NULL,
+  patience = 10L,
+  tolerance = 0,
   loss = NULL,
   huber_delta = 1,
   device = "cpu",
@@ -31,7 +35,21 @@ ae_fit(
 \item{hidden}{Integer vector of hidden layer widths for the encoder; the
 decoder mirrors it.}
 
-\item{epochs, lr, dropout, batch_size}{Training hyper-parameters.}
+\item{epochs, lr, dropout, batch_size}{Training hyper-parameters; \code{epochs}
+is the upper limit with early stopping.}
+
+\item{weight_decay}{Strength of the decoupled weight decay.}
+
+\item{holdout}{Optional logical vector, one value per participant,
+\code{TRUE} for participants held out for early stopping; see
+\code{\link[=split_participants]{split_participants()}}.}
+
+\item{patience}{Epochs without improvement on the held-out participants
+before training stops.}
+
+\item{tolerance}{Relative improvement of the held-out loss that counts;
+the best epoch is the earliest within it of the lowest loss, see
+\code{\link[=early_stop_epoch]{early_stop_epoch()}}.}
 
 \item{loss}{Loss overrides, see \code{\link[=build_loss_map]{build_loss_map()}}; \code{NULL} uses the
 defaults of the data types.}
@@ -47,7 +65,8 @@ deviations); default 1.}
 }
 \value{
 An object of class \code{qtldeep_ae} containing the trained network and
-training configuration.
+training configuration; \code{training} holds the loss per epoch, the loss
+on held-out participants, the best and the last epoch.
 }
 \description{
 Trains an encoder-decoder network to compress each visit into a latent

@@ -3,13 +3,25 @@
 #'   per visit for `feedforward()`.
 #' @param hidden_dim Width of the LSTM hidden state.
 #' @param n_layers Number of stacked LSTM layers.
-#' @param epochs Passes through the training data; `NULL` derives it from
-#'   the data, see section Models.
-#' @param lr Learning rate of the Adam optimizer.
+#' @param epochs Passes through the training data; with early stopping the
+#'   upper limit. `NULL` derives it from the data, see section Models.
+#' @param lr Learning rate of the AdamW optimizer.
 #' @param dropout Dropout rate.
 #' @param batch_size Training batch size: participants for `lstm()`, visits
 #'   for `feedforward()`; `NULL` derives it from the data, see section
 #'   Models.
+#' @param weight_decay Strength of the decoupled weight decay; `0` turns it
+#'   off. See section Regularization.
+#' @param validation Share of participants held out for early stopping;
+#'   `NULL` derives it from the data, `0` turns early stopping off. See
+#'   section Regularization.
+#' @param patience Epochs without improvement on the held-out participants
+#'   before training stops.
+#' @param tolerance Relative improvement of the loss on the held-out
+#'   participants that counts; the best epoch is the earliest within it of
+#'   the lowest loss. See section Regularization.
+#' @param refit Train again on all participants for the best number of
+#'   epochs after early stopping.
 #' @param loss Optional training loss overrides: one loss for all numeric
 #'   and ordinal attributes, or a vector named by attribute, e.g.
 #'   `c(alt = "mse", n_ae = "poisson")`. `NULL` uses the defaults of the
@@ -30,6 +42,11 @@ lstm <- function(latent_dim = 16L,
                  lr = 1e-3,
                  dropout = 0.2,
                  batch_size = NULL,
+                 weight_decay = 1e-4,
+                 validation = NULL,
+                 patience = 10L,
+                 tolerance = 0.03,
+                 refit = TRUE,
                  loss = NULL,
                  huber_delta = 1,
                  reverse = TRUE,
@@ -37,11 +54,15 @@ lstm <- function(latent_dim = 16L,
                  aux_weight = 0.5,
                  device = "cpu") {
   check_loss_settings(loss, huber_delta)
-  check_training_settings(epochs, batch_size)
+  check_training_settings(epochs, batch_size, weight_decay, validation,
+                          patience, refit, tolerance)
   structure(
     list(latent_dim = latent_dim, hidden_dim = hidden_dim,
          n_layers = n_layers, epochs = epochs, lr = lr, dropout = dropout,
-         batch_size = batch_size, loss = loss, huber_delta = huber_delta,
+         batch_size = batch_size, weight_decay = weight_decay,
+         validation = validation, patience = patience,
+         tolerance = tolerance, refit = refit,
+         loss = loss, huber_delta = huber_delta,
          reverse = reverse, aux_outcome = aux_outcome,
          aux_weight = aux_weight, device = device),
     class = c("settings_lstm", "settings_model", "settings")
@@ -68,21 +89,43 @@ check_loss_settings <- function(loss, huber_delta) {
 
 #' Check training settings
 #'
-#' @param epochs,batch_size See [lstm()].
+#' @param epochs,batch_size,weight_decay,validation,patience,refit,tolerance
+#'   See [lstm()].
 #' @return `NULL`, invisibly; errors otherwise.
 #' @keywords internal
-check_training_settings <- function(epochs, batch_size) {
-  is_count <- function(value) {
-    is.null(value) ||
-      (is.numeric(value) && length(value) == 1L && !is.na(value) &&
-         value >= 1 && value == round(value))
+check_training_settings <- function(epochs, batch_size, weight_decay = 0,
+                                    validation = NULL, patience = 1L,
+                                    refit = TRUE, tolerance = 0) {
+  is_number <- function(value) {
+    is.numeric(value) && length(value) == 1L && !is.na(value)
   }
-  if (!is_count(epochs)) {
+  is_count <- function(value) {
+    is_number(value) && value >= 1 && value == round(value)
+  }
+  if (!is.null(epochs) && !is_count(epochs)) {
     stop("`epochs` must be NULL or a positive whole number.", call. = FALSE)
   }
-  if (!is_count(batch_size)) {
+  if (!is.null(batch_size) && !is_count(batch_size)) {
     stop("`batch_size` must be NULL or a positive whole number.",
          call. = FALSE)
+  }
+  if (!is_number(weight_decay) || weight_decay < 0) {
+    stop("`weight_decay` must be a single non-negative number.",
+         call. = FALSE)
+  }
+  if (!is.null(validation) &&
+      !(is_number(validation) && validation >= 0 && validation < 1)) {
+    stop("`validation` must be NULL or a share from 0 to below 1.",
+         call. = FALSE)
+  }
+  if (!is_count(patience)) {
+    stop("`patience` must be a positive whole number.", call. = FALSE)
+  }
+  if (!isTRUE(refit) && !isFALSE(refit)) {
+    stop("`refit` must be TRUE or FALSE.", call. = FALSE)
+  }
+  if (!is_number(tolerance) || tolerance < 0 || tolerance >= 1) {
+    stop("`tolerance` must be a number from 0 to below 1.", call. = FALSE)
   }
   invisible(NULL)
 }

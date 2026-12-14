@@ -8,14 +8,22 @@ feedforward <- function(latent_dim = 8L,
                         lr = 1e-3,
                         dropout = 0.2,
                         batch_size = NULL,
+                        weight_decay = 1e-4,
+                        validation = NULL,
+                        patience = 10L,
+                        tolerance = 0.03,
+                        refit = TRUE,
                         loss = NULL,
                         huber_delta = 1,
                         device = "cpu") {
   check_loss_settings(loss, huber_delta)
-  check_training_settings(epochs, batch_size)
+  check_training_settings(epochs, batch_size, weight_decay, validation,
+                          patience, refit, tolerance)
   structure(
     list(latent_dim = latent_dim, hidden = hidden, epochs = epochs, lr = lr,
-         dropout = dropout, batch_size = batch_size, loss = loss,
+         dropout = dropout, batch_size = batch_size,
+         weight_decay = weight_decay, validation = validation,
+         patience = patience, tolerance = tolerance, refit = refit, loss = loss,
          huber_delta = huber_delta, device = device),
     class = c("settings_feedforward", "settings_model", "settings")
   )
