@@ -21,6 +21,8 @@ autoencoder(
   residuals = NULL,
   max_levels = 7L,
   model = lstm(),
+  cross_fit = FALSE,
+  site_folds = NULL,
   n_runs = 1L,
   seed = NULL,
   verbose = TRUE
@@ -94,6 +96,12 @@ named by attribute, overriding the defaults of the data types, see
 
 \item{model}{Model settings from \code{lstm()} (default) or \code{feedforward()},
 see section Models.}
+
+\item{cross_fit}{Fit one model per fold of sites and score every site
+with the model that did not see it, see section Cross-fitting.}
+
+\item{site_folds}{Number of folds of sites; \code{NULL} derives it from the
+number of sites, see section Cross-fitting.}
 
 \item{n_runs}{Number of fits with different seeds to ensemble;
 \code{predict()} averages their predictions.}
@@ -281,6 +289,25 @@ participants in \code{training}. \code{plot()} draws the loss per epoch of each
 run on the training participants and, with early stopping, on the
 held-out participants, with the best epoch marked; the training loss is
 averaged over the batches of an epoch, with dropout.
+}
+
+\section{Cross-fitting}{
+
+With \code{cross_fit = TRUE}, sites are split into \code{site_folds} folds of
+similar numbers of participants and one model per fold is trained on the
+other folds; every site is predicted and scored by the model that did
+not see it, new sites by the average of all fold models. Left \code{NULL},
+\code{site_folds} is 5, one site per fold below 10 sites, and below 4 sites
+the model is fitted without cross-fitting.
+
+The fold models are trained together. After every epoch, each
+participant's loss under the model of its own fold is computed; training
+stops after \code{patience} epochs in which their mean did not fall by more
+than one standard error, and all fold models keep the weights of the
+earliest epoch within one standard error of the lowest mean (the
+one-standard-error rule). \code{validation}, \code{tolerance} and \code{refit} are not
+used. \code{plot()} draws the mean out-of-fold loss with a band of one
+standard error.
 }
 
 \examples{

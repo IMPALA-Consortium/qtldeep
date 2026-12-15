@@ -55,6 +55,27 @@ build_loss_map <- function(loss, attributes, huber_delta, types = NULL) {
 masked_loss <- function(yhat, y, mask, loss_map, huber_delta = 1,
                         column_attribute = seq_along(loss_map)) {
   # See ADR-0012, ADR-0014, ADR-0016 and ADR-0017.
+  terms <- loss_terms(yhat, y, mask, loss_map, huber_delta, column_attribute)
+  dims <- seq_len(y$dim() - 1L)
+  observed <- terms$observed$sum(dim = dims)
+  per_term <- (terms$value * terms$observed)$sum(dim = dims) /
+    observed$clamp(min = 1)
+  has_observed <- (observed > 0)$to(dtype = per_term$dtype)
+  (per_term * has_observed)$sum() / has_observed$sum()$clamp(min = 1)
+}
+
+#' Loss of every observed cell
+#'
+#' Elementwise losses as described in [masked_loss()]. A nominal attribute
+#' gets its cross-entropy in its first level column and no loss in the
+#' others, so every attribute has exactly one term column.
+#'
+#' @inheritParams masked_loss
+#' @return A list with tensors `value` and `observed` of the shape of `y`;
+#'   `observed` is 1 for the observed cells of term columns.
+#' @keywords internal
+loss_terms <- function(yhat, y, mask, loss_map, huber_delta = 1,
+                       column_attribute = seq_along(loss_map)) {
   column_loss <- unname(loss_map)[column_attribute]
   is_loss <- function(name) {
     torch::torch_tensor(column_loss == name, dtype = torch::torch_bool(),
@@ -67,22 +88,12 @@ masked_loss <- function(yhat, y, mask, loss_map, huber_delta = 1,
                               2 * huber_delta * absolute - huber_delta^2)
   bce <- torch::nnf_binary_cross_entropy_with_logits(yhat, y,
                                                      reduction = "none")
-  elementwise <- torch::torch_where(is_loss("huber"), huber, squared)
-  elementwise <- torch::torch_where(is_loss("bce"), bce, elementwise)
+  value <- torch::torch_where(is_loss("huber"), huber, squared)
+  value <- torch::torch_where(is_loss("bce"), bce, value)
   # Clamping keeps exp() finite in the columns where the branch is unused.
-  elementwise <- torch::torch_where(is_loss("poisson"),
-                                    yhat$clamp(max = 20)$exp() - y * yhat,
-                                    elementwise)
-  single <- torch::torch_tensor(1 * (column_loss != "cross_entropy"),
-                                dtype = mask$dtype, device = y$device)
-  single_mask <- mask * single
-  dims <- seq_len(y$dim() - 1L)
-  observed <- single_mask$sum(dim = dims)
-  per_column <- (elementwise * single_mask)$sum(dim = dims) /
-    observed$clamp(min = 1)
-  has_observed <- (observed > 0)$to(dtype = per_column$dtype)
-  total <- (per_column * has_observed)$sum()
-  n_attributes <- has_observed$sum()
+  value <- torch::torch_where(is_loss("poisson"),
+                              yhat$clamp(max = 20)$exp() - y * yhat, value)
+  is_term <- column_loss != "cross_entropy"
   nominal <- unique(column_attribute[column_loss == "cross_entropy"])
   as_index <- function(i) {
     torch::torch_tensor(i, dtype = torch::torch_long(), device = y$device)
@@ -93,14 +104,47 @@ masked_loss <- function(yhat, y, mask, loss_map, huber_delta = 1,
     level_yhat <- yhat$index_select(-1L, as_index(level_columns))
     cross_entropy <- -(level_y * torch::nnf_log_softmax(level_yhat, dim = -1L))$
       sum(dim = -1L)
-    level_mask <- mask$index_select(-1L, as_index(level_columns[1L]))$
-      squeeze(-1L)
-    n_observed <- level_mask$sum()
-    total <- total + (cross_entropy * level_mask)$sum() /
-      n_observed$clamp(min = 1)
-    n_attributes <- n_attributes + (n_observed > 0)$to(dtype = total$dtype)
+    first <- torch::torch_tensor(seq_along(column_loss) == level_columns[1L],
+                                 dtype = torch::torch_bool(),
+                                 device = y$device)
+    value <- torch::torch_where(first, cross_entropy$unsqueeze(-1L), value)
+    is_term[level_columns[1L]] <- TRUE
   }
-  total / n_attributes$clamp(min = 1)
+  term <- torch::torch_tensor(1 * is_term, dtype = mask$dtype,
+                              device = y$device)
+  list(value = value, observed = mask * term)
+}
+
+#' Reconstruction loss per participant
+#'
+#' Averages the loss terms of each participant over its observed cells per
+#' attribute, then over the attributes it has observed, as [masked_loss()]
+#' does for all participants together.
+#'
+#' @inheritParams masked_loss
+#' @param participant Participant of every row of a (rows, columns) tensor;
+#'   `NULL` for (participants, visits, columns) tensors.
+#' @return A numeric vector with one loss per participant.
+#' @keywords internal
+participant_loss <- function(yhat, y, mask, loss_map, huber_delta = 1,
+                             column_attribute = seq_along(loss_map),
+                             participant = NULL) {
+  terms <- loss_terms(yhat, y, mask, loss_map, huber_delta, column_attribute)
+  weighted <- terms$value * terms$observed
+  observed <- terms$observed
+  if (is.null(participant)) {
+    weighted <- weighted$sum(dim = 2L)
+    observed <- observed$sum(dim = 2L)
+  }
+  weighted <- as.matrix(weighted$detach()$cpu())
+  observed <- as.matrix(observed$cpu())
+  if (!is.null(participant)) {
+    weighted <- rowsum(weighted, participant, reorder = FALSE)
+    observed <- rowsum(observed, participant, reorder = FALSE)
+  }
+  per_term <- weighted / pmax(observed, 1)
+  has_observed <- observed > 0
+  rowSums(per_term * has_observed) / pmax(rowSums(has_observed), 1)
 }
 
 ae_net <- torch::nn_module(
@@ -193,16 +237,37 @@ ae_fit <- function(prepared,
                    seed = NULL,
                    verbose = TRUE) {
   check_torch_backend()
+  if (!is.null(seed)) {
+    set.seed(seed)
+    torch::torch_manual_seed(seed)
+  }
+  trainer <- ae_trainer(prepared, attributes, latent_dim, hidden, lr,
+                        dropout, batch_size, weight_decay, loss, huber_delta,
+                        device)
+  training <- train_with_early_stopping(trainer, holdout, epochs, patience,
+                                        tolerance, verbose)
+  trainer$finish(training)
+}
+
+#' Trainer of a feed-forward autoencoder
+#'
+#' Builds the network and returns functions that train and evaluate it on
+#' given participants, so one or several networks can be trained by the
+#' same loop, see [train_with_early_stopping()] and [cross_fit()].
+#'
+#' @inheritParams ae_fit
+#' @return A list with `n_units` (participants), `net`, `train_epoch(units)`
+#'   (mean batch loss), `loss(units)` (pooled loss), `participant_loss(units)`
+#'   (one loss per participant, in the order of `sort(units)`) and
+#'   `finish(training)` (the fitted `qtldeep_ae`).
+#' @keywords internal
+ae_trainer <- function(prepared, attributes, latent_dim, hidden, lr, dropout,
+                       batch_size, weight_decay, loss, huber_delta, device) {
   x <- prepared$rows
   p <- ncol(x)
   attributes <- attributes %||% names(prepared$types)
   loss_map <- build_loss_map(loss, attributes, huber_delta, prepared$types)
   column_attribute <- match(unname(prepared$columns), attributes)
-  if (!is.null(seed)) {
-    set.seed(seed)
-    torch::torch_manual_seed(seed)
-  }
-
   input <- ae_input(prepared, device)
   net <- ae_net(input$size(2L), p, as.integer(latent_dim),
                 as.integer(hidden), dropout)
@@ -212,65 +277,59 @@ ae_fit <- function(prepared,
   mt <- torch::torch_tensor(prepared$rows_mask, dtype = torch::torch_float(),
                             device = device)
   participant <- rep(seq_along(prepared$lengths), prepared$lengths)
-  held_out <- if (is.null(holdout)) logical(nrow(x)) else
-    holdout[participant]
-  train_rows <- which(!held_out)
-  validation_rows <- which(held_out)
-  n <- length(train_rows)
-  history <- numeric(0)
-  validation_history <- numeric(0)
-  candidates <- list()
-
-  # Manual minibatch loop (rather than a torch dataloader) keeps shuffling
-  # on the R side, which is what makes runs reproducible from `seed`.
-  for (epoch in seq_len(epochs)) {
-    net$train()
-    perm <- train_rows[sample(n)]
-    epoch_loss <- 0
-    n_batches <- ceiling(n / batch_size)
-    for (b in seq_len(n_batches)) {
-      idx <- perm[((b - 1L) * batch_size + 1L):min(b * batch_size, n)]
-      opt$zero_grad()
-      yhat <- net(input[idx, , drop = FALSE])
-      l <- masked_loss(yhat, xt[idx, , drop = FALSE], mt[idx, , drop = FALSE],
-                       loss_map, huber_delta, column_attribute)
-      l$backward()
-      opt$step()
-      epoch_loss <- epoch_loss + l$item()
-    }
-    history[epoch] <- epoch_loss / n_batches
-    if (verbose && (epoch == 1L || epoch %% max(1L, epochs %/% 10L) == 0L)) {
-      message(sprintf("epoch %d/%d - loss %.4f", epoch, epochs,
-                      history[epoch]))
-    }
-    if (length(validation_rows) > 0L) {
-      net$eval()
-      torch::with_no_grad({
-        validation_history[epoch] <- masked_loss(
-          net(input[validation_rows, , drop = FALSE]),
-          xt[validation_rows, , drop = FALSE],
-          mt[validation_rows, , drop = FALSE], loss_map, huber_delta,
-          column_attribute
-        )$item()
-      })
-      candidates <- keep_near_best(candidates, net, validation_history,
-                                   tolerance)
-      if (!is.null(early_stop_epoch(validation_history, patience,
-                                    tolerance))) break
-    }
-  }
-  training <- training_record(history, validation_history, tolerance)
-  if (length(candidates) > 0L) {
-    net$load_state_dict(candidates[[as.character(training$best_epoch)]])
+  rows_of <- function(units) which(participant %in% units)
+  evaluate <- function(rows, per_participant) {
+    net$eval()
+    torch::with_no_grad({
+      yhat <- net(input[rows, , drop = FALSE])
+      if (per_participant) {
+        participant_loss(yhat, xt[rows, , drop = FALSE],
+                         mt[rows, , drop = FALSE], loss_map, huber_delta,
+                         column_attribute, participant = participant[rows])
+      } else {
+        masked_loss(yhat, xt[rows, , drop = FALSE], mt[rows, , drop = FALSE],
+                    loss_map, huber_delta, column_attribute)$item()
+      }
+    })
   }
 
-  validate_qtldeep_ae(new_qtldeep_ae(
-    list(model = net, p = p, attributes = attributes,
-         columns = names(prepared$columns),
-         latent_dim = latent_dim, hidden = hidden, loss_map = loss_map,
-         huber_delta = huber_delta, history = history, training = training,
-         device = device)
-  ))
+  list(
+    n_units = length(prepared$lengths),
+    net = net,
+    train_epoch = function(units) {
+      rows <- rows_of(units)
+      n <- length(rows)
+      net$train()
+      # Manual minibatch loop (rather than a torch dataloader) keeps
+      # shuffling on the R side, which makes runs reproducible from `seed`.
+      perm <- rows[sample(n)]
+      epoch_loss <- 0
+      n_batches <- ceiling(n / batch_size)
+      for (b in seq_len(n_batches)) {
+        idx <- perm[((b - 1L) * batch_size + 1L):min(b * batch_size, n)]
+        opt$zero_grad()
+        yhat <- net(input[idx, , drop = FALSE])
+        l <- masked_loss(yhat, xt[idx, , drop = FALSE],
+                         mt[idx, , drop = FALSE], loss_map, huber_delta,
+                         column_attribute)
+        l$backward()
+        opt$step()
+        epoch_loss <- epoch_loss + l$item()
+      }
+      epoch_loss / n_batches
+    },
+    loss = function(units) evaluate(rows_of(units), FALSE),
+    participant_loss = function(units) evaluate(rows_of(units), TRUE),
+    finish = function(training) {
+      validate_qtldeep_ae(new_qtldeep_ae(
+        list(model = net, p = p, attributes = attributes,
+             columns = names(prepared$columns),
+             latent_dim = latent_dim, hidden = hidden, loss_map = loss_map,
+             huber_delta = huber_delta, history = training$loss,
+             training = training, device = device)
+      ))
+    }
+  )
 }
 
 #' Network input of the feed-forward autoencoder
