@@ -1,6 +1,3 @@
-```{r clindata-load, child = "_clindata-load.md"}
-```
-
 ## 2. Inject known anomalies
 
 We add two kinds of site-level anomalies, so we know what should be found:

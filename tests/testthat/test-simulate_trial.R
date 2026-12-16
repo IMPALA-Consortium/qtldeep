@@ -41,3 +41,39 @@ test_that("simulated counts are given per visit or cumulatively", {
   expect_equal(cumulative_type, "cumulative_count")
 })
 
+test_that("sites can enroll different numbers of subjects", {
+  sizes <- c(2L, 5L, 1L)
+  sim <- simulate_trial(n_sites = 3L, subjects_per_site = sizes,
+                        n_visits = 2L, seed = 5)
+  subjects_per_site <- sim$data %>%
+    distinct(site_id, subject_id) %>%
+    count(site_id) %>%
+    pull(n)
+  expect_equal(subjects_per_site, sizes)
+  expect_error(simulate_trial(n_sites = 3L, subjects_per_site = c(2L, 3L)),
+               "one per site")
+  expect_error(simulate_trial(n_sites = 3L, subjects_per_site = 0L),
+               "at least 1")
+})
+
+test_that("dropout ends the visits of some subjects early", {
+  sim_complete <- simulate_trial(n_sites = 4L, subjects_per_site = 10L,
+                                 n_visits = 6L, seed = 6)
+  sim_dropout <- simulate_trial(n_sites = 4L, subjects_per_site = 10L,
+                                n_visits = 6L, dropout = 0.2, seed = 6)
+  visits_complete <- sim_complete$data %>%
+    count(subject_id) %>%
+    pull(n)
+  visits_dropout <- sim_dropout$data %>%
+    count(subject_id) %>%
+    pull(n)
+  expect_true(all(visits_complete == 6L))
+  expect_true(any(visits_dropout < 6L))
+  expect_true(all(visits_dropout >= 1L))
+  last_visits <- sim_dropout$data %>%
+    summarise(gapless = all(visit == seq_along(visit)), .by = subject_id) %>%
+    pull(gapless)
+  expect_true(all(last_visits))
+  expect_error(simulate_trial(dropout = 1), "below 1")
+})
+

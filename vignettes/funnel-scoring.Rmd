@@ -51,12 +51,14 @@ qtldeep scores predictions from **any** model this way:
   drill-down can tell under- from over-reporting.
 
 ```{r clindata-trial-interactive, include = FALSE, eval = FALSE}
-# Interactive use from the package root: run the shared data child.
-source(
-  knitr::purl("vignettes/_clindata-trial.md",
-              output = tempfile(fileext = ".R"), quiet = TRUE),
-  echo = TRUE
-)
+# Interactive use from the package root: run the shared data children.
+for (child in c("vignettes/_clindata-load.md", "vignettes/_clindata-trial.md")) {
+  source(knitr::purl(child, output = tempfile(fileext = ".R"), quiet = TRUE),
+         echo = TRUE)
+}
+```
+
+```{r clindata-load, child = "_clindata-load.md"}
 ```
 
 ```{r clindata-trial, child = "_clindata-trial.md"}
