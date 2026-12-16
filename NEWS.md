@@ -1,0 +1,52 @@
+# qtldeep 0.2.0
+
+## Scoring
+
+* `hsps()` scores observed values against predictions from any model:
+  visit-level deviation scores from direction-masked residuals, aggregated
+  to participants and sites, with a z-score per site and attribute.
+* Funnel scoring (default, `funnel()`): site and participant z-scores that
+  account for exposure and overdispersion, flagged at fixed limits
+  (-3, -2, 2, 3).
+* Empirical quantile scoring (`quantile_threshold()`), the method of the
+  reference paper, with optional cross-validated tuning of the tail
+  probability and rolling recalibration (`recalibrate_rolling()`).
+* Data types set how each attribute is transformed and scored
+  (`attribute_settings()`): continuous, skewed (log scale), counts per
+  visit (Poisson residuals), cumulative counts, binary, nominal (Brier) and
+  ordinal attributes. Transformation and scoring method can be overridden
+  per attribute.
+* Missing values are left missing; a visit is scored on its observed
+  attributes.
+* Scores keep summaries and residuals only and reference the data by name;
+  `as.data.frame()` recomputes visit-level scores and contributions.
+* `inspect()` drills down from a site or participant to its participants or
+  visits and attributes.
+* `plot()` draws site and participant funnels, attribute funnels,
+  participant trajectories, cumulative counts with expected values, and
+  alluvial plots of categorical attributes.
+
+## Models
+
+* `autoencoder()` fits a feed-forward (`feedforward()`) or LSTM (`lstm()`)
+  autoencoder, optionally as an ensemble of runs; `predict()` returns
+  expected values on the data scale and `score()` scores them with
+  `hsps()`.
+* Losses per data type: Huber or squared error, Poisson for counts, binary
+  cross-entropy and cross-entropy over levels; overridable per attribute.
+* Data preparation is learned from the training data and reused for new
+  data; models use the days since the first and previous visit.
+* Epochs and batch size are derived from the size of the data unless set.
+* Training is regularized by default with weight decay and early stopping
+  on held-out participants, followed by a refit on all participants.
+* Optional leave-site-out cross-fitting (`autoencoder(cross_fit = TRUE)`):
+  every site is scored by a model that was not trained on it, with
+  training stopped by the one-standard-error rule.
+
+
+## Documentation
+
+* Vignettes on funnel scoring, empirical quantile scoring, categorical
+  attributes, model training and the overall workflow.
+* Whether the autoencoders detect anomalies better than simple baselines,
+  such as the study mean at each visit, has not been shown yet.

@@ -8,9 +8,15 @@ vignette: >
 ---
 
 ```{r setup, include = FALSE}
+run <- torch::torch_is_installed()
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
-                      fig.height = 6)
+                      fig.height = 6, eval = run)
 library(qtldeep)
+```
+
+```{r not-run, eval = !run, echo = FALSE, results = "asis"}
+cat("> This vignette needs the torch backend (`torch::install_torch()`);",
+    "code is shown but not run.\n")
 ```
 
 This vignette reproduces a simulated case study: a trial with an injected
@@ -29,48 +35,65 @@ sim
 ```
 
 Three of the 24 sites under-report their count and binary attributes
-(e.g. adverse events). The framework must flag them without any parametric
+(e.g. adverse events). Counts are cumulative per participant and the binary
+attribute is logical, so it is modelled and scored as a binary attribute.
+The framework must flag them without any parametric
 assumption.
 
-## 2. Run the monitoring pipeline
+## 2. Fit the autoencoder and score
 
-`monitor()` prepares per-subject sequences, fits the LSTM autoencoder,
-computes direction-masked visit-level deviation scores (Eq. 1-3), aggregates
-them to patients and sites (Eq. 4-5), calibrates the threshold (Eq. 6-7) and
-flags sites (Eq. 8). Here we declare the count and binary attributes as
-under-reporting risks, so only negative residuals contribute for them.
+`autoencoder()` orders each participant's visits by study day (`time`),
+prepares per-participant sequences and fits the LSTM
+autoencoder; it returns the model only. `score()` predicts with the model,
+computes direction-masked visit-level deviation scores (Eq. 1-3) and, with
+`method = quantile_threshold()`, aggregates them to patients and sites
+(Eq. 4-5),
+calibrates the threshold (Eq. 6-7) and flags sites (Eq. 8). Here we declare
+the count and binary attributes as under-reporting risks, so only negative
+residuals contribute for them.
 
-```{r monitor, results = "hide"}
-mon <- monitor(
-  sim$data,
+This vignette follows the paper's empirical quantile scoring, explained
+step by step in `vignette("ecdf-scoring")`. The default
+funnel scoring, which corrects for site size, is shown in
+`vignette("funnel-scoring")`.
+
+```{r fit, results = "hide"}
+trial <- sim$data
+# epochs reduced from the default derived from the data to shorten runtime
+m <- autoencoder(
+  trial,
+  time = "day",
   attributes = sim$attributes$name,
-  directions = c(rep("two-sided", 4), "under", "under"),
-  weight = "variance",
-  labels = sim$site_labels,
   n_runs = 3, seed = 123,
-  model_args = list(epochs = 15, latent_dim = 8, hidden_dim = 16)
+  model = lstm(epochs = 15, latent_dim = 8, hidden_dim = 16)
 )
 ```
 
-```{r monitor-print}
-mon
+```{r score}
+m
+scr <- score(m,
+             directions = c(rep("two-sided", 4), "under", "under"),
+             method = quantile_threshold(labels = sim$site_labels))
+scr
 ```
 
 Because true labels were supplied, the tail probability `q*` was tuned by
 five-fold cross-validation to maximize the F1 score.
 
-```{r monitor-plot}
-plot(mon)
+```{r score-plot}
+plot(scr)
 ```
 
-## 3. Drill down on a flagged site
+## 3. Inspect a flagged site
 
-The drill-down traces the alert to the contributing patients, visits and
-attributes, reporting the risk direction that drove each contribution.
+`inspect()` traces the alert to the contributing patients and attributes.
+For ECDF scores it ranks patients by their `g1` score and attributes by
+their share of the deviation relative to the study. It works from the
+residuals stored with the scores, so no data is needed.
 
 ```{r drilldown, fig.height = 4}
-flagged <- mon$flags$site_id[mon$flags$flagged][1]
-dd <- drill_down(mon, site_id = flagged)
+flagged <- scr$flags$site_id[scr$flags$flagged][1]
+dd <- inspect(scr, site_id = flagged)
 dd
 plot(dd)
 ```
@@ -81,9 +104,9 @@ As adjudicated-clean data accrue, the threshold can be recalibrated on a
 rolling window while down-weighting historical scores:
 
 ```{r recalibrate}
-scores <- stats::setNames(mon$site_scores$E_site, mon$site_scores$site_id)
+scores <- stats::setNames(scr$site_scores$E_site, scr$site_scores$site_id)
 new_scores <- scores[1:12] * 1.1   # pretend: freshly adjudicated window
-thr_new <- recalibrate_rolling(scores, new_scores, q = mon$threshold$q,
+thr_new <- recalibrate_rolling(scores, new_scores, q = scr$threshold$q,
                                prior_weight = 0.5)
 thr_new
 ```
@@ -94,6 +117,7 @@ thr_new
 a global z-score baseline against the true site labels:
 
 ```{r benchmark}
+# fewer epochs than the default to shorten runtime
 benchmark(sim, methods = c("lstm_ae", "ae", "zscore"), q = 0.9,
           directions = c(rep("two-sided", 4), "under", "under"),
           model_args = list(lstm_ae = list(epochs = 15, hidden_dim = 16,

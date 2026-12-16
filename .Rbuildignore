@@ -3,4 +3,18 @@
 ^\.cursor$
 ^data-raw$
 ^README\.md$
+^README\.Rmd$
 ^paper-summary\.md$
+^_pkgdown\.yml$
+^docs$
+^pkgdown$
+^\.github$
+^ideation\.md$
+^Takeda Paper\.pdf$
+^\.Rhistory$
+^\.quarto$
+^adr$
+^\.covrignore$
+^AGENTS\.md$
+^CLAUDE\.md$
+^inst/slides$
