@@ -9,7 +9,8 @@
 #' gradual drift or abrupt shifts, enabling benchmark evaluations.
 #'
 #' @param n_sites Number of investigator sites.
-#' @param subjects_per_site Number of subjects enrolled per site.
+#' @param subjects_per_site Number of subjects enrolled per site: one number
+#'   for all sites or one per site.
 #' @param n_visits Number of scheduled visits per subject.
 #' @param p_cont,p_count,p_binary Number of continuous, count and binary
 #'   attributes.
@@ -22,6 +23,9 @@
 #' @param rho Within-subject temporal correlation of continuous attributes.
 #' @param counts Give counts `"cumulative"`ly per subject (default) or
 #'   `"per_visit"`.
+#' @param dropout Probability that a subject leaves the trial at each visit
+#'   after the first; the remaining visits are not recorded. 0 (default)
+#'   keeps all visits.
 #' @param seed Optional random seed.
 #'
 #' @return An object of class `qtldeep_sim`: a list with `data` (data frame:
@@ -42,9 +46,23 @@ simulate_trial <- function(n_sites = 20L,
                            effect_size = 2,
                            rho = 0.4,
                            counts = c("cumulative", "per_visit"),
+                           dropout = 0,
                            seed = NULL) {
   anomaly <- match.arg(anomaly)
   counts <- match.arg(counts)
+  if (!(length(subjects_per_site) %in% c(1L, n_sites)) ||
+      !is.numeric(subjects_per_site) || anyNA(subjects_per_site) ||
+      any(subjects_per_site < 1) ||
+      any(subjects_per_site != round(subjects_per_site))) {
+    stop("`subjects_per_site` must be one whole number of at least 1 or ",
+         "one per site.", call. = FALSE)
+  }
+  if (!(is.numeric(dropout) && length(dropout) == 1L && !is.na(dropout) &&
+        dropout >= 0 && dropout < 1)) {
+    stop("`dropout` must be a probability of at least 0 and below 1.",
+         call. = FALSE)
+  }
+  subjects_per_site <- rep_len(as.integer(subjects_per_site), n_sites)
   if (!is.null(seed)) set.seed(seed)
 
   site_ids <- sprintf("S%03d", seq_len(n_sites))
@@ -57,13 +75,14 @@ simulate_trial <- function(n_sites = 20L,
   lambda0 <- stats::runif(p_count, 1, 3)
   p0 <- stats::runif(p_binary, 0.05, 0.20)
 
-  rows <- vector("list", n_sites * subjects_per_site)
+  rows <- vector("list", sum(subjects_per_site))
   k <- 0L
-  for (s in site_ids) {
+  for (site in seq_along(site_ids)) {
+    s <- site_ids[site]
     site_eff <- stats::rnorm(p_cont, 0, 0.3)
     site_count_eff <- stats::rnorm(p_count, 0, 0.2)
     is_anom <- s %in% anom_sites
-    for (subj in seq_len(subjects_per_site)) {
+    for (subj in seq_len(subjects_per_site[site])) {
       k <- k + 1L
       subj_eff <- stats::rnorm(p_cont, 0, 0.5)
       # Stationary AR(1) latent trajectory per continuous attribute: the
@@ -144,6 +163,11 @@ simulate_trial <- function(n_sites = 20L,
       )
       names(df) <- c("site_id", "subject_id", "visit", "day",
                      cont_names, count_names, bin_names)
+      # Drawn only with dropout, so the default keeps earlier simulations.
+      if (dropout > 0 && n_visits > 1L) {
+        leaves <- stats::runif(n_visits - 1L) < dropout
+        if (any(leaves)) df <- df[seq_len(which(leaves)[1L]), , drop = FALSE]
+      }
       rows[[k]] <- df
     }
   }

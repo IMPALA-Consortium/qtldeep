@@ -82,6 +82,23 @@
 #' held-out participants, with the best epoch marked; the training loss is
 #' averaged over the batches of an epoch, with dropout.
 #'
+#' @section Cross-fitting:
+#' With `cross_fit = TRUE`, sites are split into `site_folds` folds of
+#' similar numbers of participants and one model per fold is trained on the
+#' other folds; every site is predicted and scored by the model that did
+#' not see it, new sites by the average of all fold models. Left `NULL`,
+#' `site_folds` is 5, one site per fold below 10 sites, and below 4 sites
+#' the model is fitted without cross-fitting.
+#'
+#' The fold models are trained together. After every epoch, each
+#' participant's loss under the model of its own fold is computed; training
+#' stops after `patience` epochs in which their mean did not fall by more
+#' than one standard error, and all fold models keep the weights of the
+#' earliest epoch within one standard error of the lowest mean (the
+#' one-standard-error rule). `validation`, `tolerance` and `refit` are not
+#' used. `plot()` draws the mean out-of-fold loss with a band of one
+#' standard error.
+#'
 #' @param data Data frame with one row per participant and visit, see
 #'   section Data.
 #' @inheritParams shared-params
@@ -98,6 +115,10 @@
 #' @param max_levels Largest number of levels of a nominal attribute.
 #' @param model Model settings from `lstm()` (default) or `feedforward()`,
 #'   see section Models.
+#' @param cross_fit Fit one model per fold of sites and score every site
+#'   with the model that did not see it, see section Cross-fitting.
+#' @param site_folds Number of folds of sites; `NULL` derives it from the
+#'   number of sites, see section Cross-fitting.
 #' @param n_runs Number of fits with different seeds to ensemble;
 #'   `predict()` averages their predictions.
 #' @param seed Optional random seed; run `r` of an ensemble uses
@@ -168,17 +189,29 @@ autoencoder <- function(data,
                         residuals = NULL,
                         max_levels = 7L,
                         model = lstm(),
+                        cross_fit = FALSE,
+                        site_folds = NULL,
                         n_runs = 1L,
                         seed = NULL,
                         verbose = TRUE) {
-  # See ADR-0009, ADR-0011, ADR-0012, ADR-0014, ADR-0016, ADR-0017, ADR-0018
-  # and ADR-0019.
+  # See ADR-0009, ADR-0011, ADR-0012, ADR-0014, ADR-0016, ADR-0017, ADR-0018,
+  # ADR-0019 and ADR-0020.
   if (missing(time)) {
     stop("`time` is required: the column with the visit date or study day.",
          call. = FALSE)
   }
   if (!inherits(model, "settings_model")) {
     stop("`model` must be lstm() or feedforward().", call. = FALSE)
+  }
+  if (!isTRUE(cross_fit) && !isFALSE(cross_fit)) {
+    stop("`cross_fit` must be TRUE or FALSE.", call. = FALSE)
+  }
+  if (!is.null(site_folds) &&
+      !(is.numeric(site_folds) && length(site_folds) == 1L &&
+          !is.na(site_folds) && site_folds >= 2 &&
+          site_folds == round(site_folds))) {
+    stop("`site_folds` must be NULL or a whole number of at least 2.",
+         call. = FALSE)
   }
 
   keys <- c(site_id = site_id, subject_id = subject_id, visit = visit)
@@ -205,6 +238,16 @@ autoencoder <- function(data,
   }
 
   n_runs <- max(1L, as.integer(n_runs))
+  folds <- 0L
+  if (cross_fit) {
+    folds <- derive_site_folds(length(unique(prepared$ids$site_id)),
+                               site_folds)
+    if (folds == 0L) {
+      message("Fewer than 4 sites: fitted without cross-fitting.")
+    } else if (verbose) {
+      message("Cross-fitting with ", folds, " folds of sites")
+    }
+  }
   fitter <- if (is_lstm) lstm_ae_fit else ae_fit
   fit_settings <- unclass(model)[setdiff(names(model),
                                          c("epochs", "validation", "refit"))]
@@ -215,11 +258,28 @@ autoencoder <- function(data,
       fit_settings
     ))
   }
+  trainer_fun <- if (is_lstm) lstm_ae_trainer else ae_trainer
+  trainer_settings <- unclass(model)[intersect(names(model),
+                                               names(formals(trainer_fun)))]
+  make_trainer <- function() {
+    do.call(trainer_fun, c(list(prepared = prepared,
+                                attributes = attributes),
+                           trainer_settings))
+  }
   models <- vector("list", n_runs)
   for (r in seq_len(n_runs)) {
     if (verbose && n_runs > 1L) message("--- ensemble run ", r, "/", n_runs)
     run_seed <- if (!is.null(seed)) seed + r - 1L
     if (!is.null(run_seed)) set.seed(run_seed)
+    if (folds > 0L) {
+      check_torch_backend()
+      if (!is.null(run_seed)) torch::torch_manual_seed(run_seed)
+      site_fold <- assign_site_folds(prepared$ids$site_id, folds)
+      models[[r]] <- cross_fit(make_trainer, prepared$ids$site_id,
+                               site_fold, model$epochs, model$patience,
+                               verbose)
+      next
+    }
     holdout <- split_participants(prepared$ids$site_id, model$validation)
     m_run <- fit_run(holdout, model$epochs, run_seed)
     training <- m_run$training
@@ -237,6 +297,7 @@ autoencoder <- function(data,
   validate_qtldeep_autoencoder(new_qtldeep_autoencoder(list(
     models = models,
     model = model,
+    site_folds = folds,
     n_runs = n_runs,
     prep = prep,
     attributes = attributes,
@@ -291,9 +352,15 @@ print.qtldeep_autoencoder <- function(x, ...) {
   cat("  training: epochs", training[["epochs"]], "| batch size",
       training[["batch_size"]], "\n")
   runs <- lapply(x$models, `[[`, "training")
+  best <- vapply(runs, `[[`, numeric(1L), "best_epoch")
   n_held_out <- length(runs[[1L]]$holdout)
-  stopping <- if (n_held_out == 0L) "no early stopping" else {
-    best <- vapply(runs, `[[`, numeric(1L), "best_epoch")
+  stopping <- if (isTRUE(x$site_folds > 0L)) {
+    paste0("cross-fitting with ", x$site_folds, " folds of sites | best ",
+           "epoch ", paste(best, collapse = ", "), " of max ",
+           x$model$epochs, " (one-standard-error rule)")
+  } else if (n_held_out == 0L) {
+    "no early stopping"
+  } else {
     paste0("held out ", n_held_out, " participants | best epoch ",
            paste(best, collapse = ", "), " of max ", x$model$epochs,
            if (runs[[1L]]$refit) " | refit")
@@ -311,13 +378,26 @@ print.qtldeep_autoencoder <- function(x, ...) {
 plot.qtldeep_autoencoder <- function(x, ...) {
   runs <- lapply(seq_along(x$models), function(r) {
     training <- x$models[[r]]$training
+    if (inherits(x$models[[r]], "qtldeep_cross_fit")) {
+      epochs <- seq_along(training$mean_loss)
+      return(rbind(
+        data.frame(run = r, epoch = epochs,
+                   loss = rowMeans(training$train_loss),
+                   lower = NA_real_, upper = NA_real_, set = "training"),
+        data.frame(run = r, epoch = epochs, loss = training$mean_loss,
+                   lower = training$mean_loss - training$se,
+                   upper = training$mean_loss + training$se,
+                   set = "out-of-fold participants")
+      ))
+    }
     epochs <- seq_along(training$loss)
     losses <- data.frame(run = r, epoch = epochs, loss = training$loss,
+                         lower = NA_real_, upper = NA_real_,
                          set = "training")
     if (!is.null(training$validation_loss)) {
       losses <- rbind(losses, data.frame(
         run = r, epoch = epochs, loss = training$validation_loss,
-        set = "held-out participants"
+        lower = NA_real_, upper = NA_real_, set = "held-out participants"
       ))
     }
     losses
@@ -327,23 +407,35 @@ plot.qtldeep_autoencoder <- function(x, ...) {
     run = seq_along(x$models),
     epoch = vapply(x$models, function(m) m$training$best_epoch, numeric(1L))
   )
-  if (!any(losses$set == "held-out participants")) {
+  if (all(losses$set == "training")) {
     message("No participants were held out; only the training loss is ",
             "shown.")
   }
+  band <- losses[!is.na(losses$lower), , drop = FALSE]
   p <- ggplot2::ggplot(losses, ggplot2::aes(.data$epoch, .data$loss)) +
+    (if (nrow(band) > 0L) {
+      ggplot2::geom_ribbon(data = band,
+                           ggplot2::aes(ymin = .data$lower,
+                                        ymax = .data$upper),
+                           fill = "grey80")
+    }) +
     ggplot2::geom_line(ggplot2::aes(linetype = .data$set)) +
     ggplot2::geom_vline(data = best,
                         ggplot2::aes(xintercept = .data$epoch),
                         linetype = "dotted", colour = "firebrick") +
     ggplot2::scale_linetype_manual(
-      values = c(training = "solid", `held-out participants` = "dashed"),
+      values = c(training = "solid", `held-out participants` = "dashed",
+                 `out-of-fold participants` = "dashed"),
       name = NULL
     ) +
     ggplot2::theme_minimal() +
     ggplot2::theme(legend.position = "bottom") +
     ggplot2::labs(x = "Epoch", y = "Loss", title = "Training progress",
-                  subtitle = "Dotted line: best epoch")
+                  subtitle = if (nrow(band) > 0L) {
+                    "Dotted line: best epoch; band: one standard error"
+                  } else {
+                    "Dotted line: best epoch"
+                  })
   if (length(x$models) > 1L) {
     p <- p + ggplot2::facet_wrap(~run, labeller = ggplot2::label_both)
   }

@@ -3,6 +3,7 @@
 ^\.cursor$
 ^data-raw$
 ^README\.md$
+^README\.Rmd$
 ^paper-summary\.md$
 ^_pkgdown\.yml$
 ^docs$

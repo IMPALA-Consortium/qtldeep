@@ -16,13 +16,15 @@ simulate_trial(
   effect_size = 2,
   rho = 0.4,
   counts = c("cumulative", "per_visit"),
+  dropout = 0,
   seed = NULL
 )
 }
 \arguments{
 \item{n_sites}{Number of investigator sites.}
 
-\item{subjects_per_site}{Number of subjects enrolled per site.}
+\item{subjects_per_site}{Number of subjects enrolled per site: one number
+for all sites or one per site.}
 
 \item{n_visits}{Number of scheduled visits per subject.}
 
@@ -42,6 +44,10 @@ continuous attributes) or \code{"none"}.}
 
 \item{counts}{Give counts \code{"cumulative"}ly per subject (default) or
 \code{"per_visit"}.}
+
+\item{dropout}{Probability that a subject leaves the trial at each visit
+after the first; the remaining visits are not recorded. 0 (default)
+keeps all visits.}
 
 \item{seed}{Optional random seed.}
 }

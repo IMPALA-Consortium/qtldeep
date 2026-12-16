@@ -44,3 +44,24 @@ derive_model_settings <- function(model, n_units, n_participants = n_units) {
   if (length(derived) > 0L) attr(model, "derived") <- derived
   model
 }
+
+#' Number of folds of sites derived from the number of sites
+#'
+#' @param n_sites Number of sites.
+#' @param site_folds Number of folds set by the user, or `NULL`.
+#' @return The number of folds: `site_folds` if given, otherwise 5, one site
+#'   per fold below 10 sites, and 0 (no cross-fitting) below 4 sites.
+#' @keywords internal
+derive_site_folds <- function(n_sites, site_folds = NULL) {
+  # See ADR-0020.
+  if (!is.null(site_folds)) {
+    if (site_folds > n_sites) {
+      stop("`site_folds` (", site_folds, ") exceeds the number of sites (",
+           n_sites, ").", call. = FALSE)
+    }
+    return(as.integer(site_folds))
+  }
+  if (n_sites < 4L) return(0L)
+  if (n_sites < 10L) return(as.integer(n_sites))
+  5L
+}

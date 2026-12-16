@@ -129,3 +129,56 @@ training_record <- function(loss, validation_loss, tolerance = 0) {
     refit = FALSE
   )
 }
+
+#' Train one network with early stopping
+#'
+#' @param trainer A trainer from [ae_trainer()] or [lstm_ae_trainer()].
+#' @param holdout Optional logical vector, one value per participant, `TRUE`
+#'   for held-out participants.
+#' @param epochs Upper limit of epochs.
+#' @param patience,tolerance See [early_stop_epoch()].
+#' @param verbose Print training progress.
+#' @return The record of the training, see [training_record()]; the network
+#'   of `trainer` holds the weights of the best epoch.
+#' @keywords internal
+train_with_early_stopping <- function(trainer, holdout, epochs, patience,
+                                      tolerance, verbose) {
+  held_out <- if (is.null(holdout)) logical(trainer$n_units) else holdout
+  train_units <- which(!held_out)
+  validation_units <- which(held_out)
+  history <- numeric(0)
+  validation_history <- numeric(0)
+  candidates <- list()
+  for (epoch in seq_len(epochs)) {
+    history[epoch] <- trainer$train_epoch(train_units)
+    report_epoch(epoch, epochs, history[epoch], verbose)
+    if (length(validation_units) > 0L) {
+      validation_history[epoch] <- trainer$loss(validation_units)
+      candidates <- keep_near_best(candidates, trainer$net,
+                                   validation_history, tolerance)
+      if (!is.null(early_stop_epoch(validation_history, patience,
+                                    tolerance))) break
+    }
+  }
+  training <- training_record(history, validation_history, tolerance)
+  if (length(candidates) > 0L) {
+    trainer$net$load_state_dict(
+      candidates[[as.character(training$best_epoch)]]
+    )
+  }
+  training
+}
+
+#' Report training progress
+#'
+#' @param epoch,epochs Current epoch and upper limit.
+#' @param loss Loss of the epoch.
+#' @param verbose Print the progress.
+#' @return `NULL`, invisibly.
+#' @keywords internal
+report_epoch <- function(epoch, epochs, loss, verbose) {
+  if (verbose && (epoch == 1L || epoch %% max(1L, epochs %/% 10L) == 0L)) {
+    message(sprintf("epoch %d/%d - loss %.4f", epoch, epochs, loss))
+  }
+  invisible(NULL)
+}

@@ -1,116 +1,275 @@
+
+<!-- README.md is generated from README.Rmd. Please edit that file. -->
+
 # qtldeep
 
 <!-- badges: start -->
+
 [![R-CMD-check](https://github.com/IMPALA-Consortium/qtldeep/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/IMPALA-Consortium/qtldeep/actions/workflows/R-CMD-check.yaml)
 [![test-coverage](https://github.com/IMPALA-Consortium/qtldeep/actions/workflows/test-coverage.yaml/badge.svg)](https://github.com/IMPALA-Consortium/qtldeep/actions/workflows/test-coverage.yaml)
 [![pkgdown](https://github.com/IMPALA-Consortium/qtldeep/actions/workflows/pkgdown.yaml/badge.svg)](https://github.com/IMPALA-Consortium/qtldeep/actions/workflows/pkgdown.yaml)
 <!-- badges: end -->
 
-**Assumption-Agnostic Deep Learning Framework for Holistic Clinical Trial Monitoring**
+**Assumption-Agnostic Deep Learning Framework for Holistic Clinical
+Trial Monitoring**
 
-`qtldeep` implements a non-parametric, hierarchical anomaly-detection
-framework for centralized clinical trial monitoring, in the spirit of
-risk-based monitoring (ICH E6(R3)). It combines:
+`qtldeep` is an R implementation of the monitoring framework proposed by
+Yin, Wu and Lin (2026) in *Therapeutic Innovation & Regulatory Science*.
+The paper addresses centralized monitoring in the risk-based monitoring
+paradigm of ICH E6(R3): detecting systematic problems at trial sites,
+such as under-reported adverse events or drifting lab values, across
+many data types at once and without assuming a distribution for any of
+them. It proposes two components:
 
-1. **Hierarchical, non-parametric, multi-dimensional deviation scoring** —
-   visit-level residuals between observed values and model reconstructions
-   are direction-masked, weighted (identity / variance / Mahalanobis) and
-   condensed into a scalar score, then aggregated to patient and site levels
-   with robust operators (mean, trimmed mean, median, sum, max).
-2. **Deep learning prediction models** — a feed-forward autoencoder and a
-   long short-term memory (LSTM) sequence-to-sequence autoencoder built on
-   [`torch`](https://torch.mlverse.org/) that learn the joint temporal
-   distribution of numeric, binary, nominal and ordinal attributes without
-   distributional assumptions.
+1.  **Hierarchical, non-parametric deviation scoring** — visit-level
+    residuals between observed values and model predictions are
+    direction-masked, weighted (identity / variance / Mahalanobis) and
+    condensed into one score per visit, then aggregated to patients and
+    sites with robust operators (mean, trimmed mean, median, sum, max).
+    Sites are flagged above an empirical quantile of the site scores,
+    with optional cross-validated tuning of the tail probability and
+    rolling recalibration as data accrue. Every alert can be traced back
+    from site to patient, visit and attribute.
+2.  **Deep learning prediction models** — a feed-forward autoencoder and
+    a long short-term memory (LSTM) sequence-to-sequence autoencoder
+    that learn the joint temporal pattern of the attributes and supply
+    the expected values.
 
-Site-level alerts are triggered against validation-calibrated empirical
-quantile thresholds (with optional cross-validated tuning of the tail
-probability), can be recalibrated on rolling windows as adjudicated data
-accrue, and support drill-down diagnostics from site to patient to visit to
-attribute. The framework covers QTL surveillance, KRI monitoring and
-statistical data monitoring across program, study, site and participant
-levels.
+`qtldeep` implements both, with the models built on
+[`torch`](https://torch.mlverse.org/), and extends the framework:
 
-By default, site scores are funnel z-scores that account for site exposure
-and are flagged at fixed cut-offs (-3, -2, 2, 3); the paper's empirical
-quantile scoring is available with `method = quantile_threshold()`. Model
-fitting and
-scoring are separate: `autoencoder()` fits the model and `score()` scores
-it. The scoring layer, `hsps()` (hierarchical study prediction scores),
-accepts predictions from any model; see `vignette("funnel-scoring")` and
-`vignette("ecdf-scoring")`. Binary, nominal and ordinal attributes are
-shown in `vignette("categorical-attributes")`.
+- **Funnel scoring by default.** Site scores are funnel z-scores that
+  account for site exposure and overdispersion and are flagged at fixed
+  limits (-3, -2, 2, 3), with a signed z-score per site and attribute
+  that tells under- from over-reporting. The paper’s empirical quantile
+  scoring is available with `method = quantile_threshold()`; see
+  `vignette("funnel-scoring")` and `vignette("ecdf-scoring")`.
+- **Scoring for any model.** Model fitting and scoring are separate:
+  `autoencoder()` fits a model and `score()` scores it, while the
+  scoring layer, `hsps()` (hierarchical study prediction scores),
+  accepts predictions from any model, from a study mean to a regression.
+- **Data types.** Continuous, skewed (log scale), count, cumulative
+  count, binary, nominal and ordinal attributes, each with its own
+  transformation, loss and scoring method; see
+  `vignette("categorical-attributes")`.
+- **Training safeguards.** Model settings derived from the size of the
+  data, weight decay, early stopping and optional leave-site-out
+  cross-fitting; see `vignette("model-training")`.
 
 ## Installation
 
-```r
+``` r
 # from the package source directory
 install.packages("torch")
 torch::install_torch()
 devtools::install("path/to/qtldeep")
 ```
 
-## Quick start
+## Example
 
-```r
+### A simulated trial
+
+`simulate_trial()` simulates a trial with known anomalies. Here 3 of 30
+sites under-report adverse events (`count1`) and a binary event
+(`bin1`); sites enroll 4 to 61 participants, and 5% of the participants
+leave the trial at each visit:
+
+``` r
 library(qtldeep)
+library(dplyr)
 
-# simulate a trial with 3 under-reporting sites
-sim <- simulate_trial(n_sites = 24, subjects_per_site = 25, n_visits = 6,
-                      anomaly = "under", seed = 42)
+set.seed(42)
+site_sizes <- round(rlnorm(30, meanlog = log(12), sdlog = 0.7)) + 2
+sim <- simulate_trial(n_sites = 30, subjects_per_site = site_sizes,
+                      n_visits = 8, anomaly = "under",
+                      anomaly_fraction = 0.1, counts = "per_visit",
+                      dropout = 0.05, seed = 42)
 
-# fit the LSTM autoencoder (3-run ensemble), then score its predictions;
-# scores keep summaries only; `trial` is referenced by name, not copied
 trial <- sim$data
-# epochs reduced from the default derived from the data to shorten runtime
-m <- autoencoder(trial,
-                 time = "day",
-                 attributes = sim$attributes$name,
-                 n_runs = 3, seed = 123,
-                 model = lstm(epochs = 15))
-scr <- score(m, directions = c(rep("two-sided", 4), "under", "under"))
-scr
-plot(scr)
+attrs <- sim$attributes$name
+types <- setNames(sim$attributes$type, attrs)
+under_reporting_sites <- names(sim$site_labels)[sim$site_labels]
+under_reporting_sites
+#> [1] "S001" "S005" "S017"
+```
 
-# per-attribute signed z-scores
-plot(scr, "site_attribute_funnel")
+### Fit an autoencoder
 
-# trajectories of flagged sites and cumulative counts with expected values
-flagged <- scr$flags$site_id[scr$flags$flagged]
-pred <- predict(m, trial)
-plot(scr, "spaghetti", flags_from = "count1", site_id = flagged)
-plot(scr, "cumcounts", attribute = "count1", predictions = pred)
+`autoencoder()` fits an LSTM autoencoder by default. Epochs and batch
+size are derived from the size of the data, and training stops early on
+held-out participants:
 
-# inspect a flagged site (patients, attributes), then its top patient
-dd <- inspect(scr, site_id = flagged[1])
-print(dd, top_patients = 3)
-inspect(scr, patient_id = dd$patients$patient_id[1])
+``` r
+m <- autoencoder(trial, time = "day", attributes = attrs, types = types,
+                 seed = 123, verbose = FALSE)
 
-# visit-level scores from the stored residuals
-as.data.frame(scr, site_id = flagged[1])
+m
+#> qtldeep autoencoder
+#>   model: lstm | runs: 1 | Huber delta: 1 
+#>   training: epochs 100 (derived) | batch size 20 (derived) 
+#>   regularization: weight decay 1e-04 | held out 58 participants | best epoch 21 of max 100 | refit 
+#>    attribute       type transform    loss residuals
+#>        cont1 continuous      none   huber        sd
+#>        cont2 continuous      none   huber        sd
+#>        cont3 continuous      none   huber        sd
+#>        cont4 continuous      none   huber        sd
+#>       count1      count      none poisson   poisson
+#>         bin1     binary indicator     bce     brier
+#>   data: Reference to `trial` (3942 rows, 10 columns)
+```
 
-# the paper's empirical quantile scoring of the same model
-plot(score(m, method = quantile_threshold(q = 0.9)))
+### Funnel scoring
+
+`score()` compares the observed values with the predictions of the model
+and rolls the deviations up to participants and sites. The scores keep
+summaries only; `trial` is referenced by name, not copied:
+
+``` r
+scr_lstm <- score(m, directions = c(rep("two-sided", 4), "under", "under"))
+scr_lstm
+#> hsps: hierarchical study prediction scores
+#>   funnel (exposure: visits, transform: log1p, thresholds: -3/-2/2/3)
+#>   sites: 30 | patients: 588 | visits: 3942 
+#>    attribute       type transform residuals
+#>        cont1 continuous      none        sd
+#>        cont2 continuous      none        sd
+#>        cont3 continuous      none        sd
+#>        cont4 continuous      none        sd
+#>       count1      count      none   poisson
+#>         bin1     binary indicator     brier
+#>   flagged sites: 0 
+#>   flagged site x attribute combinations: 7 
+#>   flagged patients: 22 (13 higher, 9 lower than expected) 
+#>   flagged patient x attribute combinations: 122
+```
+
+The site funnel summarizes all attributes at once. Each visit gets a
+deviation score: its residuals, kept only in each attribute’s risk
+direction and squared, are added up over the attributes. The score of a
+site is the mean of its visit scores, compared with the number of visits
+of the site; a site above the funnel deviates from the model more than
+expected for its size:
+
+``` r
+plot(scr_lstm)
+```
+
+![](man/figures/README-site-funnel-1.png)<!-- -->
+
+The attribute funnels show the signed z-score of every site and
+attribute against its number of visits; the limits widen for small
+sites. Two of the three under-reporting sites, S001 and S005, fall below
+the lower limit for `count1`; S017 stays just inside it:
+
+``` r
+plot(scr_lstm, "site_attribute_funnel")
+```
+
+![](man/figures/README-attribute-funnel-1.png)<!-- -->
+
+The cumulative counts per participant show observed counts (solid) and
+the expected counts of the model (dashed) against the study mean (gold):
+
+``` r
+pred_lstm <- predict(m, trial)
+plot(scr_lstm, "cumcounts", attribute = "count1", predictions = pred_lstm,
+     site_id = under_reporting_sites)
+```
+
+![](man/figures/README-cumcounts-1.png)<!-- -->
+
+The expected counts stay close to the observed ones, far below the study
+mean: the autoencoder sees the counts it reconstructs and partly learns
+the under-reporting of these sites. `vignette("model-training")` shows
+how to score every site with a model that was not trained on it.
+
+`inspect()` drills down from a site to its patients and attributes, and
+from a patient to its visits:
+
+``` r
+print(inspect(scr_lstm, site_id = "S005"), top_patients = 3)
+#> Inspection of site 'S005' (hsps)
+#>   Site deviation: mean 1.21, exposure 130, z = 0.46, flag +0 (not flagged) 
+#>   Site is not flagged; attribute shares describe its own deviation, not an outlier.
+#> 
+#> Top patients:
+#>  patient_id E_patient n_visits    z flag
+#>    S005-003      4.35        8 1.90    0
+#>    S005-002      3.10        8 1.16    0
+#>    S005-007      3.17        8 1.10    0
+#> 
+#> Top attributes (signed funnel z-score; ratio to study mean contribution; share, %):
+#>  attribute direction ratio share   metric      z flag
+#>     count1     under 1.012  17.2 -0.35346 -3.513   -2
+#>       bin1     under 0.803  13.6 -0.28391 -2.036   -1
+#>      cont2 two-sided 0.934  15.9  0.05673  1.509    0
+#>      cont4 two-sided 1.045  17.8  0.03593 -1.030    0
+#>      cont1 two-sided 1.128  19.2  0.00331  0.516    0
+#>      cont3 two-sided 0.960  16.3 -0.02739 -0.151    0
+```
+
+`method = quantile_threshold()` scores the same model with the paper’s
+empirical quantile thresholds instead; see `vignette("ecdf-scoring")`.
+
+### Predictions from any model
+
+`hsps()` scores predictions from any model and returns the same kind of
+result as `score()`, with the same plots and drill-down. Here the
+prediction is the study mean of every attribute at each visit:
+
+``` r
+pred_mean <- trial |>
+  mutate(across(all_of(attrs), \(x) mean(x, na.rm = TRUE)), .by = visit)
+
+scr_mean <- hsps(trial, pred_mean, attributes = attrs, types = types,
+                 directions = c(rep("two-sided", 4), "under", "under"))
+
+scr_mean
+#> hsps: hierarchical study prediction scores
+#>   funnel (exposure: visits, transform: log1p, thresholds: -3/-2/2/3)
+#>   sites: 30 | patients: 588 | visits: 3942 
+#>    attribute       type transform residuals
+#>        cont1 continuous      none        sd
+#>        cont2 continuous      none        sd
+#>        cont3 continuous      none        sd
+#>        cont4 continuous      none        sd
+#>       count1      count      none   poisson
+#>         bin1     binary indicator     brier
+#>   flagged sites: 2 
+#>    higher than expected:
+#>    - S001 (score 3.218)
+#>    - S005 (score 2.576)
+#>   flagged site x attribute combinations: 11 
+#>   flagged patients: 22 (12 higher, 10 lower than expected) 
+#>   flagged patient x attribute combinations: 174
 ```
 
 ## Package map
 
-| Function | Purpose |
-|---|---|
-| `autoencoder()` | fit a feed-forward or LSTM autoencoder (ensemble); `predict()` |
-| `lstm()`, `feedforward()` | model and training settings for `autoencoder()` |
-| `attribute_settings()` | data types and per-attribute transformation, loss and scoring method |
-| `score()` | score a fitted model with `hsps()` |
-| `hsps()` | hierarchical study prediction scores for predictions from any model |
-| `funnel()`, `quantile_threshold()` | scoring method settings for `hsps()` and `score()` |
-| `plot()` | funnel scores: `what =` site/patient (attribute) funnels, spaghetti, cumulative counts; ECDF scores: sorted site scores |
-| `inspect()` | site or patient alert -> patients or visits, attributes |
-| `as.data.frame()` | visit-level scores, contributions and residuals from a scoring result |
-| `recalibrate_rolling()` | rolling-window updates of the ECDF threshold |
-| `simulate_trial()` / `benchmark()` | simulation-based evaluation (Section 3) |
+| Function                           | Purpose                                                                                                                           |
+|------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
+| `autoencoder()`                    | fit a feed-forward or LSTM autoencoder (ensemble, optional cross-fitting); `predict()`                                            |
+| `lstm()`, `feedforward()`          | model and training settings for `autoencoder()`                                                                                   |
+| `attribute_settings()`             | data types and per-attribute transformation, loss and scoring method                                                              |
+| `score()`                          | score a fitted model with `hsps()`                                                                                                |
+| `hsps()`                           | hierarchical study prediction scores for predictions from any model                                                               |
+| `funnel()`, `quantile_threshold()` | scoring method settings for `hsps()` and `score()`                                                                                |
+| `plot()`                           | funnel scores: `what =` site/patient (attribute) funnels, spaghetti, cumulative counts, alluvial; ECDF scores: sorted site scores |
+| `inspect()`                        | site or patient alert -\> patients or visits, attributes                                                                          |
+| `as.data.frame()`                  | visit-level scores, contributions and residuals from a scoring result                                                             |
+| `recalibrate_rolling()`            | rolling-window updates of the ECDF threshold                                                                                      |
+| `simulate_trial()` / `benchmark()` | simulation-based evaluation                                                                                                       |
+
+## Reference
+
+Yin S, Wu Z, Lin J. Assumption-agnostic deep learning framework for
+holistic clinical trial monitoring. *Therapeutic Innovation & Regulatory
+Science*. 2026;60(3):782-797.
+<https://doi.org/10.1007/s43441-026-00915-1>
 
 ## Contributing
 
-See [ADR-0001: Quality control and way of working](adr/0001-quality-control-and-way-of-working.md)
-for branching, required checks, qcthat test linking, code style and test
-coverage.
+See [ADR-0001: Quality control and way of
+working](adr/0001-quality-control-and-way-of-working.md) for branching,
+required checks, qcthat test linking, code style and test coverage. Edit
+`README.Rmd` and rebuild `README.md` with `devtools::build_readme()`.
