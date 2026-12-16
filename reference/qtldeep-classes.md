@@ -52,6 +52,10 @@ new_hsps_flags(x)
 
 validate_hsps_flags(x)
 
+new_qtldeep_cross_fit(x)
+
+validate_qtldeep_cross_fit(x)
+
 new_hsps_dataref(name = NULL, fingerprint = list())
 
 validate_hsps_dataref(x)

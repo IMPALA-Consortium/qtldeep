@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="index.html">qtldeep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -34,13 +34,15 @@
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
+<li><a class="dropdown-item" href="articles/ae-reporting-benchmark.html">Detecting AE under- and over-reporting: method comparison</a></li>
+    <li><a class="dropdown-item" href="articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
     <li><a class="dropdown-item" href="articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
     <li><a class="dropdown-item" href="articles/funnel-scoring.html">Funnel scoring with any prediction model</a></li>
-    <li><a class="dropdown-item" href="articles/model-tuning.html">Model tuning</a></li>
+    <li><a class="dropdown-item" href="articles/model-training.html">Training a model: settings, early stopping and cross-fitting</a></li>
     <li><a class="dropdown-item" href="articles/qtldeep-workflow.html">End-to-end workflow with qtldeep</a></li>
   </ul>
 </li>
+<li class="nav-item"><a class="nav-link" href="news/index.html">Changelog</a></li>
       </ul>
 <ul class="navbar-nav">
 <li class="nav-item"><form class="form-inline" role="search">
@@ -60,15 +62,24 @@
 <!-- badges: start -->
 
 <p><strong>Assumption-Agnostic Deep Learning Framework for Holistic Clinical Trial Monitoring</strong></p>
-<p><code>qtldeep</code> implements a non-parametric, hierarchical anomaly-detection framework for centralized clinical trial monitoring, in the spirit of risk-based monitoring (ICH E6(R3)). It combines:</p>
+<p><code>qtldeep</code> is an R implementation of the monitoring framework proposed by Yin, Wu and Lin (2026) in <em>Therapeutic Innovation &amp; Regulatory Science</em>. The paper addresses centralized monitoring in the risk-based monitoring paradigm of ICH E6(R3): detecting systematic problems at trial sites, such as under-reported adverse events or drifting lab values, across many data types at once and without assuming a distribution for any of them. It proposes two components:</p>
 <ol style="list-style-type: decimal">
 <li>
-<strong>Hierarchical, non-parametric, multi-dimensional deviation scoring</strong> — visit-level residuals between observed values and model reconstructions are direction-masked, weighted (identity / variance / Mahalanobis) and condensed into a scalar score, then aggregated to patient and site levels with robust operators (mean, trimmed mean, median, sum, max).</li>
+<strong>Hierarchical, non-parametric deviation scoring</strong> — visit-level residuals between observed values and model predictions are direction-masked, weighted (identity / variance / Mahalanobis) and condensed into one score per visit, then aggregated to patients and sites with robust operators (mean, trimmed mean, median, sum, max). Sites are flagged above an empirical quantile of the site scores, with optional cross-validated tuning of the tail probability and rolling recalibration as data accrue. Every alert can be traced back from site to patient, visit and attribute.</li>
 <li>
-<strong>Deep learning prediction models</strong> — a feed-forward autoencoder and a long short-term memory (LSTM) sequence-to-sequence autoencoder built on <a href="https://torch.mlverse.org/" class="external-link"><code>torch</code></a> that learn the joint temporal distribution of numeric, binary, nominal and ordinal attributes without distributional assumptions.</li>
+<strong>Deep learning prediction models</strong> — a feed-forward autoencoder and a long short-term memory (LSTM) sequence-to-sequence autoencoder that learn the joint temporal pattern of the attributes and supply the expected values.</li>
 </ol>
-<p>Site-level alerts are triggered against validation-calibrated empirical quantile thresholds (with optional cross-validated tuning of the tail probability), can be recalibrated on rolling windows as adjudicated data accrue, and support drill-down diagnostics from site to patient to visit to attribute. The framework covers QTL surveillance, KRI monitoring and statistical data monitoring across program, study, site and participant levels.</p>
-<p>By default, site scores are funnel z-scores that account for site exposure and are flagged at fixed cut-offs (-3, -2, 2, 3); the paper’s empirical quantile scoring is available with <code>method = quantile_threshold()</code>. Model fitting and scoring are separate: <code><a href="reference/autoencoder.html">autoencoder()</a></code> fits the model and <code><a href="reference/score.html">score()</a></code> scores it. The scoring layer, <code><a href="reference/hsps.html">hsps()</a></code> (hierarchical study prediction scores), accepts predictions from any model; see <code><a href="articles/funnel-scoring.html">vignette("funnel-scoring")</a></code> and <code><a href="articles/ecdf-scoring.html">vignette("ecdf-scoring")</a></code>. Binary, nominal and ordinal attributes are shown in <code><a href="articles/categorical-attributes.html">vignette("categorical-attributes")</a></code>.</p>
+<p><code>qtldeep</code> implements both, with the models built on <a href="https://torch.mlverse.org/" class="external-link"><code>torch</code></a>, and extends the framework:</p>
+<ul>
+<li>
+<strong>Funnel scoring by default.</strong> Site scores are funnel z-scores that account for site exposure and overdispersion and are flagged at fixed limits (-3, -2, 2, 3), with a signed z-score per site and attribute that tells under- from over-reporting. The paper’s empirical quantile scoring is available with <code>method = quantile_threshold()</code>; see <code><a href="articles/funnel-scoring.html">vignette("funnel-scoring")</a></code> and <code><a href="articles/ecdf-scoring.html">vignette("ecdf-scoring")</a></code>.</li>
+<li>
+<strong>Scoring for any model.</strong> Model fitting and scoring are separate: <code><a href="reference/autoencoder.html">autoencoder()</a></code> fits a model and <code><a href="reference/score.html">score()</a></code> scores it, while the scoring layer, <code><a href="reference/hsps.html">hsps()</a></code> (hierarchical study prediction scores), accepts predictions from any model, from a study mean to a regression.</li>
+<li>
+<strong>Data types.</strong> Continuous, skewed (log scale), count, cumulative count, binary, nominal and ordinal attributes, each with its own transformation, loss and scoring method; see <code><a href="articles/categorical-attributes.html">vignette("categorical-attributes")</a></code>.</li>
+<li>
+<strong>Training safeguards.</strong> Model settings derived from the size of the data, weight decay, early stopping and optional leave-site-out cross-fitting; see <code><a href="articles/model-training.html">vignette("model-training")</a></code>.</li>
+</ul>
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
@@ -79,55 +90,149 @@
 <span><span class="fu">devtools</span><span class="fu">::</span><span class="fu">install</span><span class="op">(</span><span class="st">"path/to/qtldeep"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="quick-start">Quick start<a class="anchor" aria-label="anchor" href="#quick-start"></a>
+<h2 id="example">Example<a class="anchor" aria-label="anchor" href="#example"></a>
 </h2>
+<div class="section level3">
+<h3 id="a-simulated-trial">A simulated trial<a class="anchor" aria-label="anchor" href="#a-simulated-trial"></a>
+</h3>
+<p><code><a href="reference/simulate_trial.html">simulate_trial()</a></code> simulates a trial with known anomalies. Here 3 of 30 sites under-report adverse events (<code>count1</code>) and a binary event (<code>bin1</code>); sites enroll 4 to 61 participants, and 5% of the participants leave the trial at each visit:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/IMPALA-Consortium/qtldeep" class="external-link">qtldeep</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://dplyr.tidyverse.org" class="external-link">dplyr</a></span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># simulate a trial with 3 under-reporting sites</span></span>
-<span><span class="va">sim</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/simulate_trial.html">simulate_trial</a></span><span class="op">(</span>n_sites <span class="op">=</span> <span class="fl">24</span>, subjects_per_site <span class="op">=</span> <span class="fl">25</span>, n_visits <span class="op">=</span> <span class="fl">6</span>,</span>
-<span>                      anomaly <span class="op">=</span> <span class="st">"under"</span>, seed <span class="op">=</span> <span class="fl">42</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">42</span><span class="op">)</span></span>
+<span><span class="va">site_sizes</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Lognormal.html" class="external-link">rlnorm</a></span><span class="op">(</span><span class="fl">30</span>, meanlog <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="fl">12</span><span class="op">)</span>, sdlog <span class="op">=</span> <span class="fl">0.7</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span> <span class="fl">2</span></span>
+<span><span class="va">sim</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/simulate_trial.html">simulate_trial</a></span><span class="op">(</span>n_sites <span class="op">=</span> <span class="fl">30</span>, subjects_per_site <span class="op">=</span> <span class="va">site_sizes</span>,</span>
+<span>                      n_visits <span class="op">=</span> <span class="fl">8</span>, anomaly <span class="op">=</span> <span class="st">"under"</span>,</span>
+<span>                      anomaly_fraction <span class="op">=</span> <span class="fl">0.1</span>, counts <span class="op">=</span> <span class="st">"per_visit"</span>,</span>
+<span>                      dropout <span class="op">=</span> <span class="fl">0.05</span>, seed <span class="op">=</span> <span class="fl">42</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># fit the LSTM autoencoder (3-run ensemble), then score its predictions;</span></span>
-<span><span class="co"># scores keep summaries only; `trial` is referenced by name, not copied</span></span>
 <span><span class="va">trial</span> <span class="op">&lt;-</span> <span class="va">sim</span><span class="op">$</span><span class="va">data</span></span>
-<span><span class="co"># epochs reduced from the default derived from the data to shorten runtime</span></span>
-<span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/autoencoder.html">autoencoder</a></span><span class="op">(</span><span class="va">trial</span>,</span>
-<span>                 time <span class="op">=</span> <span class="st">"day"</span>,</span>
-<span>                 attributes <span class="op">=</span> <span class="va">sim</span><span class="op">$</span><span class="va">attributes</span><span class="op">$</span><span class="va">name</span>,</span>
-<span>                 n_runs <span class="op">=</span> <span class="fl">3</span>, seed <span class="op">=</span> <span class="fl">123</span>,</span>
-<span>                 model <span class="op">=</span> <span class="fu"><a href="reference/autoencoder.html">lstm</a></span><span class="op">(</span>epochs <span class="op">=</span> <span class="fl">15</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">scr</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/score.html">score</a></span><span class="op">(</span><span class="va">m</span>, directions <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="st">"two-sided"</span>, <span class="fl">4</span><span class="op">)</span>, <span class="st">"under"</span>, <span class="st">"under"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">scr</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">scr</span><span class="op">)</span></span>
+<span><span class="va">attrs</span> <span class="op">&lt;-</span> <span class="va">sim</span><span class="op">$</span><span class="va">attributes</span><span class="op">$</span><span class="va">name</span></span>
+<span><span class="va">types</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/setNames.html" class="external-link">setNames</a></span><span class="op">(</span><span class="va">sim</span><span class="op">$</span><span class="va">attributes</span><span class="op">$</span><span class="va">type</span>, <span class="va">attrs</span><span class="op">)</span></span>
+<span><span class="va">under_reporting_sites</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">sim</span><span class="op">$</span><span class="va">site_labels</span><span class="op">)</span><span class="op">[</span><span class="va">sim</span><span class="op">$</span><span class="va">site_labels</span><span class="op">]</span></span>
+<span><span class="va">under_reporting_sites</span></span>
+<span><span class="co">#&gt; [1] "S001" "S005" "S017"</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="fit-an-autoencoder">Fit an autoencoder<a class="anchor" aria-label="anchor" href="#fit-an-autoencoder"></a>
+</h3>
+<p><code><a href="reference/autoencoder.html">autoencoder()</a></code> fits an LSTM autoencoder by default. Epochs and batch size are derived from the size of the data, and training stops early on held-out participants:</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/autoencoder.html">autoencoder</a></span><span class="op">(</span><span class="va">trial</span>, time <span class="op">=</span> <span class="st">"day"</span>, attributes <span class="op">=</span> <span class="va">attrs</span>, types <span class="op">=</span> <span class="va">types</span>,</span>
+<span>                 seed <span class="op">=</span> <span class="fl">123</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># per-attribute signed z-scores</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">scr</span>, <span class="st">"site_attribute_funnel"</span><span class="op">)</span></span>
+<span><span class="va">m</span></span>
+<span><span class="co">#&gt; qtldeep autoencoder</span></span>
+<span><span class="co">#&gt;   model: lstm | runs: 1 | Huber delta: 1 </span></span>
+<span><span class="co">#&gt;   training: epochs 100 (derived) | batch size 20 (derived) </span></span>
+<span><span class="co">#&gt;   regularization: weight decay 1e-04 | held out 58 participants | best epoch 21 of max 100 | refit </span></span>
+<span><span class="co">#&gt;    attribute       type transform    loss residuals</span></span>
+<span><span class="co">#&gt;        cont1 continuous      none   huber        sd</span></span>
+<span><span class="co">#&gt;        cont2 continuous      none   huber        sd</span></span>
+<span><span class="co">#&gt;        cont3 continuous      none   huber        sd</span></span>
+<span><span class="co">#&gt;        cont4 continuous      none   huber        sd</span></span>
+<span><span class="co">#&gt;       count1      count      none poisson   poisson</span></span>
+<span><span class="co">#&gt;         bin1     binary indicator     bce     brier</span></span>
+<span><span class="co">#&gt;   data: Reference to `trial` (3942 rows, 10 columns)</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="funnel-scoring">Funnel scoring<a class="anchor" aria-label="anchor" href="#funnel-scoring"></a>
+</h3>
+<p><code><a href="reference/score.html">score()</a></code> compares the observed values with the predictions of the model and rolls the deviations up to participants and sites. The scores keep summaries only; <code>trial</code> is referenced by name, not copied:</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">scr_lstm</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/score.html">score</a></span><span class="op">(</span><span class="va">m</span>, directions <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="st">"two-sided"</span>, <span class="fl">4</span><span class="op">)</span>, <span class="st">"under"</span>, <span class="st">"under"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">scr_lstm</span></span>
+<span><span class="co">#&gt; hsps: hierarchical study prediction scores</span></span>
+<span><span class="co">#&gt;   funnel (exposure: visits, transform: log1p, thresholds: -3/-2/2/3)</span></span>
+<span><span class="co">#&gt;   sites: 30 | patients: 588 | visits: 3942 </span></span>
+<span><span class="co">#&gt;    attribute       type transform residuals</span></span>
+<span><span class="co">#&gt;        cont1 continuous      none        sd</span></span>
+<span><span class="co">#&gt;        cont2 continuous      none        sd</span></span>
+<span><span class="co">#&gt;        cont3 continuous      none        sd</span></span>
+<span><span class="co">#&gt;        cont4 continuous      none        sd</span></span>
+<span><span class="co">#&gt;       count1      count      none   poisson</span></span>
+<span><span class="co">#&gt;         bin1     binary indicator     brier</span></span>
+<span><span class="co">#&gt;   flagged sites: 0 </span></span>
+<span><span class="co">#&gt;   flagged site x attribute combinations: 7 </span></span>
+<span><span class="co">#&gt;   flagged patients: 22 (13 higher, 9 lower than expected) </span></span>
+<span><span class="co">#&gt;   flagged patient x attribute combinations: 122</span></span></code></pre></div>
+<p>The site funnel summarizes all attributes at once. Each visit gets a deviation score: its residuals, kept only in each attribute’s risk direction and squared, are added up over the attributes. The score of a site is the mean of its visit scores, compared with the number of visits of the site; a site above the funnel deviates from the model more than expected for its size:</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">scr_lstm</span><span class="op">)</span></span></code></pre></div>
+<p><img src="reference/figures/README-site-funnel-1.png"><!-- --></p>
+<p>The attribute funnels show the signed z-score of every site and attribute against its number of visits; the limits widen for small sites. Two of the three under-reporting sites, S001 and S005, fall below the lower limit for <code>count1</code>; S017 stays just inside it:</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">scr_lstm</span>, <span class="st">"site_attribute_funnel"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="reference/figures/README-attribute-funnel-1.png"><!-- --></p>
+<p>The cumulative counts per participant show observed counts (solid) and the expected counts of the model (dashed) against the study mean (gold):</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">pred_lstm</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">m</span>, <span class="va">trial</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">scr_lstm</span>, <span class="st">"cumcounts"</span>, attribute <span class="op">=</span> <span class="st">"count1"</span>, predictions <span class="op">=</span> <span class="va">pred_lstm</span>,</span>
+<span>     site_id <span class="op">=</span> <span class="va">under_reporting_sites</span><span class="op">)</span></span></code></pre></div>
+<p><img src="reference/figures/README-cumcounts-1.png"><!-- --></p>
+<p>The expected counts stay close to the observed ones, far below the study mean: the autoencoder sees the counts it reconstructs and partly learns the under-reporting of these sites. <code><a href="articles/model-training.html">vignette("model-training")</a></code> shows how to score every site with a model that was not trained on it.</p>
+<p><code><a href="reference/inspect.html">inspect()</a></code> drills down from a site to its patients and attributes, and from a patient to its visits:</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="fu"><a href="reference/inspect.html">inspect</a></span><span class="op">(</span><span class="va">scr_lstm</span>, site_id <span class="op">=</span> <span class="st">"S005"</span><span class="op">)</span>, top_patients <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
+<span><span class="co">#&gt; Inspection of site 'S005' (hsps)</span></span>
+<span><span class="co">#&gt;   Site deviation: mean 1.21, exposure 130, z = 0.46, flag +0 (not flagged) </span></span>
+<span><span class="co">#&gt;   Site is not flagged; attribute shares describe its own deviation, not an outlier.</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Top patients:</span></span>
+<span><span class="co">#&gt;  patient_id E_patient n_visits    z flag</span></span>
+<span><span class="co">#&gt;    S005-003      4.35        8 1.90    0</span></span>
+<span><span class="co">#&gt;    S005-002      3.10        8 1.16    0</span></span>
+<span><span class="co">#&gt;    S005-007      3.17        8 1.10    0</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Top attributes (signed funnel z-score; ratio to study mean contribution; share, %):</span></span>
+<span><span class="co">#&gt;  attribute direction ratio share   metric      z flag</span></span>
+<span><span class="co">#&gt;     count1     under 1.012  17.2 -0.35346 -3.513   -2</span></span>
+<span><span class="co">#&gt;       bin1     under 0.803  13.6 -0.28391 -2.036   -1</span></span>
+<span><span class="co">#&gt;      cont2 two-sided 0.934  15.9  0.05673  1.509    0</span></span>
+<span><span class="co">#&gt;      cont4 two-sided 1.045  17.8  0.03593 -1.030    0</span></span>
+<span><span class="co">#&gt;      cont1 two-sided 1.128  19.2  0.00331  0.516    0</span></span>
+<span><span class="co">#&gt;      cont3 two-sided 0.960  16.3 -0.02739 -0.151    0</span></span></code></pre></div>
+<p><code>method = quantile_threshold()</code> scores the same model with the paper’s empirical quantile thresholds instead; see <code><a href="articles/ecdf-scoring.html">vignette("ecdf-scoring")</a></code>.</p>
+</div>
+<div class="section level3">
+<h3 id="predictions-from-any-model">Predictions from any model<a class="anchor" aria-label="anchor" href="#predictions-from-any-model"></a>
+</h3>
+<p><code><a href="reference/hsps.html">hsps()</a></code> scores predictions from any model and returns the same kind of result as <code><a href="reference/score.html">score()</a></code>, with the same plots and drill-down. Here the prediction is the study mean of every attribute at each visit:</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">pred_mean</span> <span class="op">&lt;-</span> <span class="va">trial</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/across.html" class="external-link">across</a></span><span class="op">(</span><span class="fu"><a href="https://tidyselect.r-lib.org/reference/all_of.html" class="external-link">all_of</a></span><span class="op">(</span><span class="va">attrs</span><span class="op">)</span>, \<span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">x</span>, na.rm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span>, .by <span class="op">=</span> <span class="va">visit</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># trajectories of flagged sites and cumulative counts with expected values</span></span>
-<span><span class="va">flagged</span> <span class="op">&lt;-</span> <span class="va">scr</span><span class="op">$</span><span class="va">flags</span><span class="op">$</span><span class="va">site_id</span><span class="op">[</span><span class="va">scr</span><span class="op">$</span><span class="va">flags</span><span class="op">$</span><span class="va">flagged</span><span class="op">]</span></span>
-<span><span class="va">pred</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">m</span>, <span class="va">trial</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">scr</span>, <span class="st">"spaghetti"</span>, flags_from <span class="op">=</span> <span class="st">"count1"</span>, site_id <span class="op">=</span> <span class="va">flagged</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">scr</span>, <span class="st">"cumcounts"</span>, attribute <span class="op">=</span> <span class="st">"count1"</span>, predictions <span class="op">=</span> <span class="va">pred</span><span class="op">)</span></span>
+<span><span class="va">scr_mean</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/hsps.html">hsps</a></span><span class="op">(</span><span class="va">trial</span>, <span class="va">pred_mean</span>, attributes <span class="op">=</span> <span class="va">attrs</span>, types <span class="op">=</span> <span class="va">types</span>,</span>
+<span>                 directions <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="st">"two-sided"</span>, <span class="fl">4</span><span class="op">)</span>, <span class="st">"under"</span>, <span class="st">"under"</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># inspect a flagged site (patients, attributes), then its top patient</span></span>
-<span><span class="va">dd</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/inspect.html">inspect</a></span><span class="op">(</span><span class="va">scr</span>, site_id <span class="op">=</span> <span class="va">flagged</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">dd</span>, top_patients <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
-<span><span class="fu"><a href="reference/inspect.html">inspect</a></span><span class="op">(</span><span class="va">scr</span>, patient_id <span class="op">=</span> <span class="va">dd</span><span class="op">$</span><span class="va">patients</span><span class="op">$</span><span class="va">patient_id</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># visit-level scores from the stored residuals</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">scr</span>, site_id <span class="op">=</span> <span class="va">flagged</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># the paper's empirical quantile scoring of the same model</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="fu"><a href="reference/score.html">score</a></span><span class="op">(</span><span class="va">m</span>, method <span class="op">=</span> <span class="fu"><a href="reference/hsps.html">quantile_threshold</a></span><span class="op">(</span>q <span class="op">=</span> <span class="fl">0.9</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<span><span class="va">scr_mean</span></span>
+<span><span class="co">#&gt; hsps: hierarchical study prediction scores</span></span>
+<span><span class="co">#&gt;   funnel (exposure: visits, transform: log1p, thresholds: -3/-2/2/3)</span></span>
+<span><span class="co">#&gt;   sites: 30 | patients: 588 | visits: 3942 </span></span>
+<span><span class="co">#&gt;    attribute       type transform residuals</span></span>
+<span><span class="co">#&gt;        cont1 continuous      none        sd</span></span>
+<span><span class="co">#&gt;        cont2 continuous      none        sd</span></span>
+<span><span class="co">#&gt;        cont3 continuous      none        sd</span></span>
+<span><span class="co">#&gt;        cont4 continuous      none        sd</span></span>
+<span><span class="co">#&gt;       count1      count      none   poisson</span></span>
+<span><span class="co">#&gt;         bin1     binary indicator     brier</span></span>
+<span><span class="co">#&gt;   flagged sites: 2 </span></span>
+<span><span class="co">#&gt;    higher than expected:</span></span>
+<span><span class="co">#&gt;    - S001 (score 3.218)</span></span>
+<span><span class="co">#&gt;    - S005 (score 2.576)</span></span>
+<span><span class="co">#&gt;   flagged site x attribute combinations: 11 </span></span>
+<span><span class="co">#&gt;   flagged patients: 22 (12 higher, 10 lower than expected) </span></span>
+<span><span class="co">#&gt;   flagged patient x attribute combinations: 174</span></span></code></pre></div>
+</div>
 </div>
 <div class="section level2">
 <h2 id="package-map">Package map<a class="anchor" aria-label="anchor" href="#package-map"></a>
 </h2>
 <table class="table">
 <colgroup>
-<col width="50%">
-<col width="50%">
+<col width="21%">
+<col width="78%">
 </colgroup>
 <thead><tr>
 <th>Function</th>
@@ -136,7 +241,7 @@
 <tbody>
 <tr>
 <td><code><a href="reference/autoencoder.html">autoencoder()</a></code></td>
-<td>fit a feed-forward or LSTM autoencoder (ensemble); <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>
+<td>fit a feed-forward or LSTM autoencoder (ensemble, optional cross-fitting); <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>
 </td>
 </tr>
 <tr>
@@ -168,7 +273,7 @@
 </tr>
 <tr>
 <td><code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code></td>
-<td>funnel scores: <code>what =</code> site/patient (attribute) funnels, spaghetti, cumulative counts; ECDF scores: sorted site scores</td>
+<td>funnel scores: <code>what =</code> site/patient (attribute) funnels, spaghetti, cumulative counts, alluvial; ECDF scores: sorted site scores</td>
 </tr>
 <tr>
 <td><code><a href="reference/inspect.html">inspect()</a></code></td>
@@ -186,15 +291,20 @@
 <td>
 <code><a href="reference/simulate_trial.html">simulate_trial()</a></code> / <code><a href="reference/benchmark.html">benchmark()</a></code>
 </td>
-<td>simulation-based evaluation (Section 3)</td>
+<td>simulation-based evaluation</td>
 </tr>
 </tbody>
 </table>
 </div>
 <div class="section level2">
+<h2 id="reference">Reference<a class="anchor" aria-label="anchor" href="#reference"></a>
+</h2>
+<p>Yin S, Wu Z, Lin J. Assumption-agnostic deep learning framework for holistic clinical trial monitoring. <em>Therapeutic Innovation &amp; Regulatory Science</em>. 2026;60(3):782-797. <a href="https://doi.org/10.1007/s43441-026-00915-1" class="external-link uri">https://doi.org/10.1007/s43441-026-00915-1</a></p>
+</div>
+<div class="section level2">
 <h2 id="contributing">Contributing<a class="anchor" aria-label="anchor" href="#contributing"></a>
 </h2>
-<p>See <a href="adr/0001-quality-control-and-way-of-working.html">ADR-0001: Quality control and way of working</a> for branching, required checks, qcthat test linking, code style and test coverage.</p>
+<p>See <a href="adr/0001-quality-control-and-way-of-working.html">ADR-0001: Quality control and way of working</a> for branching, required checks, qcthat test linking, code style and test coverage. Edit <code>README.Rmd</code> and rebuild <code>README.md</code> with <code>devtools::build_readme()</code>.</p>
 </div>
 </div>
   </main><aside class="col-md-3"><div class="links">

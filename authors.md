@@ -10,13 +10,13 @@ Source:
 [`DESCRIPTION`](https://github.com/IMPALA-Consortium/qtldeep/blob/dev/DESCRIPTION)
 
 authors q (2026). *qtldeep: Assumption-Agnostic Deep Learning for
-Holistic Clinical Trial Monitoring*. R package version 0.1.0,
+Holistic Clinical Trial Monitoring*. R package version 0.2.0,
 <https://github.com/IMPALA-Consortium/qtldeep>.
 
     @Manual{,
       title = {qtldeep: Assumption-Agnostic Deep Learning for Holistic Clinical Trial Monitoring},
       author = {qtldeep authors},
       year = {2026},
-      note = {R package version 0.1.0},
+      note = {R package version 0.2.0},
       url = {https://github.com/IMPALA-Consortium/qtldeep},
     }

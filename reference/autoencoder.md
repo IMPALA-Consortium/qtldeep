@@ -24,6 +24,8 @@ autoencoder(
   residuals = NULL,
   max_levels = 7L,
   model = lstm(),
+  cross_fit = FALSE,
+  site_folds = NULL,
   n_runs = 1L,
   seed = NULL,
   verbose = TRUE
@@ -118,6 +120,16 @@ lstm(
 
   Model settings from `lstm()` (default) or `feedforward()`, see section
   Models.
+
+- cross_fit:
+
+  Fit one model per fold of sites and score every site with the model
+  that did not see it, see section Cross-fitting.
+
+- site_folds:
+
+  Number of folds of sites; `NULL` derives it from the number of sites,
+  see section Cross-fitting.
 
 - n_runs:
 
@@ -351,6 +363,24 @@ participants in `training`.
 per epoch of each run on the training participants and, with early
 stopping, on the held-out participants, with the best epoch marked; the
 training loss is averaged over the batches of an epoch, with dropout.
+
+## Cross-fitting
+
+With `cross_fit = TRUE`, sites are split into `site_folds` folds of
+similar numbers of participants and one model per fold is trained on the
+other folds; every site is predicted and scored by the model that did
+not see it, new sites by the average of all fold models. Left `NULL`,
+`site_folds` is 5, one site per fold below 10 sites, and below 4 sites
+the model is fitted without cross-fitting.
+
+The fold models are trained together. After every epoch, each
+participant's loss under the model of its own fold is computed; training
+stops after `patience` epochs in which their mean did not fall by more
+than one standard error, and all fold models keep the weights of the
+earliest epoch within one standard error of the lowest mean (the
+one-standard-error rule). `validation`, `tolerance` and `refit` are not
+used. [`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the
+mean out-of-fold loss with a band of one standard error.
 
 ## See also
 

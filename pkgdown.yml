@@ -2,12 +2,13 @@ pandoc: 3.8.3
 pkgdown: 2.2.1
 pkgdown_sha: ~
 articles:
+  ae-reporting-benchmark: ae-reporting-benchmark.html
   categorical-attributes: categorical-attributes.html
   ecdf-scoring: ecdf-scoring.html
   funnel-scoring: funnel-scoring.html
-  model-tuning: model-tuning.html
+  model-training: model-training.html
   qtldeep-workflow: qtldeep-workflow.html
-last_built: 2026-12-14T08:24Z
+last_built: 2026-12-16T10:35Z
 urls:
   reference: https://impala-consortium.github.io/qtldeep/reference
   article: https://impala-consortium.github.io/qtldeep/articles

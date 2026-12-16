@@ -45,8 +45,8 @@ qtldeep scores predictions from **any** model this way:
 `clindata` holds anonymized trial data in the gsm “rawplus” format:
 1,301 participants at 176 sites. We use three labs (ALT, AST, albumin)
 and the number of treatment-emergent adverse events (AEs) between
-scheduled visits, from baseline to week 48, where visits are every 4
-weeks.
+scheduled visits, by default from baseline to week 48, where visits are
+every 4 weeks.
 
 ``` r
 
@@ -58,7 +58,8 @@ week_of <- function(x) {
   )
 }
 # LSTM runtime grows with sequence length; later visits are 8-weekly.
-weeks <- seq(0, 48, by = 4)
+# A vignette may set `weeks` before this chunk to use other visits.
+if (!exists("weeks")) weeks <- seq(0, 48, by = 4)
 tests <- c(alt = "ALT (SGPT)", ast = "AST (SGOT)", alb = "Albumin-QT")
 
 # Labs: one value per participant, visit and test. Visits with some labs

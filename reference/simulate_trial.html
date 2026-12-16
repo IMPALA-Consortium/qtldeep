@@ -19,7 +19,7 @@ gradual drift or abrupt shifts, enabling benchmark evaluations."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">qtldeep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -30,12 +30,14 @@ gradual drift or abrupt shifts, enabling benchmark evaluations."></head><body>
       <ul class="navbar-nav me-auto"><li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/ae-reporting-benchmark.html">Detecting AE under- and over-reporting: method comparison</a></li>
+    <li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
     <li><a class="dropdown-item" href="../articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
     <li><a class="dropdown-item" href="../articles/funnel-scoring.html">Funnel scoring with any prediction model</a></li>
-    <li><a class="dropdown-item" href="../articles/model-tuning.html">Model tuning</a></li>
+    <li><a class="dropdown-item" href="../articles/model-training.html">Training a model: settings, early stopping and cross-fitting</a></li>
     <li><a class="dropdown-item" href="../articles/qtldeep-workflow.html">End-to-end workflow with qtldeep</a></li>
   </ul></li>
+<li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
 <li class="nav-item"><a class="external-link nav-link" href="https://github.com/IMPALA-Consortium/qtldeep/" aria-label="GitHub"><span class="fa fab fa-github fa-lg"></span></a></li>
@@ -76,6 +78,7 @@ gradual drift or abrupt shifts, enabling benchmark evaluations.</p>
 <span>  effect_size <span class="op">=</span> <span class="fl">2</span>,</span>
 <span>  rho <span class="op">=</span> <span class="fl">0.4</span>,</span>
 <span>  counts <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cumulative"</span>, <span class="st">"per_visit"</span><span class="op">)</span>,</span>
+<span>  dropout <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  seed <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -89,7 +92,8 @@ gradual drift or abrupt shifts, enabling benchmark evaluations.</p>
 
 
 <dt id="arg-subjects-per-site">subjects_per_site<a class="anchor" aria-label="anchor" href="#arg-subjects-per-site"></a></dt>
-<dd><p>Number of subjects enrolled per site.</p></dd>
+<dd><p>Number of subjects enrolled per site: one number
+for all sites or one per site.</p></dd>
 
 
 <dt id="arg-n-visits">n_visits<a class="anchor" aria-label="anchor" href="#arg-n-visits"></a></dt>
@@ -123,6 +127,12 @@ continuous attributes) or <code>"none"</code>.</p></dd>
 <dt id="arg-counts">counts<a class="anchor" aria-label="anchor" href="#arg-counts"></a></dt>
 <dd><p>Give counts <code>"cumulative"</code>ly per subject (default) or
 <code>"per_visit"</code>.</p></dd>
+
+
+<dt id="arg-dropout">dropout<a class="anchor" aria-label="anchor" href="#arg-dropout"></a></dt>
+<dd><p>Probability that a subject leaves the trial at each visit
+after the first; the remaining visits are not recorded. 0 (default)
+keeps all visits.</p></dd>
 
 
 <dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>

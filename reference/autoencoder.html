@@ -15,7 +15,7 @@ observations against these predictions with hsps()."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">qtldeep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -26,12 +26,14 @@ observations against these predictions with hsps()."></head><body>
       <ul class="navbar-nav me-auto"><li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/ae-reporting-benchmark.html">Detecting AE under- and over-reporting: method comparison</a></li>
+    <li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
     <li><a class="dropdown-item" href="../articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
     <li><a class="dropdown-item" href="../articles/funnel-scoring.html">Funnel scoring with any prediction model</a></li>
-    <li><a class="dropdown-item" href="../articles/model-tuning.html">Model tuning</a></li>
+    <li><a class="dropdown-item" href="../articles/model-training.html">Training a model: settings, early stopping and cross-fitting</a></li>
     <li><a class="dropdown-item" href="../articles/qtldeep-workflow.html">End-to-end workflow with qtldeep</a></li>
   </ul></li>
+<li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
 <li class="nav-item"><a class="external-link nav-link" href="https://github.com/IMPALA-Consortium/qtldeep/" aria-label="GitHub"><span class="fa fab fa-github fa-lg"></span></a></li>
@@ -70,6 +72,8 @@ observations against these predictions with <code><a href="hsps.html">hsps()</a>
 <span>  residuals <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  max_levels <span class="op">=</span> <span class="fl">7L</span>,</span>
 <span>  model <span class="op">=</span> <span class="fu">lstm</span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  cross_fit <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  site_folds <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  n_runs <span class="op">=</span> <span class="fl">1L</span>,</span>
 <span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  verbose <span class="op">=</span> <span class="cn">TRUE</span></span>
@@ -165,6 +169,16 @@ named by attribute, overriding the defaults of the data types, see
 <dt id="arg-model">model<a class="anchor" aria-label="anchor" href="#arg-model"></a></dt>
 <dd><p>Model settings from <code>lstm()</code> (default) or <code>feedforward()</code>,
 see section Models.</p></dd>
+
+
+<dt id="arg-cross-fit">cross_fit<a class="anchor" aria-label="anchor" href="#arg-cross-fit"></a></dt>
+<dd><p>Fit one model per fold of sites and score every site
+with the model that did not see it, see section Cross-fitting.</p></dd>
+
+
+<dt id="arg-site-folds">site_folds<a class="anchor" aria-label="anchor" href="#arg-site-folds"></a></dt>
+<dd><p>Number of folds of sites; <code>NULL</code> derives it from the
+number of sites, see section Cross-fitting.</p></dd>
 
 
 <dt id="arg-n-runs">n_runs<a class="anchor" aria-label="anchor" href="#arg-n-runs"></a></dt>
@@ -385,6 +399,25 @@ participants in <code>training</code>. <code><a href="https://rdrr.io/r/graphics
 run on the training participants and, with early stopping, on the
 held-out participants, with the best epoch marked; the training loss is
 averaged over the batches of an epoch, with dropout.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="cross-fitting">Cross-fitting<a class="anchor" aria-label="anchor" href="#cross-fitting"></a></h2>
+
+
+<p>With <code>cross_fit = TRUE</code>, sites are split into <code>site_folds</code> folds of
+similar numbers of participants and one model per fold is trained on the
+other folds; every site is predicted and scored by the model that did
+not see it, new sites by the average of all fold models. Left <code>NULL</code>,
+<code>site_folds</code> is 5, one site per fold below 10 sites, and below 4 sites
+the model is fitted without cross-fitting.</p>
+<p>The fold models are trained together. After every epoch, each
+participant's loss under the model of its own fold is computed; training
+stops after <code>patience</code> epochs in which their mean did not fall by more
+than one standard error, and all fold models keep the weights of the
+earliest epoch within one standard error of the lowest mean (the
+one-standard-error rule). <code>validation</code>, <code>tolerance</code> and <code>refit</code> are not
+used. <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> draws the mean out-of-fold loss with a band of one
+standard error.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

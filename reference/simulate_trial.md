@@ -23,6 +23,7 @@ simulate_trial(
   effect_size = 2,
   rho = 0.4,
   counts = c("cumulative", "per_visit"),
+  dropout = 0,
   seed = NULL
 )
 ```
@@ -35,7 +36,8 @@ simulate_trial(
 
 - subjects_per_site:
 
-  Number of subjects enrolled per site.
+  Number of subjects enrolled per site: one number for all sites or one
+  per site.
 
 - n_visits:
 
@@ -67,6 +69,12 @@ simulate_trial(
 - counts:
 
   Give counts `"cumulative"`ly per subject (default) or `"per_visit"`.
+
+- dropout:
+
+  Probability that a subject leaves the trial at each visit after the
+  first; the remaining visits are not recorded. 0 (default) keeps all
+  visits.
 
 - seed:
 
