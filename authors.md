@@ -7,7 +7,7 @@
 ## Citation
 
 Source:
-[`DESCRIPTION`](https://github.com/IMPALA-Consortium/qtldeep/blob/main/DESCRIPTION)
+[`DESCRIPTION`](https://github.com/IMPALA-Consortium/qtldeep/blob/v0.3.0/DESCRIPTION)
 
 authors q (2026). *qtldeep: Assumption-Agnostic Deep Learning for
 Holistic Clinical Trial Monitoring*. R package version 0.3.0,
