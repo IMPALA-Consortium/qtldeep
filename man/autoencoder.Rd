@@ -16,6 +16,7 @@ autoencoder(
   visit = "visit",
   time,
   attributes = NULL,
+  covariates = NULL,
   types = NULL,
   transform = NULL,
   residuals = NULL,
@@ -82,8 +83,11 @@ section Data.}
 Required.}
 
 \item{attributes}{Character vector of attributes to model; defaults to
-all numeric, logical and factor columns other than the identifiers and
-\code{time}.}
+all numeric, logical and factor columns other than the identifiers,
+\code{time} and \code{covariates}.}
+
+\item{covariates}{Optional character vector of covariate columns, see
+section Covariates.}
 
 \item{types}{Optional data types named by attribute, e.g.
 \code{c(alt = "skewed", n_ae = "count")}, see \code{\link[=attribute_settings]{attribute_settings()}}.}
@@ -113,9 +117,9 @@ number of sites, see section Cross-fitting.}
 
 \item{object, x}{A \code{qtldeep_autoencoder} object from \code{autoencoder()}.}
 
-\item{newdata}{Data frame with the identifier, time and attribute columns
-used in \code{autoencoder()}. With \code{\link[=lstm]{lstm()}}, participants may not have more
-visits than in the training data.}
+\item{newdata}{Data frame with the identifier, time, attribute and
+covariate columns used in \code{autoencoder()}. With \code{\link[=lstm]{lstm()}}, participants
+may not have more visits than in the training data.}
 
 \item{...}{Unused.}
 
@@ -179,7 +183,8 @@ second head.}
 \code{autoencoder()} returns an object of class \code{qtldeep_autoencoder}
 with the fitted \code{models} of all runs, the model settings \code{model} (the
 object from \code{lstm()} or \code{feedforward()}), \code{n_runs}, the data
-preparation (\code{prep}), \code{attributes}, the identifier columns (\code{keys}), the
+preparation (\code{prep}), \code{attributes}, \code{covariates}, the identifier
+columns (\code{keys}), the
 \code{time} column and a reference to the training data (\code{data_ref}, see
 \link{hsps_dataref}).
 
@@ -238,6 +243,35 @@ level; missing values of these are filled with the training share. The
 models also receive which values were
 observed and the days since the first and the previous visit, and learn
 only from observed values.
+}
+
+\section{Covariates}{
+
+\code{covariates} are characteristics of a participant, such as country or
+age group, that condition the expected values. They are never predicted,
+never part of the loss and never scored. Only the decoder receives them,
+next to the latent code, so the expected values can differ between
+groups of participants.
+\itemize{
+\item A covariate is constant within each participant and has no missing
+values.
+\item Categorical covariates are encoded like categorical attributes, with
+no limit on the number of levels; numeric and ordinal covariates are
+standardized.
+\item A level of a categorical covariate found at a single site stops the
+fit: the covariate would identify that site, and the model would learn
+the site's anomaly as expected. Merge rare levels or use a coarser
+grouping, such as region instead of country. Levels at fewer than 3
+sites or with fewer than 10 participants give a warning. Numeric
+covariates that are constant per site can identify a site as well;
+they are not checked.
+\item \code{predict()} and \code{\link[=score]{score()}} need the covariates in \code{newdata}. Levels not
+seen in training give a warning; these participants get no effect of
+the covariate.
+}
+
+Levels of binary and nominal attributes with fewer than 10 participants
+give a warning as well.
 }
 
 \section{Models}{
@@ -337,6 +371,23 @@ if (requireNamespace("torch", quietly = TRUE) &&
                                         loss = c(count1 = "poisson")),
                            seed = 1, verbose = FALSE)
   m_poisson
+
+  # Country as covariate: sites S001 to S003 report three more events
+  trial_country <- trial
+  trial_country$country <- ifelse(
+    trial_country$site_id \%in\% c("S001", "S002", "S003"), "high", "low"
+  )
+  trial_country$count1 <- trial_country$count1 +
+    3L * (trial_country$country == "high")
+  m_country <- autoencoder(trial_country, time = "day",
+                           attributes = c("cont1", "count1"),
+                           covariates = "country",
+                           model = lstm(epochs = 5), seed = 1,
+                           verbose = FALSE)
+  m_country
+
+  # predictions and scores cover the attributes only
+  head(predict(m_country, trial_country))
 }
 }
 \seealso{

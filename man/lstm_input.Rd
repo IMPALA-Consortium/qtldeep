@@ -12,8 +12,9 @@ lstm_input(prepared, device)
 \item{device}{Torch device.}
 }
 \value{
-An (N, T, 2 columns + 2) tensor: values, observed indicators and
-the two time inputs.
+An (N, T, 2 columns + 2 + covariate columns) tensor: values,
+observed indicators, the two time inputs and the encoded covariates,
+repeated at every visit, which only the decoder receives.
 }
 \description{
 Network input of the LSTM autoencoder

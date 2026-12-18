@@ -39,6 +39,31 @@
 #' observed and the days since the first and the previous visit, and learn
 #' only from observed values.
 #'
+#' @section Covariates:
+#' `covariates` are characteristics of a participant, such as country or
+#' age group, that condition the expected values. They are never predicted,
+#' never part of the loss and never scored. Only the decoder receives them,
+#' next to the latent code, so the expected values can differ between
+#' groups of participants.
+#' * A covariate is constant within each participant and has no missing
+#'   values.
+#' * Categorical covariates are encoded like categorical attributes, with
+#'   no limit on the number of levels; numeric and ordinal covariates are
+#'   standardized.
+#' * A level of a categorical covariate found at a single site stops the
+#'   fit: the covariate would identify that site, and the model would learn
+#'   the site's anomaly as expected. Merge rare levels or use a coarser
+#'   grouping, such as region instead of country. Levels at fewer than 3
+#'   sites or with fewer than 10 participants give a warning. Numeric
+#'   covariates that are constant per site can identify a site as well;
+#'   they are not checked.
+#' * `predict()` and [score()] need the covariates in `newdata`. Levels not
+#'   seen in training give a warning; these participants get no effect of
+#'   the covariate.
+#'
+#' Levels of binary and nominal attributes with fewer than 10 participants
+#' give a warning as well.
+#'
 #' @section Models:
 #' `lstm()` and `feedforward()` hold the model and training settings passed
 #' as `model`:
@@ -105,8 +130,10 @@
 #' @param time Column with the visit date (`Date`) or study day (numeric).
 #'   Required.
 #' @param attributes Character vector of attributes to model; defaults to
-#'   all numeric, logical and factor columns other than the identifiers and
-#'   `time`.
+#'   all numeric, logical and factor columns other than the identifiers,
+#'   `time` and `covariates`.
+#' @param covariates Optional character vector of covariate columns, see
+#'   section Covariates.
 #' @param types Optional data types named by attribute, e.g.
 #'   `c(alt = "skewed", n_ae = "count")`, see [attribute_settings()].
 #' @param transform,residuals Optional transformations and scoring methods
@@ -128,7 +155,8 @@
 #' @return `autoencoder()` returns an object of class `qtldeep_autoencoder`
 #'   with the fitted `models` of all runs, the model settings `model` (the
 #'   object from `lstm()` or `feedforward()`), `n_runs`, the data
-#'   preparation (`prep`), `attributes`, the identifier columns (`keys`), the
+#'   preparation (`prep`), `attributes`, `covariates`, the identifier
+#'   columns (`keys`), the
 #'   `time` column and a reference to the training data (`data_ref`, see
 #'   [hsps_dataref]).
 #'
@@ -176,6 +204,23 @@
 #'                                         loss = c(count1 = "poisson")),
 #'                            seed = 1, verbose = FALSE)
 #'   m_poisson
+#'
+#'   # Country as covariate: sites S001 to S003 report three more events
+#'   trial_country <- trial
+#'   trial_country$country <- ifelse(
+#'     trial_country$site_id %in% c("S001", "S002", "S003"), "high", "low"
+#'   )
+#'   trial_country$count1 <- trial_country$count1 +
+#'     3L * (trial_country$country == "high")
+#'   m_country <- autoencoder(trial_country, time = "day",
+#'                            attributes = c("cont1", "count1"),
+#'                            covariates = "country",
+#'                            model = lstm(epochs = 5), seed = 1,
+#'                            verbose = FALSE)
+#'   m_country
+#'
+#'   # predictions and scores cover the attributes only
+#'   head(predict(m_country, trial_country))
 #' }
 #' @export
 autoencoder <- function(data,
@@ -184,6 +229,7 @@ autoencoder <- function(data,
                         visit = "visit",
                         time,
                         attributes = NULL,
+                        covariates = NULL,
                         types = NULL,
                         transform = NULL,
                         residuals = NULL,
@@ -195,7 +241,7 @@ autoencoder <- function(data,
                         seed = NULL,
                         verbose = TRUE) {
   # See ADR-0009, ADR-0011, ADR-0012, ADR-0014, ADR-0016, ADR-0017, ADR-0018,
-  # ADR-0019 and ADR-0020.
+  # ADR-0019, ADR-0020 and ADR-0021.
   if (missing(time)) {
     stop("`time` is required: the column with the visit date or study day.",
          call. = FALSE)
@@ -215,14 +261,16 @@ autoencoder <- function(data,
   }
 
   keys <- c(site_id = site_id, subject_id = subject_id, visit = visit)
+  covariates <- covariates %||% character()
   if (is.null(attributes)) {
     candidates <- vapply(data, function(x) {
       is.numeric(x) || is.logical(x) || is.factor(x)
     }, logical(1L))
-    attributes <- setdiff(names(data)[candidates], c(unname(keys), time))
+    attributes <- setdiff(names(data)[candidates],
+                          c(unname(keys), time, covariates))
   }
   prep <- prep_fit(data, keys, time, attributes, types, transform, residuals,
-                   model$loss, max_levels)
+                   model$loss, max_levels, covariates)
   prepared <- prep_apply(prep, data)
 
   is_lstm <- inherits(model, "settings_lstm")
@@ -301,18 +349,19 @@ autoencoder <- function(data,
     n_runs = n_runs,
     prep = prep,
     attributes = attributes,
+    covariates = covariates,
     keys = keys,
     time = time,
     data_ref = data_ref(data, substitute(data),
-                        c(unname(keys), time, attributes))
+                        c(unname(keys), time, attributes, covariates))
   )))
 }
 
 #' @rdname autoencoder
 #' @param object,x A `qtldeep_autoencoder` object from `autoencoder()`.
-#' @param newdata Data frame with the identifier, time and attribute columns
-#'   used in `autoencoder()`. With [lstm()], participants may not have more
-#'   visits than in the training data.
+#' @param newdata Data frame with the identifier, time, attribute and
+#'   covariate columns used in `autoencoder()`. With [lstm()], participants
+#'   may not have more visits than in the training data.
 #' @param ... Unused.
 #' @export
 predict.qtldeep_autoencoder <- function(object, newdata, ...) {
@@ -368,6 +417,9 @@ print.qtldeep_autoencoder <- function(x, ...) {
   cat("  regularization: weight decay", format(x$model$weight_decay), "|",
       stopping, "\n")
   print_settings(x$prep$settings)
+  if (length(x$covariates) > 0L) {
+    cat("  covariates:", covariate_summary(x$prep), "\n")
+  }
   cat("  data: ")
   print(x$data_ref)
   invisible(x)

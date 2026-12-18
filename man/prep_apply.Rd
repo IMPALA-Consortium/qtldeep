@@ -28,7 +28,9 @@ longest training sequence;
 \item \code{mask}: N x T x p array, 1 where a value was observed;
 \item \code{time}: N x T x 2 array of days since the first and since the
 previous visit, divided by the training time scale;
-\item \code{lengths}: visits per sequence.
+\item \code{lengths}: visits per sequence;
+\item \code{rows_covariates}: encoded covariates, one row per visit of \code{data};
+\item \code{covariates}: encoded covariates, one row per sequence.
 }
 }
 \description{

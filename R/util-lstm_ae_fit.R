@@ -1,7 +1,7 @@
 lstm_ae_net <- torch::nn_module(
   classname = "qtldeep_lstm_ae_net",
   initialize = function(input_dim, p, hidden_dim, latent_dim, n_layers,
-                        dropout) {
+                        dropout, n_covariates = 0L) {
     rnn_dropout <- if (n_layers > 1L) dropout else 0
     self$encoder <- torch::nn_lstm(input_size = input_dim,
                                    hidden_size = hidden_dim,
@@ -9,15 +9,25 @@ lstm_ae_net <- torch::nn_module(
                                    dropout = rnn_dropout)
     self$to_latent <- torch::nn_linear(hidden_dim, latent_dim)
     self$from_latent <- torch::nn_linear(latent_dim, hidden_dim)
-    self$decoder <- torch::nn_lstm(input_size = hidden_dim,
+    # Covariates enter the decoder only, at every visit (ADR-0021).
+    self$decoder <- torch::nn_lstm(input_size = hidden_dim + n_covariates,
                                    hidden_size = hidden_dim,
                                    num_layers = n_layers, batch_first = TRUE,
                                    dropout = rnn_dropout)
     self$output <- torch::nn_linear(hidden_dim, p)
     self$aux_head <- torch::nn_linear(latent_dim, 1L)
     self$n_layers <- n_layers
+    self$input_dim <- input_dim
+    self$n_covariates <- n_covariates
   },
   forward = function(x, target_len = NULL) {
+    covariates <- NULL
+    if (self$n_covariates > 0L) {
+      covariates <- x[, 1:1, (self$input_dim + 1L):(self$input_dim +
+                                                      self$n_covariates),
+                      drop = FALSE]
+      x <- x[, , 1:self$input_dim, drop = FALSE]
+    }
     enc <- self$encoder(x)
     # R torch RNNs return list(output, hx); for LSTM hx is list(h_n, c_n),
     # for GRU/RNN a bare tensor. h_n is (n_layers, batch, hidden).
@@ -30,6 +40,11 @@ lstm_ae_net <- torch::nn_module(
     # The decoder input is z repeated at every time step, so each
     # reconstructed visit is generated from the same global summary.
     d <- self$from_latent(z)$unsqueeze(2L)$`repeat`(c(1L, t_len, 1L))
+    if (!is.null(covariates)) {
+      d <- torch::torch_cat(
+        list(d, covariates$`repeat`(c(1L, t_len, 1L))), dim = 3L
+      )
+    }
     dec <- self$decoder(d)
     dec_out <- dec[[1L]]
     recon <- self$output(dec_out)
@@ -120,8 +135,10 @@ lstm_ae_trainer <- function(prepared, attributes, latent_dim, hidden_dim,
   loss_map <- build_loss_map(loss, attributes, huber_delta, prepared$types)
   column_attribute <- match(unname(prepared$columns), attributes)
   input <- lstm_input(prepared, device)
-  net <- lstm_ae_net(input$size(3L), p, as.integer(hidden_dim),
-                     as.integer(latent_dim), as.integer(n_layers), dropout)
+  n_covariates <- ncol(prepared$covariates)
+  net <- lstm_ae_net(input$size(3L) - n_covariates, p, as.integer(hidden_dim),
+                     as.integer(latent_dim), as.integer(n_layers), dropout,
+                     n_covariates)
   net$to(device = device)
   opt <- training_optimizer(net$parameters, lr, weight_decay)
   xt <- torch::torch_tensor(prepared$x, dtype = torch::torch_float(),
@@ -200,15 +217,23 @@ lstm_ae_trainer <- function(prepared, attributes, latent_dim, hidden_dim,
 #'
 #' @param prepared Prepared data from [prep_apply()].
 #' @param device Torch device.
-#' @return An (N, T, 2 columns + 2) tensor: values, observed indicators and
-#'   the two time inputs.
+#' @return An (N, T, 2 columns + 2 + covariate columns) tensor: values,
+#'   observed indicators, the two time inputs and the encoded covariates,
+#'   repeated at every visit, which only the decoder receives.
 #' @keywords internal
 lstm_input <- function(prepared, device) {
   as_tensor <- function(a) {
     torch::torch_tensor(a, dtype = torch::torch_float(), device = device)
   }
-  torch::torch_cat(list(as_tensor(prepared$x), as_tensor(prepared$mask),
-                        as_tensor(prepared$time)), dim = 3L)
+  inputs <- list(as_tensor(prepared$x), as_tensor(prepared$mask),
+                 as_tensor(prepared$time))
+  if (ncol(prepared$covariates) > 0L) {
+    n_visits <- dim(prepared$x)[2L]
+    covariates <- array(rep(prepared$covariates, each = n_visits),
+                        dim = c(n_visits, dim(prepared$covariates)))
+    inputs <- c(inputs, list(as_tensor(aperm(covariates, c(2L, 1L, 3L)))))
+  }
+  torch::torch_cat(inputs, dim = 3L)
 }
 
 #' @export

@@ -29,7 +29,7 @@ score.qtldeep_autoencoder <- function(x, data = NULL, env = parent.frame(),
                                       transform = NULL, residuals = NULL,
                                       offsets = NULL, ...) {
   # See ADR-0017.
-  cols <- c(unname(x$keys), x$time, x$attributes)
+  cols <- c(unname(x$keys), x$time, x$attributes, x$covariates)
   if (is.null(data)) {
     ref <- x$data_ref
     data <- as.data.frame(ref, env = env)

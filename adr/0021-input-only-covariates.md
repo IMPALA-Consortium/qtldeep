@@ -28,7 +28,7 @@ against covariates that identify a site.
 
 **Where covariates enter.** An autoencoder has an encoder, which compresses
 a participant's visits into a short code of a few numbers, and a decoder,
-which produces the expected values per visit from that code and time.
+which produces the expected values per visit from that code.
 Covariates can enter in three places:
 
 - **A, encoder only.** Covariates are additional input next to the
@@ -99,7 +99,7 @@ reconstructed, never part of the training loss and never scored.
 **Where covariates enter**
 
 - Covariates enter the decoder only (option C). The decoder receives them
-  next to the code and, for sequence models, next to time at every visit.
+  next to the code; sequence models receive them at every visit.
 - The encoder is unchanged and sees the observed values only.
 - Outputs, predictions, residuals and scores cover attributes only; the
   presence of covariates does not change their shape.
