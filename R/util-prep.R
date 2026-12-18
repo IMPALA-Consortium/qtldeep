@@ -14,6 +14,11 @@
 #'
 #' Means and standard deviations are taken from observed values.
 #'
+#' Covariates are encoded like attributes of the same kind, without a limit
+#' on levels and without a transformation; numeric and ordinal covariates
+#' are standardized. Levels of categorical covariates and of binary and
+#' nominal attributes are checked, see [check_levels()].
+#'
 #' @param data Data frame with one row per participant and visit.
 #' @param keys Named identifier columns: `site_id`, `subject_id`, `visit`.
 #' @param time Column with the visit date or study day.
@@ -22,12 +27,20 @@
 #'   by attribute, see [attribute_settings()].
 #' @param loss Optional loss overrides, see [resolve_loss()].
 #' @param max_levels Largest number of levels of a nominal attribute.
+#' @param covariates Covariate columns, constant within each participant.
 #' @return A `qtldeep_prep` object.
 #' @keywords internal
 prep_fit <- function(data, keys, time, attributes, types = NULL,
                      transform = NULL, residuals = NULL, loss = NULL,
-                     max_levels = 7L) {
-  # See ADR-0011, ADR-0016 and ADR-0017.
+                     max_levels = 7L, covariates = NULL) {
+  # See ADR-0011, ADR-0016, ADR-0017 and ADR-0021.
+  covariates <- covariates %||% character()
+  overlap <- intersect(covariates, c(attributes, unname(keys), time))
+  if (!is.character(covariates) || length(overlap) > 0L) {
+    stop("`covariates` must be column names other than the attributes, ",
+         "identifiers and time: ", paste(overlap, collapse = ", "),
+         call. = FALSE)
+  }
   kinds <- attribute_kinds(data, attributes, types)
   types <- kinds$types
   levels <- kinds$levels
@@ -44,7 +57,8 @@ prep_fit <- function(data, keys, time, attributes, types = NULL,
          paste0(names(too_many), " (", too_many, ")", collapse = ", "),
          "; group the levels or raise `max_levels`.", call. = FALSE)
   }
-  check_prep_data(data, keys, time, attributes, settings)
+  check_prep_data(data, keys, time, attributes, settings, covariates)
+  covariate_kinds <- attribute_kinds(data, covariates)
   columns <- attribute_columns(types, levels)
   level_columns <- names(columns)[types[columns] == "nominal"]
   clash <- intersect(level_columns, names(data))
@@ -52,6 +66,12 @@ prep_fit <- function(data, keys, time, attributes, types = NULL,
     stop("Level columns of nominal attributes clash with data columns: ",
          paste(clash, collapse = ", "), call. = FALSE)
   }
+  categorical_covariates <- covariates[
+    covariate_kinds$types %in% categorical_types]
+  check_levels(data, categorical_covariates, covariate_kinds$levels, keys,
+               "Covariate", check_sites = TRUE)
+  categorical_attributes <- attributes[types %in% c("binary", "nominal")]
+  check_levels(data, categorical_attributes, levels, keys, "Attribute")
   transform <- stats::setNames(settings$transform, attributes)
   x <- encode_attributes(data, types, levels)
   logged <- attributes[transform == "log"]
@@ -80,6 +100,15 @@ prep_fit <- function(data, keys, time, attributes, types = NULL,
   scale[!standardized] <- 1
   days <- prep_days(data[[time]], data[[keys[["subject_id"]]]])
   validate_qtldeep_prep(new_qtldeep_prep(c(prep, list(
+    covariates = covariates,
+    covariate_types = covariate_kinds$types,
+    covariate_levels = covariate_kinds$levels,
+    covariate_columns = attribute_columns(covariate_kinds$types,
+                                          covariate_kinds$levels)
+  ), covariate_scaling(
+    data[!duplicated(data[[keys[["subject_id"]]]]), , drop = FALSE],
+    covariate_kinds
+  ), list(
     levels = levels,
     settings = settings,
     loss = loss,
@@ -118,12 +147,15 @@ prep_fit <- function(data, keys, time, attributes, types = NULL,
 #'   * `mask`: N x T x p array, 1 where a value was observed;
 #'   * `time`: N x T x 2 array of days since the first and since the
 #'     previous visit, divided by the training time scale;
-#'   * `lengths`: visits per sequence.
+#'   * `lengths`: visits per sequence;
+#'   * `rows_covariates`: encoded covariates, one row per visit of `data`;
+#'   * `covariates`: encoded covariates, one row per sequence.
 #' @keywords internal
 prep_apply <- function(prep, data) {
   keys <- prep$keys
   attributes <- prep$attributes
-  check_prep_data(data, keys, prep$time, attributes, prep$settings)
+  check_prep_data(data, keys, prep$time, attributes, prep$settings,
+                  prep$covariates)
   subject_col <- keys[["subject_id"]]
   data <- data[order(data[[subject_col]], as.numeric(data[[prep$time]])), ,
                drop = FALSE]
@@ -153,6 +185,7 @@ prep_apply <- function(prep, data) {
     time_arr[i, steps, ] <- time[groups[[i]], , drop = FALSE]
   }
   first_rows <- vapply(groups, `[`, integer(1L), 1L)
+  covariates <- covariate_values(prep, data)
   list(
     data = data,
     types = prep$types,
@@ -170,8 +203,145 @@ prep_apply <- function(prep, data) {
     x = x_arr,
     mask = mask_arr,
     time = time_arr,
-    lengths = lengths
+    lengths = lengths,
+    rows_covariates = covariates,
+    covariates = covariates[first_rows, , drop = FALSE]
   )
+}
+
+#' Center, scale and fill of the encoded covariates
+#'
+#' Numeric and ordinal covariates are standardized; binary covariates keep
+#' 0 and 1 and are filled with their training share, nominal indicators
+#' with 0.
+#'
+#' @param data Training data, one row per participant.
+#' @param kinds Data types and levels of the covariates, see
+#'   [attribute_kinds()].
+#' @return A list with `covariate_center`, `covariate_scale` and
+#'   `covariate_fill`, one value per encoded column.
+#' @keywords internal
+covariate_scaling <- function(data, kinds) {
+  x <- encode_attributes(data, kinds$types, kinds$levels)
+  columns <- attribute_columns(kinds$types, kinds$levels)
+  standardized <- kinds$types[columns] %in% c(numeric_types, "ordinal")
+  center <- stats::setNames(colMeans(x), colnames(x))
+  scale <- stats::setNames(vapply(seq_len(ncol(x)), function(j) {
+    stats::sd(x[, j])
+  }, numeric(1L)), colnames(x))
+  scale[!is.finite(scale) | scale <= 0 | !standardized] <- 1
+  fill <- ifelse(kinds$types[columns] == "binary", center, 0)
+  center[!standardized] <- 0
+  list(covariate_center = center, covariate_scale = scale,
+       covariate_fill = stats::setNames(fill, colnames(x)))
+}
+
+#' Encode covariates with a fitted data preparation
+#'
+#' Levels not seen in training give one warning listing them; their
+#' indicators are 0 and a binary covariate gets its training share.
+#'
+#' @param prep A `qtldeep_prep` object.
+#' @param data Data frame with the covariate columns.
+#' @return A matrix with one row per row of `data` and one column per
+#'   encoded covariate column.
+#' @keywords internal
+covariate_values <- function(prep, data) {
+  # See ADR-0021.
+  types <- prep$covariate_types
+  if (length(types) == 0L) {
+    return(matrix(0, nrow(data), 0L))
+  }
+  unseen <- character()
+  for (a in names(types)[types %in% categorical_types]) {
+    value <- as.character(data[[a]])
+    is_new <- !value %in% prep$covariate_levels[[a]]
+    if (any(is_new)) {
+      unseen <- c(unseen, paste0(a, " = ", unique(value[is_new])))
+      data[[a]] <- replace(value, is_new, NA)
+    }
+  }
+  if (length(unseen) > 0L) {
+    warning("Covariate levels not seen in training: ",
+            paste(unseen, collapse = ", "),
+            "; these participants get no effect of the covariate.",
+            call. = FALSE)
+  }
+  x <- encode_attributes(data, types, prep$covariate_levels)
+  x <- sweep(sweep(x, 2L, prep$covariate_center, `-`), 2L,
+             prep$covariate_scale, `/`)
+  is_new <- is.na(x)
+  x[is_new] <- prep$covariate_fill[col(x)[is_new]]
+  x
+}
+
+# Starting values of the level checks, see ADR-0021.
+min_level_participants <- 10L
+min_level_sites <- 3L
+
+#' Check the levels of categorical columns in training data
+#'
+#' Warns once for all levels with fewer than `min_level_participants`
+#' participants. With `check_sites`, levels at a single site are an error
+#' and levels at fewer than `min_level_sites` sites give a warning.
+#'
+#' @param data Training data.
+#' @param columns Categorical columns to check.
+#' @param levels Levels named by column.
+#' @param keys Named identifier columns.
+#' @param what `"Attribute"` or `"Covariate"`, used in messages.
+#' @param check_sites Also check the number of sites per level.
+#' @return `NULL`, invisibly.
+#' @keywords internal
+check_levels <- function(data, columns, levels, keys, what,
+                         check_sites = FALSE) {
+  # See ADR-0021.
+  if (length(columns) == 0L) {
+    return(invisible(NULL))
+  }
+  subjects <- as.character(data[[keys[["subject_id"]]]])
+  sites <- as.character(data[[keys[["site_id"]]]])
+  counts <- do.call(rbind, lapply(columns, function(a) {
+    value <- as.character(data[[a]])
+    do.call(rbind, lapply(levels[[a]], function(level) {
+      at_level <- !is.na(value) & value == level
+      level_sites <- unique(sites[at_level])
+      data.frame(column = a, level = level,
+                 participants = length(unique(subjects[at_level])),
+                 sites = length(level_sites),
+                 site = paste(level_sites, collapse = ", "),
+                 stringsAsFactors = FALSE)
+    }))
+  }))
+  describe <- function(selected, detail) {
+    paste0(selected$column, " = ", selected$level, " (", detail, ")",
+           collapse = ", ")
+  }
+  if (check_sites) {
+    single <- counts[counts$sites == 1L, , drop = FALSE]
+    if (nrow(single) > 0L) {
+      stop(what, " levels at a single site: ",
+           describe(single, paste("site", single$site)),
+           "; merge rare levels or use a coarser grouping, such as region ",
+           "instead of country.", call. = FALSE)
+    }
+    few_sites <- counts[counts$sites > 1L &
+                          counts$sites < min_level_sites, , drop = FALSE]
+    if (nrow(few_sites) > 0L) {
+      warning(what, " levels at fewer than ", min_level_sites, " sites: ",
+              describe(few_sites, paste(few_sites$sites, "sites")),
+              call. = FALSE)
+    }
+  }
+  rare <- counts[counts$participants < min_level_participants, ,
+                 drop = FALSE]
+  if (nrow(rare) > 0L) {
+    warning(what, " levels with fewer than ", min_level_participants,
+            " participants: ",
+            describe(rare, paste("n =", rare$participants)),
+            call. = FALSE)
+  }
+  invisible(NULL)
 }
 
 #' Return model outputs to the data scale
@@ -275,10 +445,12 @@ prep_days <- function(time, subjects) {
 #' @return `data`, invisibly; errors name the offending participants and
 #'   visits.
 #' @keywords internal
-check_prep_data <- function(data, keys, time, attributes, settings) {
-  # See ADR-0009.
+check_prep_data <- function(data, keys, time, attributes, settings,
+                            covariates = character()) {
+  # See ADR-0009 and ADR-0021.
   stopifnot(is.data.frame(data))
-  missing_cols <- setdiff(c(unname(keys), time, attributes), names(data))
+  missing_cols <- setdiff(c(unname(keys), time, attributes, covariates),
+                          names(data))
   if (length(missing_cols) > 0L) {
     stop("The data is missing columns: ",
          paste(missing_cols, collapse = ", "), call. = FALSE)
@@ -318,6 +490,14 @@ check_prep_data <- function(data, keys, time, attributes, settings) {
             negative)
   stop_rows("Visits without any observed attribute",
             rowSums(!is.na(data[attributes])) == 0L)
+  stop_rows("Missing values of covariates",
+            rowSums(is.na(data[covariates])) > 0L)
+  for (a in covariates) {
+    n_values <- tapply(as.character(data[[a]]), subjects,
+                       function(v) length(unique(v)))
+    stop_rows(paste0("Covariate `", a, "` varies within participants"),
+              subjects %in% names(n_values)[n_values > 1L])
+  }
   invisible(data)
 }
 
@@ -335,6 +515,9 @@ print.qtldeep_prep <- function(x, ...) {
     cat("  levels of ", a, ": ", paste(x$levels[[a]], collapse = ", "),
         "\n", sep = "")
   }
+  if (length(x$covariates) > 0L) {
+    cat("  covariates:", covariate_summary(x), "\n")
+  }
   cat("  time:", x$time, "| time scale:", x$time_scale, "days",
       "| max visits:", x$max_len, "\n")
   invisible(x)
@@ -350,7 +533,24 @@ new_qtldeep_prep <- function(x) {
 validate_qtldeep_prep <- function(x) {
   check_fields(x, c("attributes", "types", "transform", "loss", "settings",
                     "levels", "columns", "keys", "time", "offset", "center",
-                    "scale", "fill", "time_scale", "max_len"),
+                    "scale", "fill", "time_scale", "max_len", "covariates",
+                    "covariate_types", "covariate_levels",
+                    "covariate_columns", "covariate_center",
+                    "covariate_scale", "covariate_fill"),
                "qtldeep_prep")
   x
+}
+
+#' Covariates with their data type
+#'
+#' @param prep A `qtldeep_prep` object.
+#' @return One string, e.g. `"country (nominal, 12 levels), age
+#'   (continuous)"`.
+#' @keywords internal
+covariate_summary <- function(prep) {
+  types <- prep$covariate_types
+  n_levels <- lengths(prep$covariate_levels)[names(types)]
+  detail <- ifelse(types == "nominal",
+                   paste0(types, ", ", n_levels, " levels"), types)
+  paste0(names(types), " (", detail, ")", collapse = ", ")
 }

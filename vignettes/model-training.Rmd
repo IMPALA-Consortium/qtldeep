@@ -30,11 +30,85 @@ library(ggplot2)
 `lstm()` and `feedforward()` hold the settings that control how a model is
 trained. Most have defaults that suit any trial; some depend on the size of
 the data and are derived from it when the model is fitted. This vignette
-shows which settings are chosen for you, how training decides when to stop,
+shows how participant characteristics such as country enter the model,
+which settings are chosen for you, how training decides when to stop,
 with participants held out or with cross-fitting over sites, and how to
 override the settings.
 
-## 1. A trial
+## 1. Covariates
+
+Characteristics of a participant such as country or age group can explain
+part of what is expected: participants in some countries report more
+events than in others. `covariates` passes them to the model as input
+only. The decoder receives them next to the latent code, so expected values
+can differ between countries, but covariates are never predicted, never
+part of the loss and never scored.
+
+In this trial, participants at the first five sites come from a country
+that reports three more events per visit:
+
+```{r covariates}
+trial_country <- simulate_trial(n_sites = 10, subjects_per_site = 10,
+                                n_visits = 6, counts = "per_visit",
+                                seed = 1)$data |>
+  mutate(
+    country = if_else(site_id %in% sprintf("S%03d", 1:5), "high", "low"),
+    count1 = if_else(country == "high", count1 + 3L, count1)
+  )
+
+m_country <- autoencoder(trial_country, time = "day",
+                         attributes = c("cont1", "count1"),
+                         covariates = "country",
+                         types = c(count1 = "count"), seed = 1,
+                         verbose = FALSE)
+m_country
+```
+
+Per country, the model expects about as many events as were observed:
+
+```{r covariate-by-country}
+predict(m_country, trial_country) |>
+  select(subject_id, visit, predicted = count1) |>
+  left_join(trial_country, by = c("subject_id", "visit")) |>
+  group_by(country) |>
+  summarise(observed = mean(count1), predicted = mean(predicted))
+```
+
+How much of this comes from the covariate shows when the same
+participants are predicted once as from the high and once as from the low
+country:
+
+```{r covariate-effect}
+expected_events <- function(label) {
+  predict(m_country, mutate(trial_country, country = label)) |>
+    summarise(country = label, expected_events = mean(count1))
+}
+bind_rows(expected_events("high"), expected_events("low"))
+```
+
+Both rows average over all participants, half of them from the high
+country, so both are close to the overall mean. They differ only in the
+label: the rest of the three-event difference the model takes from each
+participant's own observed events, which the encoder reads.
+
+Predictions hold the attributes only:
+
+```{r covariate-predictions}
+predict(m_country, trial_country) |>
+  head()
+```
+
+A covariate is constant within each participant and has no missing
+values. A level found at a single site stops the fit: the covariate would
+identify that site, and the model would learn the site's anomaly as
+expected. Levels at fewer than 3 sites or with fewer than 10 participants
+give a warning; merge rare levels or use a coarser grouping, such as
+region instead of country. A level not seen in training gives a warning
+when predicting; these participants get no effect of the covariate.
+
+## 2. A trial
+
+The remaining sections use a trial without covariates.
 
 ```{r simulate}
 sim <- simulate_trial(n_sites = 10, subjects_per_site = 10, n_visits = 6,
@@ -44,7 +118,7 @@ attrs <- sim$attributes$name
 types <- setNames(sim$attributes$type, sim$attributes$name)
 ```
 
-## 2. Settings derived from data size
+## 3. Settings derived from data size
 
 A model is trained in epochs, passes over the data, each split into
 batches; every batch updates the model once. With a fixed batch size and
@@ -88,7 +162,7 @@ derived ones:
 m$model
 ```
 
-## 3. Early stopping on held-out participants
+## 4. Early stopping on held-out participants
 
 A model trained for too long adapts to single participants and sites,
 including the anomalies it should find, and hides them in the residuals.
@@ -154,7 +228,7 @@ m_no_refit <- autoencoder(trial, time = "day", attributes = attrs,
 m_no_refit
 ```
 
-## 4. Cross-fitting over sites
+## 5. Cross-fitting over sites
 
 A model trained on all sites has seen every site it later scores. It can
 learn what a site reports, including an anomaly, and reproduce it, so the
@@ -186,7 +260,7 @@ plot(m_cross_fit)
 Cross-fitting trains one model per fold, so it takes about as many times
 longer as there are folds.
 
-## 5. Tolerance and the one-standard-error rule
+## 6. Tolerance and the one-standard-error rule
 
 The two ways of stopping choose the best epoch by different margins above
 the lowest loss:
@@ -251,7 +325,7 @@ With 100 participants, one standard error is 2.6% of the lowest loss,
 close to the 3% tolerance, and both rules choose nearly the same epoch, 31
 and 29.
 
-## 6. Overriding settings
+## 7. Overriding settings
 
 Values you set are kept as they are. Fewer epochs, for example, shorten
 training at the cost of a less trained model; the batch size is still

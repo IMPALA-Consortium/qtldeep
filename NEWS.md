@@ -1,3 +1,17 @@
+# qtldeep 0.3.0
+
+## Models
+
+* `autoencoder()` accepts covariates (`covariates`), such as country or
+  age group: participant characteristics that condition the expected
+  values but are never predicted or scored. Covariates must be constant
+  within each participant and complete. A covariate level found at a
+  single site is an error, levels at fewer than 3 sites or with fewer
+  than 10 participants give a warning, and levels unseen in training give
+  a warning when predicting or scoring.
+* Binary and nominal attributes with levels of fewer than 10 participants
+  give a warning when a model is fitted.
+
 # qtldeep 0.2.0
 
 ## Scoring

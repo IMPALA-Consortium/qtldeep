@@ -63,17 +63,21 @@ test_that("feed-forward autoencoder fits, reports runs and predicts", {
   sim <- simulate_trial(n_sites = 4L, subjects_per_site = 5L, n_visits = 3L,
                         seed = 5)
   trial <- sim$data
-  capture.output(expect_message(
+  capture.output(expect_warning(expect_message(
     m_ae <- autoencoder(trial, time = "day",
                         attributes = sim$attributes$name,
                         model = feedforward(epochs = 2L), n_runs = 2L,
                         seed = 1, verbose = TRUE),
     "ensemble run 1/2"
-  ))
+  ), "bin1 = TRUE"))
   predicted <- predict(m_ae, newdata = trial)
   expect_equal(nrow(predicted), nrow(trial))
-  m_default <- autoencoder(trial, time = "day",
-                           model = feedforward(epochs = 1L), verbose = FALSE)
+  expect_warning(
+    m_default <- autoencoder(trial, time = "day",
+                             model = feedforward(epochs = 1L),
+                             verbose = FALSE),
+    "bin1 = TRUE"
+  )
   expect_equal(m_default$attributes, sim$attributes$name)
 })
 
@@ -83,9 +87,13 @@ test_that("predict() rejects new data the model cannot handle", {
   sim <- simulate_trial(n_sites = 4L, subjects_per_site = 5L, n_visits = 3L,
                         seed = 6)
   trial <- sim$data
-  m <- autoencoder(trial, time = "day", attributes = sim$attributes$name,
-                   model = lstm(epochs = 2L, latent_dim = 2L, hidden_dim = 4L),
-                   seed = 1, verbose = FALSE)
+  expect_warning(
+    m <- autoencoder(trial, time = "day", attributes = sim$attributes$name,
+                     model = lstm(epochs = 2L, latent_dim = 2L,
+                                  hidden_dim = 4L),
+                     seed = 1, verbose = FALSE),
+    "bin1 = TRUE"
+  )
   first_attribute <- sim$attributes$name[1]
   expect_error(predict(m, newdata = select(trial, -all_of(first_attribute))),
                "missing columns")
@@ -384,11 +392,16 @@ test_that("a fitted model keeps its attribute settings and score() reuses them (
   types <- setNames(sim$attributes$type, sim$attributes$name)
   # count1 is a count per visit
   expect_equal(types[["count1"]], "count")
-  # Fit with the defaults of the data types
-  m <- autoencoder(trial, time = "day", attributes = sim$attributes$name,
-                   types = types,
-                   model = lstm(epochs = 2L, latent_dim = 4L, hidden_dim = 8L),
-                   seed = 1, verbose = FALSE)
+  # Fit with the defaults of the data types; bin1 is TRUE for few
+  # participants of this small study, which gives a warning
+  expect_warning(
+    m <- autoencoder(trial, time = "day", attributes = sim$attributes$name,
+                     types = types,
+                     model = lstm(epochs = 2L, latent_dim = 4L,
+                                  hidden_dim = 8L),
+                     seed = 1, verbose = FALSE),
+    "bin1 = TRUE"
+  )
 
   # count1 is trained with the Poisson loss
   count_loss <- m$models[[1]]$loss_map[["count1"]]
@@ -412,13 +425,16 @@ test_that("a fitted model keeps its attribute settings and score() reuses them (
 
   # Fit with count1 on the square-root scale, Huber loss and residuals
   # standardized by their standard deviation
-  m_sqrt <- autoencoder(trial, time = "day",
-                        attributes = sim$attributes$name, types = types,
-                        transform = c(count1 = "sqrt"),
-                        residuals = c(count1 = "sd"),
-                        model = feedforward(epochs = 2L,
-                                            loss = c(count1 = "huber")),
-                        seed = 1, verbose = FALSE)
+  expect_warning(
+    m_sqrt <- autoencoder(trial, time = "day",
+                          attributes = sim$attributes$name, types = types,
+                          transform = c(count1 = "sqrt"),
+                          residuals = c(count1 = "sd"),
+                          model = feedforward(epochs = 2L,
+                                              loss = c(count1 = "huber")),
+                          seed = 1, verbose = FALSE),
+    "bin1 = TRUE"
+  )
   # score() scores count1 on the square-root scale of the model
   scr_sqrt <- score(m_sqrt)
   sqrt_settings <- scr_sqrt$params$settings %>%
@@ -489,4 +505,105 @@ test_that("the autoencoder predicts probabilities for binary and nominal attribu
   residual_columns <- names(as.data.frame(scr))
   expect_true(all(c("resid_status_ok", "resid_status_late",
                     "resid_status_missed") %in% residual_columns))
+})
+
+# Simulated study of eight sites; participants at sites 1 to 4 come from a
+# country that reports three more events per visit
+make_country_trial <- function() {
+  sim <- simulate_trial(n_sites = 8L, subjects_per_site = 10L,
+                        n_visits = 4L, counts = "per_visit", seed = 7)
+  sim$data %>%
+    mutate(
+      country = if_else(site_id %in% c("S001", "S002", "S003", "S004"),
+                        "high", "low"),
+      count1 = if_else(country == "high", count1 + 3L, count1)
+    )
+}
+
+test_that("covariates shift the expected values but are neither predicted nor scored (#31)", {
+  # Strategy: in one country participants report three more events per
+  # visit. Models trained with country as covariate must expect more events
+  # when the same participants are labelled with that country, with both
+  # model types. Predictions and scores must cover the attributes only.
+  skip_if_not_installed("torch")
+  skip_if(!torch::torch_is_installed(), "torch backend not installed")
+
+  # Simulated study with country as covariate
+  trial <- make_country_trial()
+  # The same participants, all labelled with the high country
+  all_high <- trial %>%
+    mutate(country = "high")
+  # and all labelled with the low country
+  all_low <- trial %>%
+    mutate(country = "low")
+  # Feed-forward model with country as covariate
+  m_feedforward <- autoencoder(trial, time = "day",
+                               attributes = c("cont1", "count1"),
+                               covariates = "country",
+                               types = c(count1 = "count"),
+                               model = feedforward(epochs = 30L), seed = 1,
+                               verbose = FALSE)
+  # LSTM model with country as covariate
+  m_lstm <- autoencoder(trial, time = "day",
+                        attributes = c("cont1", "count1"),
+                        covariates = "country", types = c(count1 = "count"),
+                        model = lstm(epochs = 30L, latent_dim = 4L,
+                                     hidden_dim = 8L),
+                        seed = 1, verbose = FALSE)
+
+  # Expected events per visit of the feed-forward model, high country
+  feedforward_high <- predict(m_feedforward, all_high) %>%
+    pull(count1) %>%
+    mean()
+  # and low country
+  feedforward_low <- predict(m_feedforward, all_low) %>%
+    pull(count1) %>%
+    mean()
+  # The high country is expected to report more events
+  expect_gt(feedforward_high, feedforward_low)
+  # Expected events per visit of the LSTM model, high country
+  lstm_high <- predict(m_lstm, all_high) %>%
+    pull(count1) %>%
+    mean()
+  # and low country
+  lstm_low <- predict(m_lstm, all_low) %>%
+    pull(count1) %>%
+    mean()
+  # The high country is expected to report more events
+  expect_gt(lstm_high, lstm_low)
+
+  # Predictions have identifiers, time and attributes, but no country
+  predicted <- predict(m_lstm, trial)
+  expect_equal(names(predicted),
+               c("site_id", "subject_id", "visit", "day", "cont1", "count1"))
+  # Only the attributes are trained
+  expect_equal(names(m_lstm$models[[1]]$loss_map), c("cont1", "count1"))
+  # Only the attributes are scored
+  scr <- score(m_lstm, trial)
+  scored_attributes <- scr$attribute_scores %>%
+    distinct(attribute) %>%
+    pull(attribute)
+  expect_setequal(scored_attributes, c("cont1", "count1"))
+})
+
+test_that("covariates are stored, printed and excluded from the default attributes", {
+  skip_if_not_installed("torch")
+  skip_if(!torch::torch_is_installed(), "torch backend not installed")
+  trial <- make_country_trial() %>%
+    mutate(age = 40 + as.integer(factor(subject_id)) %% 30) %>%
+    select(-bin1)
+  m <- autoencoder(trial, time = "day", covariates = c("country", "age"),
+                   model = feedforward(epochs = 1L), verbose = FALSE)
+  expect_false(any(c("country", "age") %in% m$attributes))
+  expect_equal(m$covariates, c("country", "age"))
+  expect_output(print(m), "covariates: country \\(binary\\), age")
+  expect_true(all(c("country", "age") %in% m$data_ref$fingerprint$columns))
+  expect_error(predict(m, select(trial, -age)), "missing columns: age")
+  m_cross <- autoencoder(trial, time = "day", attributes = "count1",
+                         covariates = "country",
+                         model = lstm(epochs = 2L, latent_dim = 2L,
+                                      hidden_dim = 4L),
+                         cross_fit = TRUE, site_folds = 4L, seed = 1,
+                         verbose = FALSE)
+  expect_equal(nrow(predict(m_cross, trial)), nrow(trial))
 })

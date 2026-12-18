@@ -149,7 +149,8 @@ participant_loss <- function(yhat, y, mask, loss_map, huber_delta = 1,
 
 ae_net <- torch::nn_module(
   classname = "qtldeep_ae_net",
-  initialize = function(input_dim, p, latent_dim, hidden, dropout) {
+  initialize = function(input_dim, p, latent_dim, hidden, dropout,
+                        n_covariates = 0L) {
     enc <- list()
     in_dim <- input_dim
     for (h in hidden) {
@@ -160,11 +161,13 @@ ae_net <- torch::nn_module(
     enc <- c(enc, list(torch::nn_linear(in_dim, latent_dim)))
     self$encoder <- do.call(torch::nn_sequential, enc)
 
+    # Covariates enter the decoder only, next to the latent code (ADR-0021).
+    decoder_in <- latent_dim + n_covariates
     hidden_rev <- rev(hidden)
     dec <- if (length(hidden_rev) > 0L) {
-      list(torch::nn_linear(latent_dim, hidden_rev[1L]))
+      list(torch::nn_linear(decoder_in, hidden_rev[1L]))
     } else {
-      list(torch::nn_linear(latent_dim, p))
+      list(torch::nn_linear(decoder_in, p))
     }
     if (length(hidden_rev) > 0L) {
       in_dim <- hidden_rev[1L]
@@ -176,9 +179,19 @@ ae_net <- torch::nn_module(
       }
     }
     self$decoder <- do.call(torch::nn_sequential, dec)
+    self$input_dim <- input_dim
+    self$n_covariates <- n_covariates
   },
   forward = function(x) {
-    self$decoder(self$encoder(x))
+    if (self$n_covariates == 0L) {
+      return(self$decoder(self$encoder(x)))
+    }
+    observed <- x[, 1:self$input_dim, drop = FALSE]
+    covariates <- x[, (self$input_dim + 1L):(self$input_dim +
+                                               self$n_covariates),
+                    drop = FALSE]
+    z <- self$encoder(observed)
+    self$decoder(torch::torch_cat(list(z, covariates), dim = 2L))
   }
 )
 
@@ -269,8 +282,9 @@ ae_trainer <- function(prepared, attributes, latent_dim, hidden, lr, dropout,
   loss_map <- build_loss_map(loss, attributes, huber_delta, prepared$types)
   column_attribute <- match(unname(prepared$columns), attributes)
   input <- ae_input(prepared, device)
-  net <- ae_net(input$size(2L), p, as.integer(latent_dim),
-                as.integer(hidden), dropout)
+  n_covariates <- ncol(prepared$rows_covariates)
+  net <- ae_net(input$size(2L) - n_covariates, p, as.integer(latent_dim),
+                as.integer(hidden), dropout, n_covariates)
   net$to(device = device)
   opt <- training_optimizer(net$parameters, lr, weight_decay)
   xt <- torch::torch_tensor(x, dtype = torch::torch_float(), device = device)
@@ -336,12 +350,14 @@ ae_trainer <- function(prepared, attributes, latent_dim, hidden, lr, dropout,
 #'
 #' @param prepared Prepared data from [prep_apply()].
 #' @param device Torch device.
-#' @return A (visits, 2 columns + 1) tensor: values, observed indicators and
-#'   days since the first visit.
+#' @return A (visits, 2 columns + 1 + covariate columns) tensor: values,
+#'   observed indicators, days since the first visit and the encoded
+#'   covariates, which only the decoder receives.
 #' @keywords internal
 ae_input <- function(prepared, device) {
   torch::torch_tensor(
-    cbind(prepared$rows, prepared$rows_mask, prepared$rows_time),
+    cbind(prepared$rows, prepared$rows_mask, prepared$rows_time,
+          prepared$rows_covariates),
     dtype = torch::torch_float(), device = device
   )
 }

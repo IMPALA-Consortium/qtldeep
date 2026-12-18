@@ -4,7 +4,14 @@
 \alias{check_prep_data}
 \title{Check data against the data requirements}
 \usage{
-check_prep_data(data, keys, time, attributes, settings)
+check_prep_data(
+  data,
+  keys,
+  time,
+  attributes,
+  settings,
+  covariates = character()
+)
 }
 \arguments{
 \item{data}{Data frame with one row per participant and visit.}
@@ -16,6 +23,8 @@ check_prep_data(data, keys, time, attributes, settings)
 \item{attributes}{Attribute columns.}
 
 \item{settings}{Settings of every attribute, see \code{\link[=resolve_settings]{resolve_settings()}}.}
+
+\item{covariates}{Covariate columns, constant within each participant.}
 }
 \value{
 \code{data}, invisibly; errors name the offending participants and

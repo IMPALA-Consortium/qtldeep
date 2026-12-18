@@ -13,7 +13,8 @@ prep_fit(
   transform = NULL,
   residuals = NULL,
   loss = NULL,
-  max_levels = 7L
+  max_levels = 7L,
+  covariates = NULL
 )
 }
 \arguments{
@@ -31,6 +32,8 @@ by attribute, see \code{\link[=attribute_settings]{attribute_settings()}}.}
 \item{loss}{Optional loss overrides, see \code{\link[=resolve_loss]{resolve_loss()}}.}
 
 \item{max_levels}{Largest number of levels of a nominal attribute.}
+
+\item{covariates}{Covariate columns, constant within each participant.}
 }
 \value{
 A \code{qtldeep_prep} object.
@@ -52,5 +55,10 @@ indicator per level; neither is standardized.
 }
 
 Means and standard deviations are taken from observed values.
+
+Covariates are encoded like attributes of the same kind, without a limit
+on levels and without a transformation; numeric and ordinal covariates
+are standardized. Levels of categorical covariates and of binary and
+nominal attributes are checked, see \code{\link[=check_levels]{check_levels()}}.
 }
 \keyword{internal}

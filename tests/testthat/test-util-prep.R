@@ -252,8 +252,13 @@ test_that("nominal attributes with more levels than the limit are rejected (#18)
   # The default limit of seven levels stops the preparation
   expect_error(prep_fit(data, keys, "day", c("lab", "category")),
                "more than 7 levels: category \\(8\\)")
-  # A limit of eight levels accepts the category
-  prep <- prep_fit(data, keys, "day", c("lab", "category"), max_levels = 8)
+  # A limit of eight levels accepts the category; each level has at most
+  # one participant, which gives a warning
+  expect_warning(
+    prep <- prep_fit(data, keys, "day", c("lab", "category"),
+                     max_levels = 8),
+    "fewer than 10 participants"
+  )
   # lab has one column, the category one per level
   expect_equal(names(prep$columns),
                c("lab", paste0("category_", eight_levels)))
@@ -269,7 +274,8 @@ test_that("categorical attributes are prepared as indicators filled with their t
                      ordered = TRUE)
     )
   attributes <- c("lab", "dose_reduced", "status", "grade")
-  prep <- prep_fit(data, keys, "day", attributes)
+  expect_warning(prep <- prep_fit(data, keys, "day", attributes),
+                 "fewer than 10 participants")
   expect_equal(prep$types, c(lab = "continuous", dose_reduced = "binary",
                              status = "nominal", grade = "ordinal"))
   expect_output(print(prep), "levels of status: late, missed, ok")
@@ -307,4 +313,149 @@ test_that("categorical attributes are prepared as indicators filled with their t
   clash <- data %>% mutate(status_ok = 1)
   expect_error(prep_fit(clash, keys, "day", c("lab", "status")),
                "clash with data columns: status_ok")
+})
+
+# Twelve sites of five participants with two visits each; country is DE at
+# sites 1 to 4, FR at sites 5 to 8 and NL at sites 9 to 12
+make_covariate_data <- function() {
+  set.seed(31)
+  participants <- data.frame(site_number = rep(1:12, each = 5)) %>%
+    mutate(
+      site_id = sprintf("site%02d", site_number),
+      subject_id = sprintf("p%03d", row_number()),
+      country = case_when(site_number <= 4 ~ "DE",
+                          site_number <= 8 ~ "FR",
+                          TRUE ~ "NL"),
+      age = 30 + row_number()
+    ) %>%
+    select(-site_number)
+  participants %>%
+    cross_join(data.frame(visit = 1:2)) %>%
+    mutate(day = (visit - 1) * 7, lab = rnorm(n(), 100, 10))
+}
+
+test_that("a covariate level at a single site stops the fit; levels at few sites or of few participants give a warning (#31)", {
+  # Strategy: every country starts at four sites with 20 participants. One
+  # site moved to its own country must stop the fit, because the country
+  # would identify that site. Two sites moved to a new country, or five
+  # participants in their own age group, must give a warning.
+
+  # Every country at four sites
+  data <- make_covariate_data()
+  # These levels pass the checks
+  expect_no_warning(prep_fit(data, keys, "day", "lab",
+                             covariates = "country"))
+
+  # site12 alone in IT: the error names the level and its site
+  one_site <- data %>%
+    mutate(country = if_else(site_id == "site12", "IT", country))
+  expect_error(prep_fit(one_site, keys, "day", "lab", covariates = "country"),
+               "single site: country = IT \\(site site12\\)")
+
+  # site04 and site08 in IT: a warning for two sites
+  two_sites <- data %>%
+    mutate(country = if_else(site_id %in% c("site04", "site08"), "IT",
+                             country))
+  expect_warning(prep_fit(two_sites, keys, "day", "lab",
+                          covariates = "country"),
+                 "fewer than 3 sites: country = IT \\(2 sites\\)")
+
+  # Five participants at three sites in the oldest age group
+  oldest <- c("p001", "p002", "p011", "p021", "p022")
+  few_participants <- data %>%
+    mutate(age_group = if_else(subject_id %in% oldest, "80+", "under 80"))
+  # A warning for five participants
+  expect_warning(prep_fit(few_participants, keys, "day", "lab",
+                          covariates = "age_group"),
+                 "fewer than 10 participants: age_group = 80\\+ \\(n = 5\\)")
+})
+
+test_that("attribute levels of few participants give a warning, wherever they occur (#31)", {
+  # Strategy: three participants of one site are late for a visit. The
+  # level late must give the same warning as a rare covariate level, but no
+  # error for being found at a single site: for an attribute, that is a
+  # finding to score, not a data problem.
+
+  # Visits of p001, p002 and p003, all at site01, are late
+  data <- make_covariate_data() %>%
+    mutate(status = if_else(subject_id %in% c("p001", "p002", "p003") &
+                              visit == 2, "late", "on time"))
+  # A warning, no error
+  expect_warning(prep_fit(data, keys, "day", c("lab", "status")),
+                 "Attribute levels with fewer than 10 participants: status = late \\(n = 3\\)")
+})
+
+test_that("covariates must be constant within each participant, complete and no attribute (#31)", {
+  # Strategy: break one requirement at a time. Each must stop with an error
+  # naming the problem.
+
+  # Valid data
+  data <- make_covariate_data()
+
+  # p001 moves to FR at the second visit
+  varying <- data %>%
+    mutate(country = if_else(subject_id == "p001" & visit == 2, "FR",
+                             country))
+  expect_error(prep_fit(varying, keys, "day", "lab", covariates = "country"),
+               "`country` varies within participants: p001")
+  # The country of p001 is unknown
+  missing_country <- data %>%
+    mutate(country = if_else(subject_id == "p001", NA, country))
+  expect_error(prep_fit(missing_country, keys, "day", "lab",
+                        covariates = "country"),
+               "Missing values of covariates: p001")
+  # lab cannot be both an attribute and a covariate
+  expect_error(prep_fit(data, keys, "day", "lab", covariates = "lab"),
+               "other than the attributes, identifiers and time: lab")
+})
+
+test_that("covariate levels not seen in training give a warning and no covariate effect (#31)", {
+  # Strategy: fit on data from DE, FR and NL, then apply to new data in
+  # which p001 comes from ES. A warning must name the new level, and all
+  # country indicators of p001 must be 0.
+
+  # Training data and preparation
+  data <- make_covariate_data()
+  prep <- prep_fit(data, keys, "day", "lab", covariates = "country")
+  # New data: p001 comes from ES
+  new_data <- data %>%
+    mutate(country = if_else(subject_id == "p001", "ES", country))
+  # The warning names the new level
+  expect_warning(prepared <- prep_apply(prep, new_data),
+                 "not seen in training: country = ES")
+  # Covariates of p001, one value per country indicator
+  p001_covariates <- as.data.frame(prepared$covariates) %>%
+    mutate(subject_id = prepared$ids$subject_id) %>%
+    filter(subject_id == "p001") %>%
+    select(-subject_id)
+  # p001 gets no country effect
+  expect_equal(unlist(p001_covariates),
+               c(country_DE = 0, country_FR = 0, country_NL = 0))
+})
+
+test_that("covariates are encoded once per participant and visit", {
+  data <- make_covariate_data() %>%
+    mutate(over_50 = age > 50,
+           size = factor(if_else(age > 60, "large", "small"),
+                         levels = c("small", "large"), ordered = TRUE))
+  prep <- prep_fit(data, keys, "day", "lab",
+                   covariates = c("country", "age", "over_50", "size"))
+  expect_equal(prep$covariate_types,
+               c(country = "nominal", age = "continuous",
+                 over_50 = "binary", size = "ordinal"))
+  expect_output(print(prep), paste0("covariates: country \\(nominal, 3 ",
+                                    "levels\\), age \\(continuous\\)"))
+  prepared <- prep_apply(prep, data)
+  expect_equal(dim(prepared$covariates), c(60L, 6L))
+  expect_equal(nrow(prepared$rows_covariates), nrow(data))
+  ages <- 30 + 1:60
+  expect_equal(unname(prepared$covariates[, "age"]),
+               (ages - mean(ages)) / sd(ages))
+  expect_equal(unname(prepared$covariates[, "over_50"]), 1 * (ages > 50))
+  new_data <- data %>% mutate(over_50 = NA)
+  expect_error(prep_apply(prep, new_data), "Missing values of covariates")
+  expect_equal(prep_apply(prep_fit(data, keys, "day", "lab"), data)$covariates,
+               matrix(0, 60L, 0L))
+  expect_error(prep_fit(data, keys, "day", "lab", covariates = 1),
+               "must be column names")
 })
