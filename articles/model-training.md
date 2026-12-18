@@ -21,12 +21,115 @@ and
 [`feedforward()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
 hold the settings that control how a model is trained. Most have
 defaults that suit any trial; some depend on the size of the data and
-are derived from it when the model is fitted. This vignette shows which
+are derived from it when the model is fitted. This vignette shows how
+participant characteristics such as country enter the model, which
 settings are chosen for you, how training decides when to stop, with
 participants held out or with cross-fitting over sites, and how to
 override the settings.
 
-## 1. A trial
+## 1. Covariates
+
+Characteristics of a participant such as country or age group can
+explain part of what is expected: participants in some countries report
+more events than in others. `covariates` passes them to the model as
+input only. The decoder receives them next to the latent code, so
+expected values can differ between countries, but covariates are never
+predicted, never part of the loss and never scored.
+
+In this trial, participants at the first five sites come from a country
+that reports three more events per visit:
+
+``` r
+
+trial_country <- simulate_trial(n_sites = 10, subjects_per_site = 10,
+                                n_visits = 6, counts = "per_visit",
+                                seed = 1)$data |>
+  mutate(
+    country = if_else(site_id %in% sprintf("S%03d", 1:5), "high", "low"),
+    count1 = if_else(country == "high", count1 + 3L, count1)
+  )
+
+m_country <- autoencoder(trial_country, time = "day",
+                         attributes = c("cont1", "count1"),
+                         covariates = "country",
+                         types = c(count1 = "count"), seed = 1,
+                         verbose = FALSE)
+m_country
+#> qtldeep autoencoder
+#>   model: lstm | runs: 1 | Huber delta: 1 
+#>   training: epochs 231 (derived) | batch size 8 (derived) 
+#>   regularization: weight decay 1e-04 | held out 20 participants | best epoch 21 of max 231 | refit 
+#>    attribute       type transform    loss residuals
+#>        cont1 continuous      none   huber        sd
+#>       count1      count      none poisson   poisson
+#>   covariates: country (binary) 
+#>   data: Reference to `trial_country` (600 rows, 7 columns)
+```
+
+Per country, the model expects about as many events as were observed:
+
+``` r
+
+predict(m_country, trial_country) |>
+  select(subject_id, visit, predicted = count1) |>
+  left_join(trial_country, by = c("subject_id", "visit")) |>
+  group_by(country) |>
+  summarise(observed = mean(count1), predicted = mean(predicted))
+#> # A tibble: 2 × 3
+#>   country observed predicted
+#>   <chr>      <dbl>     <dbl>
+#> 1 high        4.82      4.82
+#> 2 low         1.56      1.61
+```
+
+How much of this comes from the covariate shows when the same
+participants are predicted once as from the high and once as from the
+low country:
+
+``` r
+
+expected_events <- function(label) {
+  predict(m_country, mutate(trial_country, country = label)) |>
+    summarise(country = label, expected_events = mean(count1))
+}
+bind_rows(expected_events("high"), expected_events("low"))
+#>   country expected_events
+#> 1    high        3.279155
+#> 2     low        3.128829
+```
+
+Both rows average over all participants, half of them from the high
+country, so both are close to the overall mean. They differ only in the
+label: the rest of the three-event difference the model takes from each
+participant’s own observed events, which the encoder reads.
+
+Predictions hold the attributes only:
+
+``` r
+
+predict(m_country, trial_country) |>
+  head()
+#>   site_id subject_id visit day      cont1   count1
+#> 1    S001   S001-001     1   0 -0.4763962 5.417255
+#> 2    S001   S001-001     2  14 -0.4633095 5.441164
+#> 3    S001   S001-001     3  28 -0.4424736 5.480600
+#> 4    S001   S001-001     4  42 -0.4084125 5.565969
+#> 5    S001   S001-001     5  56 -0.3488480 5.649136
+#> 6    S001   S001-001     6  70 -0.1827867 6.142318
+```
+
+A covariate is constant within each participant and has no missing
+values. A level found at a single site stops the fit: the covariate
+would identify that site, and the model would learn the site’s anomaly
+as expected. Levels at fewer than 3 sites or with fewer than 10
+participants give a warning; merge rare levels or use a coarser
+grouping, such as region instead of country. A level not seen in
+training gives a warning when predicting; these participants get no
+effect of the covariate.
+
+## 2. A trial
+
+The remaining sections use a trial without covariates.
 
 ``` r
 
@@ -37,7 +140,7 @@ attrs <- sim$attributes$name
 types <- setNames(sim$attributes$type, sim$attributes$name)
 ```
 
-## 2. Settings derived from data size
+## 3. Settings derived from data size
 
 A model is trained in epochs, passes over the data, each split into
 batches; every batch updates the model once. With a fixed batch size and
@@ -139,7 +242,7 @@ m$model
 #>   device: cpu
 ```
 
-## 3. Early stopping on held-out participants
+## 4. Early stopping on held-out participants
 
 A model trained for too long adapts to single participants and sites,
 including the anomalies it should find, and hides them in the residuals.
@@ -226,7 +329,7 @@ m_no_refit
 #>   data: Reference to `trial` (600 rows, 10 columns)
 ```
 
-## 4. Cross-fitting over sites
+## 5. Cross-fitting over sites
 
 A model trained on all sites has seen every site it later scores. It can
 learn what a site reports, including an anomaly, and reproduce it, so
@@ -276,7 +379,7 @@ plot(m_cross_fit)
 Cross-fitting trains one model per fold, so it takes about as many times
 longer as there are folds.
 
-## 5. Tolerance and the one-standard-error rule
+## 6. Tolerance and the one-standard-error rule
 
 The two ways of stopping choose the best epoch by different margins
 above the lowest loss:
@@ -350,7 +453,7 @@ With 100 participants, one standard error is 2.6% of the lowest loss,
 close to the 3% tolerance, and both rules choose nearly the same epoch,
 31 and 29.
 
-## 6. Overriding settings
+## 7. Overriding settings
 
 Values you set are kept as they are. Fewer epochs, for example, shorten
 training at the cost of a less trained model; the batch size is still

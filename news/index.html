@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">qtldeep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -18,8 +18,7 @@
       <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/ae-reporting-benchmark.html">Detecting AE under- and over-reporting: method comparison</a></li>
-    <li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
     <li><a class="dropdown-item" href="../articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
     <li><a class="dropdown-item" href="../articles/funnel-scoring.html">Funnel scoring with any prediction model</a></li>
     <li><a class="dropdown-item" href="../articles/model-training.html">Training a model: settings, early stopping and cross-fitting</a></li>
@@ -38,9 +37,18 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/v0.2.0/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.3.0" id="qtldeep-030">qtldeep 0.3.0<a class="anchor" aria-label="anchor" href="#qtldeep-030"></a></h2>
+<div class="section level3">
+<h3 id="models-0-3-0">Models<a class="anchor" aria-label="anchor" href="#models-0-3-0"></a></h3>
+<ul><li>
+<code><a href="../reference/autoencoder.html">autoencoder()</a></code> accepts covariates (<code>covariates</code>), such as country or age group: participant characteristics that condition the expected values but are never predicted or scored. Covariates must be constant within each participant and complete. A covariate level found at a single site is an error, levels at fewer than 3 sites or with fewer than 10 participants give a warning, and levels unseen in training give a warning when predicting or scoring.</li>
+<li>Binary and nominal attributes with levels of fewer than 10 participants give a warning when a model is fitted.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.2.0" id="qtldeep-020">qtldeep 0.2.0<a class="anchor" aria-label="anchor" href="#qtldeep-020"></a></h2>
 <div class="section level3">

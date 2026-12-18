@@ -19,6 +19,7 @@ autoencoder(
   visit = "visit",
   time,
   attributes = NULL,
+  covariates = NULL,
   types = NULL,
   transform = NULL,
   residuals = NULL,
@@ -96,7 +97,13 @@ lstm(
 - attributes:
 
   Character vector of attributes to model; defaults to all numeric,
-  logical and factor columns other than the identifiers and `time`.
+  logical and factor columns other than the identifiers, `time` and
+  `covariates`.
+
+- covariates:
+
+  Optional character vector of covariate columns, see section
+  Covariates.
 
 - types:
 
@@ -151,9 +158,9 @@ lstm(
 
 - newdata:
 
-  Data frame with the identifier, time and attribute columns used in
-  `autoencoder()`. With `lstm()`, participants may not have more visits
-  than in the training data.
+  Data frame with the identifier, time, attribute and covariate columns
+  used in `autoencoder()`. With `lstm()`, participants may not have more
+  visits than in the training data.
 
 - ...:
 
@@ -257,8 +264,8 @@ lstm(
 `autoencoder()` returns an object of class `qtldeep_autoencoder` with
 the fitted `models` of all runs, the model settings `model` (the object
 from `lstm()` or `feedforward()`), `n_runs`, the data preparation
-(`prep`), `attributes`, the identifier columns (`keys`), the `time`
-column and a reference to the training data (`data_ref`, see
+(`prep`), `attributes`, `covariates`, the identifier columns (`keys`),
+the `time` column and a reference to the training data (`data_ref`, see
 [hsps_dataref](https://impala-consortium.github.io/qtldeep/reference/hsps_dataref.md)).
 
 [`predict()`](https://rdrr.io/r/stats/predict.html) returns a data frame
@@ -313,6 +320,37 @@ attributes are coded 0 and 1 and nominal attributes as one indicator per
 level; missing values of these are filled with the training share. The
 models also receive which values were observed and the days since the
 first and the previous visit, and learn only from observed values.
+
+## Covariates
+
+`covariates` are characteristics of a participant, such as country or
+age group, that condition the expected values. They are never predicted,
+never part of the loss and never scored. Only the decoder receives them,
+next to the latent code, so the expected values can differ between
+groups of participants.
+
+- A covariate is constant within each participant and has no missing
+  values.
+
+- Categorical covariates are encoded like categorical attributes, with
+  no limit on the number of levels; numeric and ordinal covariates are
+  standardized.
+
+- A level of a categorical covariate found at a single site stops the
+  fit: the covariate would identify that site, and the model would learn
+  the site's anomaly as expected. Merge rare levels or use a coarser
+  grouping, such as region instead of country. Levels at fewer than 3
+  sites or with fewer than 10 participants give a warning. Numeric
+  covariates that are constant per site can identify a site as well;
+  they are not checked.
+
+- [`predict()`](https://rdrr.io/r/stats/predict.html) and
+  [`score()`](https://impala-consortium.github.io/qtldeep/reference/score.md)
+  need the covariates in `newdata`. Levels not seen in training give a
+  warning; these participants get no effect of the covariate.
+
+Levels of binary and nominal attributes with fewer than 10 participants
+give a warning as well.
 
 ## Models
 
@@ -422,17 +460,29 @@ if (requireNamespace("torch", quietly = TRUE) &&
                                         loss = c(count1 = "poisson")),
                            seed = 1, verbose = FALSE)
   m_poisson
+
+  # Country as covariate: sites S001 to S003 report three more events
+  trial_country <- trial
+  trial_country$country <- ifelse(
+    trial_country$site_id %in% c("S001", "S002", "S003"), "high", "low"
+  )
+  trial_country$count1 <- trial_country$count1 +
+    3L * (trial_country$country == "high")
+  m_country <- autoencoder(trial_country, time = "day",
+                           attributes = c("cont1", "count1"),
+                           covariates = "country",
+                           model = lstm(epochs = 5), seed = 1,
+                           verbose = FALSE)
+  m_country
+
+  # predictions and scores cover the attributes only
+  head(predict(m_country, trial_country))
 }
-#> qtldeep autoencoder
-#>   model: lstm | runs: 1 | Huber delta: 1 
-#>   training: epochs 5 | batch size 8 (derived) 
-#>   regularization: weight decay 1e-04 | no early stopping 
-#>    attribute       type transform    loss residuals overridden
-#>        cont1 continuous      none   huber        sd           
-#>        cont2 continuous      none   huber        sd           
-#>        cont3 continuous      none   huber        sd           
-#>        cont4 continuous      none   huber        sd           
-#>       count1 continuous      none poisson        sd       loss
-#>         bin1     binary indicator     bce     brier           
-#>   data: Reference to `trial` (120 rows, 10 columns)
+#>   site_id subject_id visit day       cont1   count1
+#> 1    S001   S001-001     1   0 -0.04498200 3.873482
+#> 2    S001   S001-001     2  14 -0.03299125 3.960377
+#> 3    S001   S001-001     3  28 -0.01316718 4.090614
+#> 4    S001   S001-001     4  42  0.01999817 4.290325
+#> 5    S001   S001-002     1   0 -0.01915770 3.919732
+#> 6    S001   S001-002     2  14 -0.00905380 4.003126
 ```

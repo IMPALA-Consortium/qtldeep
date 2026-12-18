@@ -5,7 +5,14 @@ Check data against the data requirements
 ## Usage
 
 ``` r
-check_prep_data(data, keys, time, attributes, settings)
+check_prep_data(
+  data,
+  keys,
+  time,
+  attributes,
+  settings,
+  covariates = character()
+)
 ```
 
 ## Arguments
@@ -30,6 +37,10 @@ check_prep_data(data, keys, time, attributes, settings)
 
   Settings of every attribute, see
   [`resolve_settings()`](https://impala-consortium.github.io/qtldeep/reference/resolve_settings.md).
+
+- covariates:
+
+  Covariate columns, constant within each participant.
 
 ## Value
 

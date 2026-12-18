@@ -49,4 +49,8 @@ A list with
 - `time`: N x T x 2 array of days since the first and since the previous
   visit, divided by the training time scale;
 
-- `lengths`: visits per sequence.
+- `lengths`: visits per sequence;
+
+- `rows_covariates`: encoded covariates, one row per visit of `data`;
+
+- `covariates`: encoded covariates, one row per sequence.

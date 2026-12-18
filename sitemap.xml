@@ -3,7 +3,6 @@
 <url><loc>https://impala-consortium.github.io/qtldeep/AGENTS.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/CLAUDE.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/LICENSE-text.html</loc></url>
-<url><loc>https://impala-consortium.github.io/qtldeep/articles/ae-reporting-benchmark.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/articles/categorical-attributes.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/articles/ecdf-scoring.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/articles/funnel-scoring.html</loc></url>
@@ -41,6 +40,7 @@
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/check_directions.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/check_fields.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/check_inspect_ids.html</loc></url>
+<url><loc>https://impala-consortium.github.io/qtldeep/reference/check_levels.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/check_loss_settings.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/check_named_settings.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/check_not_nominal.html</loc></url>
@@ -53,6 +53,9 @@
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/classification_metrics.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/column_level.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/compute_auc.html</loc></url>
+<url><loc>https://impala-consortium.github.io/qtldeep/reference/covariate_scaling.html</loc></url>
+<url><loc>https://impala-consortium.github.io/qtldeep/reference/covariate_summary.html</loc></url>
+<url><loc>https://impala-consortium.github.io/qtldeep/reference/covariate_values.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/cross_fit.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/cumcount_data.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/data_fingerprint.html</loc></url>

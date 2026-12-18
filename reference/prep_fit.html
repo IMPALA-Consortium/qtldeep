@@ -11,7 +11,7 @@ and reapplied unchanged to new data with prep_apply()."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">qtldeep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -22,8 +22,7 @@ and reapplied unchanged to new data with prep_apply()."></head><body>
       <ul class="navbar-nav me-auto"><li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/ae-reporting-benchmark.html">Detecting AE under- and over-reporting: method comparison</a></li>
-    <li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
     <li><a class="dropdown-item" href="../articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
     <li><a class="dropdown-item" href="../articles/funnel-scoring.html">Funnel scoring with any prediction model</a></li>
     <li><a class="dropdown-item" href="../articles/model-training.html">Training a model: settings, early stopping and cross-fitting</a></li>
@@ -42,7 +41,7 @@ and reapplied unchanged to new data with prep_apply()."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Fit the data preparation for modelling</h1>
-      <small class="dont-index">Source: <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/v0.2.0/R/util-prep.R" class="external-link"><code>R/util-prep.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/main/R/util-prep.R" class="external-link"><code>R/util-prep.R</code></a></small>
       <div class="d-none name"><code>prep_fit.Rd</code></div>
     </div>
 
@@ -63,7 +62,8 @@ and reapplied unchanged to new data with <code><a href="prep_apply.html">prep_ap
 <span>  transform <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  residuals <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  loss <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  max_levels <span class="op">=</span> <span class="fl">7L</span></span>
+<span>  max_levels <span class="op">=</span> <span class="fl">7L</span>,</span>
+<span>  covariates <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -99,6 +99,10 @@ by attribute, see <code><a href="attribute_settings.html">attribute_settings()</
 <dt id="arg-max-levels">max_levels<a class="anchor" aria-label="anchor" href="#arg-max-levels"></a></dt>
 <dd><p>Largest number of levels of a nominal attribute.</p></dd>
 
+
+<dt id="arg-covariates">covariates<a class="anchor" aria-label="anchor" href="#arg-covariates"></a></dt>
+<dd><p>Covariate columns, constant within each participant.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -115,6 +119,10 @@ the Poisson loss keep their counts.</p></li>
 <li><p><code>"binary"</code> attributes are coded 0 and 1, <code>"nominal"</code> attributes as one
 indicator per level; neither is standardized.</p></li>
 </ul><p>Means and standard deviations are taken from observed values.</p>
+<p>Covariates are encoded like attributes of the same kind, without a limit
+on levels and without a transformation; numeric and ordinal covariates
+are standardized. Levels of categorical covariates and of binary and
+nominal attributes are checked, see <code><a href="check_levels.html">check_levels()</a></code>.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

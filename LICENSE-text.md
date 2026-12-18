@@ -1,4 +1,4 @@
 # License
 
     YEAR: 2026
-    COPYRIGHT HOLDER: qtldeep authors
+    COPYRIGHT HOLDER: IMPALA and qtldeep authors

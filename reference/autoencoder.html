@@ -15,7 +15,7 @@ observations against these predictions with hsps()."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">qtldeep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -26,8 +26,7 @@ observations against these predictions with hsps()."></head><body>
       <ul class="navbar-nav me-auto"><li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/ae-reporting-benchmark.html">Detecting AE under- and over-reporting: method comparison</a></li>
-    <li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
     <li><a class="dropdown-item" href="../articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
     <li><a class="dropdown-item" href="../articles/funnel-scoring.html">Funnel scoring with any prediction model</a></li>
     <li><a class="dropdown-item" href="../articles/model-training.html">Training a model: settings, early stopping and cross-fitting</a></li>
@@ -46,7 +45,7 @@ observations against these predictions with hsps()."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Fit an autoencoder to trial data</h1>
-      <small class="dont-index">Source: <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/v0.2.0/R/autoencoder.R" class="external-link"><code>R/autoencoder.R</code></a>, <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/v0.2.0/R/feedforward.R" class="external-link"><code>R/feedforward.R</code></a>, <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/v0.2.0/R/lstm.R" class="external-link"><code>R/lstm.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/main/R/autoencoder.R" class="external-link"><code>R/autoencoder.R</code></a>, <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/main/R/feedforward.R" class="external-link"><code>R/feedforward.R</code></a>, <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/main/R/lstm.R" class="external-link"><code>R/lstm.R</code></a></small>
       <div class="d-none name"><code>autoencoder.Rd</code></div>
     </div>
 
@@ -67,6 +66,7 @@ observations against these predictions with <code><a href="hsps.html">hsps()</a>
 <span>  visit <span class="op">=</span> <span class="st">"visit"</span>,</span>
 <span>  <span class="va">time</span>,</span>
 <span>  attributes <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  covariates <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  types <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  transform <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  residuals <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -147,8 +147,13 @@ Required.</p></dd>
 
 <dt id="arg-attributes">attributes<a class="anchor" aria-label="anchor" href="#arg-attributes"></a></dt>
 <dd><p>Character vector of attributes to model; defaults to
-all numeric, logical and factor columns other than the identifiers and
-<code>time</code>.</p></dd>
+all numeric, logical and factor columns other than the identifiers,
+<code>time</code> and <code>covariates</code>.</p></dd>
+
+
+<dt id="arg-covariates">covariates<a class="anchor" aria-label="anchor" href="#arg-covariates"></a></dt>
+<dd><p>Optional character vector of covariate columns, see
+section Covariates.</p></dd>
 
 
 <dt id="arg-types">types<a class="anchor" aria-label="anchor" href="#arg-types"></a></dt>
@@ -200,9 +205,9 @@ number of sites, see section Cross-fitting.</p></dd>
 
 
 <dt id="arg-newdata">newdata<a class="anchor" aria-label="anchor" href="#arg-newdata"></a></dt>
-<dd><p>Data frame with the identifier, time and attribute columns
-used in <code>autoencoder()</code>. With <code>lstm()</code>, participants may not have more
-visits than in the training data.</p></dd>
+<dd><p>Data frame with the identifier, time, attribute and
+covariate columns used in <code>autoencoder()</code>. With <code>lstm()</code>, participants
+may not have more visits than in the training data.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -308,7 +313,8 @@ second head.</p></dd>
     <p><code>autoencoder()</code> returns an object of class <code>qtldeep_autoencoder</code>
 with the fitted <code>models</code> of all runs, the model settings <code>model</code> (the
 object from <code>lstm()</code> or <code>feedforward()</code>), <code>n_runs</code>, the data
-preparation (<code>prep</code>), <code>attributes</code>, the identifier columns (<code>keys</code>), the
+preparation (<code>prep</code>), <code>attributes</code>, <code>covariates</code>, the identifier
+columns (<code>keys</code>), the
 <code>time</code> column and a reference to the training data (<code>data_ref</code>, see
 <a href="hsps_dataref.html">hsps_dataref</a>).</p>
 <p><code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> returns a data frame with the identifier and time columns
@@ -355,6 +361,32 @@ level; missing values of these are filled with the training share. The
 models also receive which values were
 observed and the days since the first and the previous visit, and learn
 only from observed values.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="covariates">Covariates<a class="anchor" aria-label="anchor" href="#covariates"></a></h2>
+
+
+<p><code>covariates</code> are characteristics of a participant, such as country or
+age group, that condition the expected values. They are never predicted,
+never part of the loss and never scored. Only the decoder receives them,
+next to the latent code, so the expected values can differ between
+groups of participants.</p><ul><li><p>A covariate is constant within each participant and has no missing
+values.</p></li>
+<li><p>Categorical covariates are encoded like categorical attributes, with
+no limit on the number of levels; numeric and ordinal covariates are
+standardized.</p></li>
+<li><p>A level of a categorical covariate found at a single site stops the
+fit: the covariate would identify that site, and the model would learn
+the site's anomaly as expected. Merge rare levels or use a coarser
+grouping, such as region instead of country. Levels at fewer than 3
+sites or with fewer than 10 participants give a warning. Numeric
+covariates that are constant per site can identify a site as well;
+they are not checked.</p></li>
+<li><p><code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> and <code><a href="score.html">score()</a></code> need the covariates in <code>newdata</code>. Levels not
+seen in training give a warning; these participants get no effect of
+the covariate.</p></li>
+</ul><p>Levels of binary and nominal attributes with fewer than 10 participants
+give a warning as well.</p>
     </div>
     <div class="section level2">
     <h2 id="models">Models<a class="anchor" aria-label="anchor" href="#models"></a></h2>
@@ -454,19 +486,31 @@ of any model, <code><a href="simulate_trial.html">simulate_trial()</a></code> fo
 <span class="r-in"><span>                                        loss <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>count1 <span class="op">=</span> <span class="st">"poisson"</span><span class="op">)</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>                           seed <span class="op">=</span> <span class="fl">1</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
 <span class="r-in"><span>  <span class="va">m_poisson</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span>  <span class="co"># Country as covariate: sites S001 to S003 report three more events</span></span></span>
+<span class="r-in"><span>  <span class="va">trial_country</span> <span class="op">&lt;-</span> <span class="va">trial</span></span></span>
+<span class="r-in"><span>  <span class="va">trial_country</span><span class="op">$</span><span class="va">country</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>    <span class="va">trial_country</span><span class="op">$</span><span class="va">site_id</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"S001"</span>, <span class="st">"S002"</span>, <span class="st">"S003"</span><span class="op">)</span>, <span class="st">"high"</span>, <span class="st">"low"</span></span></span>
+<span class="r-in"><span>  <span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="va">trial_country</span><span class="op">$</span><span class="va">count1</span> <span class="op">&lt;-</span> <span class="va">trial_country</span><span class="op">$</span><span class="va">count1</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fl">3L</span> <span class="op">*</span> <span class="op">(</span><span class="va">trial_country</span><span class="op">$</span><span class="va">country</span> <span class="op">==</span> <span class="st">"high"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="va">m_country</span> <span class="op">&lt;-</span> <span class="fu">autoencoder</span><span class="op">(</span><span class="va">trial_country</span>, time <span class="op">=</span> <span class="st">"day"</span>,</span></span>
+<span class="r-in"><span>                           attributes <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cont1"</span>, <span class="st">"count1"</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>                           covariates <span class="op">=</span> <span class="st">"country"</span>,</span></span>
+<span class="r-in"><span>                           model <span class="op">=</span> <span class="fu">lstm</span><span class="op">(</span>epochs <span class="op">=</span> <span class="fl">5</span><span class="op">)</span>, seed <span class="op">=</span> <span class="fl">1</span>,</span></span>
+<span class="r-in"><span>                           verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="va">m_country</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span>  <span class="co"># predictions and scores cover the attributes only</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">m_country</span>, <span class="va">trial_country</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> qtldeep autoencoder</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   model: lstm | runs: 1 | Huber delta: 1 </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   training: epochs 5 | batch size 8 (derived) </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   regularization: weight decay 1e-04 | no early stopping </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>    attribute       type transform    loss residuals overridden</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>        cont1 continuous      none   huber        sd           </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>        cont2 continuous      none   huber        sd           </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>        cont3 continuous      none   huber        sd           </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>        cont4 continuous      none   huber        sd           </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       count1 continuous      none poisson        sd       loss</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>         bin1     binary indicator     bce     brier           </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   data: Reference to `trial` (120 rows, 10 columns)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   site_id subject_id visit day       cont1   count1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1    S001   S001-001     1   0 -0.04498200 3.873482</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2    S001   S001-001     2  14 -0.03299125 3.960377</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3    S001   S001-001     3  28 -0.01316718 4.090614</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4    S001   S001-001     4  42  0.01999817 4.290325</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5    S001   S001-002     1   0 -0.01915770 3.919732</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6    S001   S001-002     2  14 -0.00905380 4.003126</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

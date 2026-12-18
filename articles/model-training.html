@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">qtldeep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -32,8 +32,7 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="../articles/ae-reporting-benchmark.html">Detecting AE under- and over-reporting: method comparison</a></li>
-    <li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
+<li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
     <li><a class="dropdown-item" href="../articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
     <li><a class="dropdown-item" href="../articles/funnel-scoring.html">Funnel scoring with any prediction model</a></li>
     <li><a class="dropdown-item" href="../articles/model-training.html">Training a model: settings, early stopping and cross-fitting</a></li>
@@ -63,7 +62,7 @@
       <h1>Training a model: settings, early stopping and cross-fitting</h1>
             
       
-      <small class="dont-index">Source: <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/v0.2.0/vignettes/model-training.Rmd" class="external-link"><code>vignettes/model-training.Rmd</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/main/vignettes/model-training.Rmd" class="external-link"><code>vignettes/model-training.Rmd</code></a></small>
       <div class="d-none name"><code>model-training.Rmd</code></div>
     </div>
 
@@ -85,13 +84,99 @@
 <p><code><a href="../reference/autoencoder.html">lstm()</a></code> and <code><a href="../reference/autoencoder.html">feedforward()</a></code> hold the settings
 that control how a model is trained. Most have defaults that suit any
 trial; some depend on the size of the data and are derived from it when
-the model is fitted. This vignette shows which settings are chosen for
-you, how training decides when to stop, with participants held out or
-with cross-fitting over sites, and how to override the settings.</p>
+the model is fitted. This vignette shows how participant characteristics
+such as country enter the model, which settings are chosen for you, how
+training decides when to stop, with participants held out or with
+cross-fitting over sites, and how to override the settings.</p>
 <div class="section level2">
-<h2 id="a-trial">1. A trial<a class="anchor" aria-label="anchor" href="#a-trial"></a>
+<h2 id="covariates">1. Covariates<a class="anchor" aria-label="anchor" href="#covariates"></a>
 </h2>
+<p>Characteristics of a participant such as country or age group can
+explain part of what is expected: participants in some countries report
+more events than in others. <code>covariates</code> passes them to the
+model as input only. The decoder receives them next to the latent code,
+so expected values can differ between countries, but covariates are
+never predicted, never part of the loss and never scored.</p>
+<p>In this trial, participants at the first five sites come from a
+country that reports three more events per visit:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">trial_country</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_trial.html">simulate_trial</a></span><span class="op">(</span>n_sites <span class="op">=</span> <span class="fl">10</span>, subjects_per_site <span class="op">=</span> <span class="fl">10</span>,</span>
+<span>                                n_visits <span class="op">=</span> <span class="fl">6</span>, counts <span class="op">=</span> <span class="st">"per_visit"</span>,</span>
+<span>                                seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">$</span><span class="va">data</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span></span>
+<span>    country <span class="op">=</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/if_else.html" class="external-link">if_else</a></span><span class="op">(</span><span class="va">site_id</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"S%03d"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">5</span><span class="op">)</span>, <span class="st">"high"</span>, <span class="st">"low"</span><span class="op">)</span>,</span>
+<span>    count1 <span class="op">=</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/if_else.html" class="external-link">if_else</a></span><span class="op">(</span><span class="va">country</span> <span class="op">==</span> <span class="st">"high"</span>, <span class="va">count1</span> <span class="op">+</span> <span class="fl">3L</span>, <span class="va">count1</span><span class="op">)</span></span>
+<span>  <span class="op">)</span></span>
+<span></span>
+<span><span class="va">m_country</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/autoencoder.html">autoencoder</a></span><span class="op">(</span><span class="va">trial_country</span>, time <span class="op">=</span> <span class="st">"day"</span>,</span>
+<span>                         attributes <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cont1"</span>, <span class="st">"count1"</span><span class="op">)</span>,</span>
+<span>                         covariates <span class="op">=</span> <span class="st">"country"</span>,</span>
+<span>                         types <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>count1 <span class="op">=</span> <span class="st">"count"</span><span class="op">)</span>, seed <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>                         verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="va">m_country</span></span>
+<span><span class="co">#&gt; qtldeep autoencoder</span></span>
+<span><span class="co">#&gt;   model: lstm | runs: 1 | Huber delta: 1 </span></span>
+<span><span class="co">#&gt;   training: epochs 231 (derived) | batch size 8 (derived) </span></span>
+<span><span class="co">#&gt;   regularization: weight decay 1e-04 | held out 20 participants | best epoch 21 of max 231 | refit </span></span>
+<span><span class="co">#&gt;    attribute       type transform    loss residuals</span></span>
+<span><span class="co">#&gt;        cont1 continuous      none   huber        sd</span></span>
+<span><span class="co">#&gt;       count1      count      none poisson   poisson</span></span>
+<span><span class="co">#&gt;   covariates: country (binary) </span></span>
+<span><span class="co">#&gt;   data: Reference to `trial_country` (600 rows, 7 columns)</span></span></code></pre></div>
+<p>Per country, the model expects about as many events as were
+observed:</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">m_country</span>, <span class="va">trial_country</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">subject_id</span>, <span class="va">visit</span>, predicted <span class="op">=</span> <span class="va">count1</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate-joins.html" class="external-link">left_join</a></span><span class="op">(</span><span class="va">trial_country</span>, by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"subject_id"</span>, <span class="st">"visit"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">group_by</a></span><span class="op">(</span><span class="va">country</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/summarise.html" class="external-link">summarise</a></span><span class="op">(</span>observed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">count1</span><span class="op">)</span>, predicted <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">predicted</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 2 × 3</span></span></span>
+<span><span class="co">#&gt;   country observed predicted</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> high        4.82      4.82</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> low         1.56      1.61</span></span></code></pre></div>
+<p>How much of this comes from the covariate shows when the same
+participants are predicted once as from the high and once as from the
+low country:</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">expected_events</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">label</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">m_country</span>, <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span><span class="va">trial_country</span>, country <span class="op">=</span> <span class="va">label</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>    <span class="fu"><a href="https://dplyr.tidyverse.org/reference/summarise.html" class="external-link">summarise</a></span><span class="op">(</span>country <span class="op">=</span> <span class="va">label</span>, expected_events <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">count1</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/bind_rows.html" class="external-link">bind_rows</a></span><span class="op">(</span><span class="fu">expected_events</span><span class="op">(</span><span class="st">"high"</span><span class="op">)</span>, <span class="fu">expected_events</span><span class="op">(</span><span class="st">"low"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   country expected_events</span></span>
+<span><span class="co">#&gt; 1    high        3.279155</span></span>
+<span><span class="co">#&gt; 2     low        3.128829</span></span></code></pre></div>
+<p>Both rows average over all participants, half of them from the high
+country, so both are close to the overall mean. They differ only in the
+label: the rest of the three-event difference the model takes from each
+participant’s own observed events, which the encoder reads.</p>
+<p>Predictions hold the attributes only:</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">m_country</span>, <span class="va">trial_country</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   site_id subject_id visit day      cont1   count1</span></span>
+<span><span class="co">#&gt; 1    S001   S001-001     1   0 -0.4763962 5.417255</span></span>
+<span><span class="co">#&gt; 2    S001   S001-001     2  14 -0.4633095 5.441164</span></span>
+<span><span class="co">#&gt; 3    S001   S001-001     3  28 -0.4424736 5.480600</span></span>
+<span><span class="co">#&gt; 4    S001   S001-001     4  42 -0.4084125 5.565969</span></span>
+<span><span class="co">#&gt; 5    S001   S001-001     5  56 -0.3488480 5.649136</span></span>
+<span><span class="co">#&gt; 6    S001   S001-001     6  70 -0.1827867 6.142318</span></span></code></pre></div>
+<p>A covariate is constant within each participant and has no missing
+values. A level found at a single site stops the fit: the covariate
+would identify that site, and the model would learn the site’s anomaly
+as expected. Levels at fewer than 3 sites or with fewer than 10
+participants give a warning; merge rare levels or use a coarser
+grouping, such as region instead of country. A level not seen in
+training gives a warning when predicting; these participants get no
+effect of the covariate.</p>
+</div>
+<div class="section level2">
+<h2 id="a-trial">2. A trial<a class="anchor" aria-label="anchor" href="#a-trial"></a>
+</h2>
+<p>The remaining sections use a trial without covariates.</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sim</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_trial.html">simulate_trial</a></span><span class="op">(</span>n_sites <span class="op">=</span> <span class="fl">10</span>, subjects_per_site <span class="op">=</span> <span class="fl">10</span>, n_visits <span class="op">=</span> <span class="fl">6</span>,</span>
 <span>                      seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">trial</span> <span class="op">&lt;-</span> <span class="va">sim</span><span class="op">$</span><span class="va">data</span></span>
@@ -99,7 +184,7 @@ with cross-fitting over sites, and how to override the settings.</p>
 <span><span class="va">types</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/setNames.html" class="external-link">setNames</a></span><span class="op">(</span><span class="va">sim</span><span class="op">$</span><span class="va">attributes</span><span class="op">$</span><span class="va">type</span>, <span class="va">sim</span><span class="op">$</span><span class="va">attributes</span><span class="op">$</span><span class="va">name</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="settings-derived-from-data-size">2. Settings derived from data size<a class="anchor" aria-label="anchor" href="#settings-derived-from-data-size"></a>
+<h2 id="settings-derived-from-data-size">3. Settings derived from data size<a class="anchor" aria-label="anchor" href="#settings-derived-from-data-size"></a>
 </h2>
 <p>A model is trained in epochs, passes over the data, each split into
 batches; every batch updates the model once. With a fixed batch size and
@@ -152,7 +237,7 @@ to
 </tbody>
 </table>
 <p>Before fitting, the settings are not known yet:</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/autoencoder.html">lstm</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co">#&gt; lstm settings</span></span>
 <span><span class="co">#&gt;   latent_dim: 16</span></span>
@@ -176,7 +261,7 @@ to
 <p><code><a href="../reference/autoencoder.html">autoencoder()</a></code> derives them when it fits the model, here
 at most 231 epochs of 8 participants for 100 participants; the printed
 model shows them:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/autoencoder.html">autoencoder</a></span><span class="op">(</span><span class="va">trial</span>, time <span class="op">=</span> <span class="st">"day"</span>, attributes <span class="op">=</span> <span class="va">attrs</span>, types <span class="op">=</span> <span class="va">types</span>,</span>
 <span>                 seed <span class="op">=</span> <span class="fl">1</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="va">m</span></span>
@@ -194,7 +279,7 @@ model shows them:</p>
 <span><span class="co">#&gt;   data: Reference to `trial` (600 rows, 10 columns)</span></span></code></pre></div>
 <p>The fitted model keeps the settings it was trained with, marking the
 derived ones:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">m</span><span class="op">$</span><span class="va">model</span></span>
 <span><span class="co">#&gt; lstm settings</span></span>
 <span><span class="co">#&gt;   latent_dim: 16</span></span>
@@ -217,7 +302,7 @@ derived ones:</p>
 <span><span class="co">#&gt;   device: cpu</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="early-stopping-on-held-out-participants">3. Early stopping on held-out participants<a class="anchor" aria-label="anchor" href="#early-stopping-on-held-out-participants"></a>
+<h2 id="early-stopping-on-held-out-participants">4. Early stopping on held-out participants<a class="anchor" aria-label="anchor" href="#early-stopping-on-held-out-participants"></a>
 </h2>
 <p>A model trained for too long adapts to single participants and sites,
 including the anomalies it should find, and hides them in the residuals.
@@ -240,7 +325,7 @@ participants.</p>
 <p>The plot shows the loss per epoch on the training participants
 (solid) and on the held-out participants (dashed), with the best epoch
 dotted:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">m</span><span class="op">)</span></span></code></pre></div>
 <p><img src="model-training_files/figure-html/plot-training-1.png" class="r-plt" alt="" width="672"></p>
 <p>The loss on the held-out participants levels off after about 20
@@ -251,7 +336,7 @@ closely.</p>
 <p><strong>Tolerance.</strong> With <code>tolerance = 0</code>, every
 improvement counts, however small, and the best epoch is the one with
 the lowest loss:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">m_strict</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/autoencoder.html">autoencoder</a></span><span class="op">(</span><span class="va">trial</span>, time <span class="op">=</span> <span class="st">"day"</span>, attributes <span class="op">=</span> <span class="va">attrs</span>,</span>
 <span>                        types <span class="op">=</span> <span class="va">types</span>, model <span class="op">=</span> <span class="fu"><a href="../reference/autoencoder.html">lstm</a></span><span class="op">(</span>tolerance <span class="op">=</span> <span class="fl">0</span><span class="op">)</span>,</span>
 <span>                        seed <span class="op">=</span> <span class="fl">1</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
@@ -274,7 +359,7 @@ but the early-stopped model has not seen them. By default
 (<code>refit = TRUE</code>), the model is therefore trained again on all
 participants for the best number of epochs. <code>refit = FALSE</code>
 keeps the early-stopped model and saves this second training:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">m_no_refit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/autoencoder.html">autoencoder</a></span><span class="op">(</span><span class="va">trial</span>, time <span class="op">=</span> <span class="st">"day"</span>, attributes <span class="op">=</span> <span class="va">attrs</span>,</span>
 <span>                          types <span class="op">=</span> <span class="va">types</span>, model <span class="op">=</span> <span class="fu"><a href="../reference/autoencoder.html">lstm</a></span><span class="op">(</span>refit <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span>,</span>
 <span>                          seed <span class="op">=</span> <span class="fl">1</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
@@ -293,7 +378,7 @@ keeps the early-stopped model and saves this second training:</p>
 <span><span class="co">#&gt;   data: Reference to `trial` (600 rows, 10 columns)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="cross-fitting-over-sites">4. Cross-fitting over sites<a class="anchor" aria-label="anchor" href="#cross-fitting-over-sites"></a>
+<h2 id="cross-fitting-over-sites">5. Cross-fitting over sites<a class="anchor" aria-label="anchor" href="#cross-fitting-over-sites"></a>
 </h2>
 <p>A model trained on all sites has seen every site it later scores. It
 can learn what a site reports, including an anomaly, and reproduce it,
@@ -309,7 +394,7 @@ participant’s loss under the model of its own fold is computed; all
 participants are out of fold for one model, so none needs to be held out
 and there is no refit. <code>validation</code>, <code>tolerance</code>
 and <code>refit</code> are not used.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">m_cross_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/autoencoder.html">autoencoder</a></span><span class="op">(</span><span class="va">trial</span>, time <span class="op">=</span> <span class="st">"day"</span>, attributes <span class="op">=</span> <span class="va">attrs</span>,</span>
 <span>                           types <span class="op">=</span> <span class="va">types</span>, cross_fit <span class="op">=</span> <span class="cn">TRUE</span>, seed <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>                           verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
@@ -329,14 +414,14 @@ and <code>refit</code> are not used.</p>
 <p>The plot shows the mean training loss of the fold models (solid) and
 the mean out-of-fold loss (dashed) with a band of one standard
 error:</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">m_cross_fit</span><span class="op">)</span></span></code></pre></div>
 <p><img src="model-training_files/figure-html/plot-cross-fit-1.png" class="r-plt" alt="" width="672"></p>
 <p>Cross-fitting trains one model per fold, so it takes about as many
 times longer as there are folds.</p>
 </div>
 <div class="section level2">
-<h2 id="tolerance-and-the-one-standard-error-rule">5. Tolerance and the one-standard-error rule<a class="anchor" aria-label="anchor" href="#tolerance-and-the-one-standard-error-rule"></a>
+<h2 id="tolerance-and-the-one-standard-error-rule">6. Tolerance and the one-standard-error rule<a class="anchor" aria-label="anchor" href="#tolerance-and-the-one-standard-error-rule"></a>
 </h2>
 <p>The two ways of stopping choose the best epoch by different margins
 above the lowest loss:</p>
@@ -356,7 +441,7 @@ other participants, so the second margin follows the uncertainty of the
 loss: an epoch counts as better only if it is clearly better. Both
 margins can be drawn on the out-of-fold loss of the cross-fitted
 model:</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">stopping_margins</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">training</span>, <span class="va">tolerance</span> <span class="op">=</span> <span class="fl">0.03</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">losses</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span>epoch <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_along</a></span><span class="op">(</span><span class="va">training</span><span class="op">$</span><span class="va">mean_loss</span><span class="op">)</span>,</span>
 <span>                   loss <span class="op">=</span> <span class="va">training</span><span class="op">$</span><span class="va">mean_loss</span>, se <span class="op">=</span> <span class="va">training</span><span class="op">$</span><span class="va">se</span><span class="op">)</span></span>
@@ -383,7 +468,7 @@ model:</p>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> tolerance (3%)     0.479         29</span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> one standard error 0.477         31</span></span></code></pre></div>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">out_of_fold</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span>epoch <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_along</a></span><span class="op">(</span><span class="va">cross_fit_training</span><span class="op">$</span><span class="va">mean_loss</span><span class="op">)</span>,</span>
 <span>                      loss <span class="op">=</span> <span class="va">cross_fit_training</span><span class="op">$</span><span class="va">mean_loss</span>,</span>
 <span>                      se <span class="op">=</span> <span class="va">cross_fit_training</span><span class="op">$</span><span class="va">se</span><span class="op">)</span></span>
@@ -407,12 +492,12 @@ close to the 3% tolerance, and both rules choose nearly the same epoch,
 31 and 29.</p>
 </div>
 <div class="section level2">
-<h2 id="overriding-settings">6. Overriding settings<a class="anchor" aria-label="anchor" href="#overriding-settings"></a>
+<h2 id="overriding-settings">7. Overriding settings<a class="anchor" aria-label="anchor" href="#overriding-settings"></a>
 </h2>
 <p>Values you set are kept as they are. Fewer epochs, for example,
 shorten training at the cost of a less trained model; the batch size is
 still derived:</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/autoencoder.html">lstm</a></span><span class="op">(</span>epochs <span class="op">=</span> <span class="fl">20L</span><span class="op">)</span></span>
 <span><span class="co">#&gt; lstm settings</span></span>
 <span><span class="co">#&gt;   latent_dim: 16</span></span>
@@ -435,7 +520,7 @@ still derived:</p>
 <span><span class="co">#&gt;   device: cpu</span></span></code></pre></div>
 <p><code>weight_decay = 0</code> and <code>validation = 0</code> turn
 regularization off:</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/autoencoder.html">lstm</a></span><span class="op">(</span>weight_decay <span class="op">=</span> <span class="fl">0</span>, validation <span class="op">=</span> <span class="fl">0</span><span class="op">)</span></span>
 <span><span class="co">#&gt; lstm settings</span></span>
 <span><span class="co">#&gt;   latent_dim: 16</span></span>

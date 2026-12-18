@@ -17,7 +17,8 @@ prep_fit(
   transform = NULL,
   residuals = NULL,
   loss = NULL,
-  max_levels = 7L
+  max_levels = 7L,
+  covariates = NULL
 )
 ```
 
@@ -53,6 +54,10 @@ prep_fit(
 
   Largest number of levels of a nominal attribute.
 
+- covariates:
+
+  Covariate columns, constant within each participant.
+
 ## Value
 
 A `qtldeep_prep` object.
@@ -70,3 +75,9 @@ A `qtldeep_prep` object.
   indicator per level; neither is standardized.
 
 Means and standard deviations are taken from observed values.
+
+Covariates are encoded like attributes of the same kind, without a limit
+on levels and without a transformation; numeric and ordinal covariates
+are standardized. Levels of categorical covariates and of binary and
+nominal attributes are checked, see
+[`check_levels()`](https://impala-consortium.github.io/qtldeep/reference/check_levels.md).
