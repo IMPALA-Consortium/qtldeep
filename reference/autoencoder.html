@@ -45,7 +45,7 @@ observations against these predictions with hsps()."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Fit an autoencoder to trial data</h1>
-      <small class="dont-index">Source: <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/main/R/autoencoder.R" class="external-link"><code>R/autoencoder.R</code></a>, <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/main/R/feedforward.R" class="external-link"><code>R/feedforward.R</code></a>, <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/main/R/lstm.R" class="external-link"><code>R/lstm.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/v0.4.0/R/autoencoder.R" class="external-link"><code>R/autoencoder.R</code></a>, <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/v0.4.0/R/feedforward.R" class="external-link"><code>R/feedforward.R</code></a>, <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/v0.4.0/R/lstm.R" class="external-link"><code>R/lstm.R</code></a></small>
       <div class="d-none name"><code>autoencoder.Rd</code></div>
     </div>
 
@@ -517,13 +517,13 @@ of any model, <code><a href="simulate_trial.html">simulate_trial()</a></code> fo
 <span class="r-in"><span>  <span class="co"># predictions and scores cover the attributes only</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">m_country</span>, <span class="va">trial_country</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   site_id subject_id visit day        cont1   count1</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1    S001   S001-001     1   0 -0.044981988 3.873482</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2    S001   S001-001     2  14 -0.032991245 3.960377</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3    S001   S001-001     3  28 -0.013167166 4.090614</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4    S001   S001-001     4  42  0.019998166 4.290325</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5    S001   S001-002     1   0 -0.019157685 3.919732</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6    S001   S001-002     2  14 -0.009053827 4.003126</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   site_id subject_id visit day       cont1   count1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1    S001   S001-001     1   0 -0.04498200 3.873482</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2    S001   S001-001     2  14 -0.03299125 3.960377</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3    S001   S001-001     3  28 -0.01316718 4.090614</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4    S001   S001-001     4  42  0.01999817 4.290325</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5    S001   S001-002     1   0 -0.01915771 3.919732</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6    S001   S001-002     2  14 -0.00905380 4.003126</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

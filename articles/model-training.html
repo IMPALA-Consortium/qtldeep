@@ -62,7 +62,7 @@
       <h1>Training a model: settings, early stopping and cross-fitting</h1>
             
       
-      <small class="dont-index">Source: <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/main/vignettes/model-training.Rmd" class="external-link"><code>vignettes/model-training.Rmd</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/v0.4.0/vignettes/model-training.Rmd" class="external-link"><code>vignettes/model-training.Rmd</code></a></small>
       <div class="d-none name"><code>model-training.Rmd</code></div>
     </div>
 
@@ -157,12 +157,12 @@ participant’s own observed events, which the encoder reads.</p>
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">m_country</span>, <span class="va">trial_country</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   site_id subject_id visit day      cont1   count1</span></span>
-<span><span class="co">#&gt; 1    S001   S001-001     1   0 -0.4763962 5.417254</span></span>
-<span><span class="co">#&gt; 2    S001   S001-001     2  14 -0.4633095 5.441163</span></span>
-<span><span class="co">#&gt; 3    S001   S001-001     3  28 -0.4424736 5.480600</span></span>
-<span><span class="co">#&gt; 4    S001   S001-001     4  42 -0.4084126 5.565970</span></span>
+<span><span class="co">#&gt; 1    S001   S001-001     1   0 -0.4763961 5.417255</span></span>
+<span><span class="co">#&gt; 2    S001   S001-001     2  14 -0.4633095 5.441164</span></span>
+<span><span class="co">#&gt; 3    S001   S001-001     3  28 -0.4424736 5.480601</span></span>
+<span><span class="co">#&gt; 4    S001   S001-001     4  42 -0.4084126 5.565969</span></span>
 <span><span class="co">#&gt; 5    S001   S001-001     5  56 -0.3488480 5.649136</span></span>
-<span><span class="co">#&gt; 6    S001   S001-001     6  70 -0.1827866 6.142318</span></span></code></pre></div>
+<span><span class="co">#&gt; 6    S001   S001-001     6  70 -0.1827867 6.142318</span></span></code></pre></div>
 <p>A covariate is constant within each participant and has no missing
 values. A level found at a single site stops the fit: the covariate
 would identify that site, and the model would learn the site’s anomaly

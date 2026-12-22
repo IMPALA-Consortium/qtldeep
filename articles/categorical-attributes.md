@@ -201,19 +201,19 @@ pred |>
   select(subject_id, visit, grade, dose_reduced, starts_with("visit_mode")) |>
   head()
 #>   subject_id visit     grade dose_reduced visit_mode visit_mode_clinic
-#> 1   S001-001     1 0.8507208   0.04623353     clinic         0.8141055
-#> 2   S001-001     2 0.8537894   0.04615604     clinic         0.8069804
-#> 3   S001-001     3 0.8571697   0.04604813     clinic         0.7909698
-#> 4   S001-001     4 0.8685434   0.04782045     clinic         0.7567356
-#> 5   S001-001     5 0.8849406   0.05532453     clinic         0.7076586
-#> 6   S001-001     6 0.8935744   0.07334330     clinic         0.6619326
+#> 1   S001-001     1 0.8507208   0.04623354     clinic         0.8141055
+#> 2   S001-001     2 0.8537895   0.04615605     clinic         0.8069804
+#> 3   S001-001     3 0.8571696   0.04604814     clinic         0.7909698
+#> 4   S001-001     4 0.8685434   0.04782046     clinic         0.7567357
+#> 5   S001-001     5 0.8849406   0.05532453     clinic         0.7076587
+#> 6   S001-001     6 0.8935744   0.07334330     clinic         0.6619327
 #>   visit_mode_remote visit_mode_phone
-#> 1         0.1032310       0.08266356
-#> 2         0.1159781       0.07704157
-#> 3         0.1378519       0.07117834
-#> 4         0.1771046       0.06615982
-#> 5         0.2312676       0.06107383
-#> 6         0.2804962       0.05757117
+#> 1         0.1032309       0.08266354
+#> 2         0.1159780       0.07704155
+#> 3         0.1378519       0.07117831
+#> 4         0.1771045       0.06615978
+#> 5         0.2312675       0.06107381
+#> 6         0.2804962       0.05757115
 ```
 
 ## 4. Score
@@ -275,11 +275,11 @@ scr$attribute_scores |>
   semi_join(injected, by = c("site_id", "attribute")) |>
   select(site_id, attribute, level, direction, metric, z, flag)
 #>   site_id    attribute  level direction     metric          z flag
-#> 1    S004        grade   <NA>     under -0.1499269 -2.1702132   -1
-#> 2    S020 dose_reduced   <NA>     under -0.4233514 -3.4644575   -2
-#> 3    S011   visit_mode clinic two-sided -1.5149683 -4.6420715   -2
-#> 4    S011   visit_mode remote two-sided -0.1550319 -0.8677956    0
-#> 5    S011   visit_mode  phone two-sided  2.8116192  5.1242801    2
+#> 1    S004        grade   <NA>     under -0.1499268 -2.1702138   -1
+#> 2    S020 dose_reduced   <NA>     under -0.4233514 -3.4644576   -2
+#> 3    S011   visit_mode clinic two-sided -1.5149682 -4.6420716   -2
+#> 4    S011   visit_mode remote two-sided -0.1550319 -0.8677954    0
+#> 5    S011   visit_mode  phone two-sided  2.8116191  5.1242801    2
 ```
 
 All three are flagged on the injected side: `S004` low on `grade`,
