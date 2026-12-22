@@ -70,7 +70,8 @@ lstm(
   reverse = TRUE,
   aux_outcome = NULL,
   aux_weight = 0.5,
-  device = "cpu"
+  device = "cpu",
+  bidirectional = FALSE
 )
 }
 \arguments{
@@ -171,13 +172,21 @@ are squared, larger ones grow linearly.}
 
 \item{n_layers}{Number of stacked LSTM layers.}
 
-\item{reverse}{Reconstruct each sequence in reverse order.}
+\item{reverse}{Order in which the decoder reconstructs the visits: \code{TRUE}
+from last to first. Independent of \code{bidirectional}, which sets how the
+encoder reads them.}
 
 \item{aux_outcome}{Optional numeric outcome per participant, in order of
 sorted participant identifiers, predicted from the latent code by a
 second head.}
 
 \item{aux_weight}{Weight of the auxiliary loss.}
+
+\item{bidirectional}{How the encoder reads the visits: \code{TRUE} reads each
+participant's visits forwards and backwards and builds the latent code
+from the final states of both directions. Independent of \code{reverse},
+which sets the order in which the decoder reconstructs the visits; the
+decoder always runs in one direction.}
 }
 \value{
 \code{autoencoder()} returns an object of class \code{qtldeep_autoencoder}
@@ -281,7 +290,9 @@ as \code{model}:
 \itemize{
 \item \code{lstm()} (default) reads each participant's visits in time order and
 compresses them into one latent code per participant; the decoder
-reconstructs every visit from it.
+reconstructs every visit from it. With \code{bidirectional = TRUE} the
+encoder reads the visits in both directions; \code{reverse} independently
+sets the order in which the decoder reconstructs them.
 \item \code{feedforward()} learns each visit on its own, with the days since the
 participant's first visit as time input.
 }

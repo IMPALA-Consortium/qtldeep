@@ -607,3 +607,48 @@ test_that("covariates are stored, printed and excluded from the default attribut
                          verbose = FALSE)
   expect_equal(nrow(predict(m_cross, trial)), nrow(trial))
 })
+
+test_that("a bidirectional encoder reads the visits in both directions and builds the latent code from both (#33)", {
+  # Strategy: fit an LSTM with a bidirectional encoder of 8 hidden units.
+  # The encoder must have weights for the backward direction, the latent
+  # code must be computed from 2 * 8 = 16 values (both final states), and
+  # the decoder must stay unchanged with 8 units. The model predicts every
+  # visit and prints the setting.
+  skip_if_not_installed("torch")
+  skip_if(!torch::torch_is_installed(), "torch backend not installed")
+
+  # Simulated study data: lab values and adverse event (ae) counts
+  data <- make_scoring_data()$data
+  # Fit an LSTM with a bidirectional encoder
+  m <- autoencoder(data, time = "day", attributes = c("lab", "ae"),
+                   model = lstm(epochs = 2L, latent_dim = 4L,
+                                hidden_dim = 8L, bidirectional = TRUE),
+                   seed = 1, verbose = FALSE)
+
+  # Network of the fitted model
+  network <- m$models[[1]]$model
+  # The encoder has weights for reading backwards
+  encoder_weights <- names(network$encoder$parameters)
+  expect_true("weight_ih_l1_reverse" %in% encoder_weights)
+  # The latent code reads both final states: 2 * 8 values
+  expect_equal(network$to_latent$weight$shape, c(4L, 16L))
+  # The decoder reads 8 values per visit, as without a bidirectional encoder
+  expect_equal(network$decoder$input_size, 8L)
+  # One prediction per visit
+  expect_equal(nrow(predict(m, data)), nrow(data))
+  # print() names the bidirectional encoder
+  expect_output(print(m), "model: lstm \\(bidirectional encoder\\)")
+})
+
+test_that("bidirectional encoders work with stacked layers and reject other values", {
+  skip_if_not_installed("torch")
+  skip_if(!torch::torch_is_installed(), "torch backend not installed")
+  data <- make_scoring_data()$data
+  m <- autoencoder(data, time = "day", attributes = c("lab", "ae"),
+                   model = lstm(epochs = 1L, latent_dim = 2L, hidden_dim = 4L,
+                                n_layers = 2L, bidirectional = TRUE),
+                   seed = 1, verbose = FALSE)
+  expect_true(m$models[[1]]$bidirectional)
+  expect_equal(nrow(predict(m, data)), nrow(data))
+  expect_error(lstm(bidirectional = "yes"), "must be TRUE or FALSE")
+})

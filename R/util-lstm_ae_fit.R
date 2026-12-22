@@ -1,13 +1,15 @@
 lstm_ae_net <- torch::nn_module(
   classname = "qtldeep_lstm_ae_net",
   initialize = function(input_dim, p, hidden_dim, latent_dim, n_layers,
-                        dropout, n_covariates = 0L) {
+                        dropout, n_covariates = 0L, bidirectional = FALSE) {
     rnn_dropout <- if (n_layers > 1L) dropout else 0
     self$encoder <- torch::nn_lstm(input_size = input_dim,
                                    hidden_size = hidden_dim,
                                    num_layers = n_layers, batch_first = TRUE,
-                                   dropout = rnn_dropout)
-    self$to_latent <- torch::nn_linear(hidden_dim, latent_dim)
+                                   dropout = rnn_dropout,
+                                   bidirectional = bidirectional)
+    n_directions <- if (bidirectional) 2L else 1L
+    self$to_latent <- torch::nn_linear(n_directions * hidden_dim, latent_dim)
     self$from_latent <- torch::nn_linear(latent_dim, hidden_dim)
     # Covariates enter the decoder only, at every visit (ADR-0021).
     self$decoder <- torch::nn_lstm(input_size = hidden_dim + n_covariates,
@@ -17,6 +19,7 @@ lstm_ae_net <- torch::nn_module(
     self$output <- torch::nn_linear(hidden_dim, p)
     self$aux_head <- torch::nn_linear(latent_dim, 1L)
     self$n_layers <- n_layers
+    self$bidirectional <- bidirectional
     self$input_dim <- input_dim
     self$n_covariates <- n_covariates
   },
@@ -34,7 +37,13 @@ lstm_ae_net <- torch::nn_module(
     hc <- enc[[2L]]
     h_n <- if (is.list(hc)) hc[[1L]] else hc
     # z summarizes the whole trajectory: final hidden state of the top layer.
-    h_last <- h_n[self$n_layers, , ]
+    # Bidirectional h_n holds forward and backward states per layer, in turn.
+    h_last <- if (self$bidirectional) {
+      torch::torch_cat(list(h_n[2L * self$n_layers - 1L, , ],
+                            h_n[2L * self$n_layers, , ]), dim = 2L)
+    } else {
+      h_n[self$n_layers, , ]
+    }
     z <- self$to_latent(h_last)
     t_len <- target_len %||% x$size(2L)
     # The decoder input is z repeated at every time step, so each
@@ -74,7 +83,11 @@ lstm_ae_net <- torch::nn_module(
 #'   is the upper limit with early stopping.
 #' @param weight_decay,holdout,patience,tolerance See [ae_fit()].
 #' @inheritParams ae_fit
-#' @param reverse Reconstruct the sequence in reverse order (composite task).
+#' @param reverse Order in which the decoder reconstructs the visits: `TRUE`
+#'   from last to first (composite task). Independent of `bidirectional`.
+#' @param bidirectional How the encoder reads the visits: `TRUE` reads them
+#'   forwards and backwards and computes the latent code from the final
+#'   states of both directions. Independent of `reverse`.
 #' @param aux_outcome Optional numeric vector with one auxiliary outcome per
 #'   participant; enables the dual-headed decoder variant.
 #' @param aux_weight Weight of the auxiliary prediction loss.
@@ -104,6 +117,7 @@ lstm_ae_fit <- function(prepared,
                         aux_outcome = NULL,
                         aux_weight = 0.5,
                         device = "cpu",
+                        bidirectional = FALSE,
                         seed = NULL,
                         verbose = TRUE) {
   check_torch_backend()
@@ -114,7 +128,7 @@ lstm_ae_fit <- function(prepared,
   trainer <- lstm_ae_trainer(prepared, attributes, latent_dim, hidden_dim,
                              n_layers, lr, dropout, batch_size, weight_decay,
                              loss, huber_delta, reverse, aux_outcome,
-                             aux_weight, device)
+                             aux_weight, device, bidirectional)
   training <- train_with_early_stopping(trainer, holdout, epochs, patience,
                                         tolerance, verbose)
   trainer$finish(training)
@@ -129,7 +143,7 @@ lstm_ae_fit <- function(prepared,
 lstm_ae_trainer <- function(prepared, attributes, latent_dim, hidden_dim,
                             n_layers, lr, dropout, batch_size, weight_decay,
                             loss, huber_delta, reverse, aux_outcome,
-                            aux_weight, device) {
+                            aux_weight, device, bidirectional = FALSE) {
   p <- dim(prepared$x)[3L]
   attributes <- attributes %||% names(prepared$types)
   loss_map <- build_loss_map(loss, attributes, huber_delta, prepared$types)
@@ -138,7 +152,7 @@ lstm_ae_trainer <- function(prepared, attributes, latent_dim, hidden_dim,
   n_covariates <- ncol(prepared$covariates)
   net <- lstm_ae_net(input$size(3L) - n_covariates, p, as.integer(hidden_dim),
                      as.integer(latent_dim), as.integer(n_layers), dropout,
-                     n_covariates)
+                     n_covariates, bidirectional)
   net$to(device = device)
   opt <- training_optimizer(net$parameters, lr, weight_decay)
   xt <- torch::torch_tensor(prepared$x, dtype = torch::torch_float(),
@@ -204,7 +218,8 @@ lstm_ae_trainer <- function(prepared, attributes, latent_dim, hidden_dim,
         list(model = net, p = p, attributes = attributes,
              columns = names(prepared$columns),
              latent_dim = latent_dim, hidden_dim = hidden_dim,
-             n_layers = n_layers, reverse = reverse, loss_map = loss_map,
+             n_layers = n_layers, reverse = reverse,
+             bidirectional = bidirectional, loss_map = loss_map,
              huber_delta = huber_delta, history = training$loss,
              training = training, device = device,
              max_len = dim(prepared$x)[2L])

@@ -69,7 +69,9 @@
 #' as `model`:
 #' * `lstm()` (default) reads each participant's visits in time order and
 #'   compresses them into one latent code per participant; the decoder
-#'   reconstructs every visit from it.
+#'   reconstructs every visit from it. With `bidirectional = TRUE` the
+#'   encoder reads the visits in both directions; `reverse` independently
+#'   sets the order in which the decoder reconstructs them.
 #' * `feedforward()` learns each visit on its own, with the days since the
 #'   participant's first visit as time input.
 #'
@@ -392,8 +394,9 @@ predict.qtldeep_autoencoder <- function(object, newdata, ...) {
 #' @export
 print.qtldeep_autoencoder <- function(x, ...) {
   cat("qtldeep autoencoder\n")
-  cat("  model:", sub("^settings_", "", class(x$model)[1L]), "| runs:",
-      x$n_runs, "| Huber delta:", x$model$huber_delta, "\n")
+  cat("  model:", sub("^settings_", "", class(x$model)[1L]),
+      if (isTRUE(x$model$bidirectional)) "(bidirectional encoder)",
+      "| runs:", x$n_runs, "| Huber delta:", x$model$huber_delta, "\n")
   derived <- attr(x$model, "derived")
   training <- vapply(c("epochs", "batch_size"), function(setting) {
     paste0(x$model[[setting]], if (setting %in% derived) " (derived)")

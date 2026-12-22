@@ -1,3 +1,11 @@
+# qtldeep 0.4.0
+
+## Models
+
+* `lstm(bidirectional = TRUE)` reads each participant's visits in both
+  directions in the encoder, as in the reference paper; the decoder is
+  unchanged.
+
 # qtldeep 0.3.0
 
 ## Models
