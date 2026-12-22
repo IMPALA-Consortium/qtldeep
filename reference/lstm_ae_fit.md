@@ -33,6 +33,7 @@ lstm_ae_fit(
   aux_outcome = NULL,
   aux_weight = 0.5,
   device = "cpu",
+  bidirectional = FALSE,
   seed = NULL,
   verbose = TRUE
 )
@@ -85,7 +86,8 @@ lstm_ae_fit(
 
 - reverse:
 
-  Reconstruct the sequence in reverse order (composite task).
+  Order in which the decoder reconstructs the visits: `TRUE` from last
+  to first (composite task). Independent of `bidirectional`.
 
 - aux_outcome:
 
@@ -99,6 +101,12 @@ lstm_ae_fit(
 - device:
 
   Torch device, e.g. `"cpu"` or `"cuda"`.
+
+- bidirectional:
+
+  How the encoder reads the visits: `TRUE` reads them forwards and
+  backwards and computes the latent code from the final states of both
+  directions. Independent of `reverse`.
 
 - seed:
 

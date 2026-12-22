@@ -21,7 +21,7 @@ predict an outcome (e.g. a QTL metric) from the latent code."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">qtldeep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -51,7 +51,7 @@ predict an outcome (e.g. a QTL metric) from the latent code."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Fit an LSTM autoencoder for sequential visit data (Section 2.2.2)</h1>
-      <small class="dont-index">Source: <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/v0.3.0/R/util-lstm_ae_fit.R" class="external-link"><code>R/util-lstm_ae_fit.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/main/R/util-lstm_ae_fit.R" class="external-link"><code>R/util-lstm_ae_fit.R</code></a></small>
       <div class="d-none name"><code>lstm_ae_fit.Rd</code></div>
     </div>
 
@@ -88,6 +88,7 @@ predict an outcome (e.g. a QTL metric) from the latent code.</p>
 <span>  aux_outcome <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  aux_weight <span class="op">=</span> <span class="fl">0.5</span>,</span>
 <span>  device <span class="op">=</span> <span class="st">"cpu"</span>,</span>
+<span>  bidirectional <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  verbose <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
@@ -138,7 +139,8 @@ deviations); default 1.</p></dd>
 
 
 <dt id="arg-reverse">reverse<a class="anchor" aria-label="anchor" href="#arg-reverse"></a></dt>
-<dd><p>Reconstruct the sequence in reverse order (composite task).</p></dd>
+<dd><p>Order in which the decoder reconstructs the visits: <code>TRUE</code>
+from last to first (composite task). Independent of <code>bidirectional</code>.</p></dd>
 
 
 <dt id="arg-aux-outcome">aux_outcome<a class="anchor" aria-label="anchor" href="#arg-aux-outcome"></a></dt>
@@ -152,6 +154,12 @@ participant; enables the dual-headed decoder variant.</p></dd>
 
 <dt id="arg-device">device<a class="anchor" aria-label="anchor" href="#arg-device"></a></dt>
 <dd><p>Torch device, e.g. <code>"cpu"</code> or <code>"cuda"</code>.</p></dd>
+
+
+<dt id="arg-bidirectional">bidirectional<a class="anchor" aria-label="anchor" href="#arg-bidirectional"></a></dt>
+<dd><p>How the encoder reads the visits: <code>TRUE</code> reads them
+forwards and backwards and computes the latent code from the final
+states of both directions. Independent of <code>reverse</code>.</p></dd>
 
 
 <dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>

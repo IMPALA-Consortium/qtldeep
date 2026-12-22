@@ -76,7 +76,8 @@ lstm(
   reverse = TRUE,
   aux_outcome = NULL,
   aux_weight = 0.5,
-  device = "cpu"
+  device = "cpu",
+  bidirectional = FALSE
 )
 ```
 
@@ -247,7 +248,9 @@ lstm(
 
 - reverse:
 
-  Reconstruct each sequence in reverse order.
+  Order in which the decoder reconstructs the visits: `TRUE` from last
+  to first. Independent of `bidirectional`, which sets how the encoder
+  reads them.
 
 - aux_outcome:
 
@@ -258,6 +261,14 @@ lstm(
 - aux_weight:
 
   Weight of the auxiliary loss.
+
+- bidirectional:
+
+  How the encoder reads the visits: `TRUE` reads each participant's
+  visits forwards and backwards and builds the latent code from the
+  final states of both directions. Independent of `reverse`, which sets
+  the order in which the decoder reconstructs the visits; the decoder
+  always runs in one direction.
 
 ## Value
 
@@ -359,7 +370,9 @@ as `model`:
 
 - `lstm()` (default) reads each participant's visits in time order and
   compresses them into one latent code per participant; the decoder
-  reconstructs every visit from it.
+  reconstructs every visit from it. With `bidirectional = TRUE` the
+  encoder reads the visits in both directions; `reverse` independently
+  sets the order in which the decoder reconstructs them.
 
 - `feedforward()` learns each visit on its own, with the days since the
   participant's first visit as time input.
@@ -478,11 +491,11 @@ if (requireNamespace("torch", quietly = TRUE) &&
   # predictions and scores cover the attributes only
   head(predict(m_country, trial_country))
 }
-#>   site_id subject_id visit day       cont1   count1
-#> 1    S001   S001-001     1   0 -0.04498200 3.873482
-#> 2    S001   S001-001     2  14 -0.03299125 3.960377
-#> 3    S001   S001-001     3  28 -0.01316718 4.090614
-#> 4    S001   S001-001     4  42  0.01999817 4.290325
-#> 5    S001   S001-002     1   0 -0.01915770 3.919732
-#> 6    S001   S001-002     2  14 -0.00905380 4.003126
+#>   site_id subject_id visit day        cont1   count1
+#> 1    S001   S001-001     1   0 -0.044981988 3.873482
+#> 2    S001   S001-001     2  14 -0.032991245 3.960377
+#> 3    S001   S001-001     3  28 -0.013167166 4.090614
+#> 4    S001   S001-001     4  42  0.019998166 4.290325
+#> 5    S001   S001-002     1   0 -0.019157685 3.919732
+#> 6    S001   S001-002     2  14 -0.009053827 4.003126
 ```

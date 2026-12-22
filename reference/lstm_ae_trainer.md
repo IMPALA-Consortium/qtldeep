@@ -20,7 +20,8 @@ lstm_ae_trainer(
   reverse,
   aux_outcome,
   aux_weight,
-  device
+  device,
+  bidirectional = FALSE
 )
 ```
 
@@ -61,7 +62,8 @@ lstm_ae_trainer(
 
 - reverse:
 
-  Reconstruct the sequence in reverse order (composite task).
+  Order in which the decoder reconstructs the visits: `TRUE` from last
+  to first (composite task). Independent of `bidirectional`.
 
 - aux_outcome:
 
@@ -75,6 +77,12 @@ lstm_ae_trainer(
 - device:
 
   Torch device, e.g. `"cpu"` or `"cuda"`.
+
+- bidirectional:
+
+  How the encoder reads the visits: `TRUE` reads them forwards and
+  backwards and computes the latent code from the final states of both
+  directions. Independent of `reverse`.
 
 ## Value
 

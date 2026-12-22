@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">qtldeep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -62,7 +62,7 @@
       <h1>Binary, nominal and ordinal attributes</h1>
             
       
-      <small class="dont-index">Source: <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/v0.3.0/vignettes/categorical-attributes.Rmd" class="external-link"><code>vignettes/categorical-attributes.Rmd</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/main/vignettes/categorical-attributes.Rmd" class="external-link"><code>vignettes/categorical-attributes.Rmd</code></a></small>
       <div class="d-none name"><code>categorical-attributes.Rmd</code></div>
     </div>
 
@@ -290,19 +290,19 @@ followed by one probability column per level:</p>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">subject_id</span>, <span class="va">visit</span>, <span class="va">grade</span>, <span class="va">dose_reduced</span>, <span class="fu"><a href="https://tidyselect.r-lib.org/reference/starts_with.html" class="external-link">starts_with</a></span><span class="op">(</span><span class="st">"visit_mode"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   subject_id visit     grade dose_reduced visit_mode visit_mode_clinic</span></span>
-<span><span class="co">#&gt; 1   S001-001     1 0.8507206   0.04623355     clinic         0.8141055</span></span>
-<span><span class="co">#&gt; 2   S001-001     2 0.8537893   0.04615605     clinic         0.8069804</span></span>
-<span><span class="co">#&gt; 3   S001-001     3 0.8571695   0.04604815     clinic         0.7909698</span></span>
-<span><span class="co">#&gt; 4   S001-001     4 0.8685433   0.04782046     clinic         0.7567357</span></span>
-<span><span class="co">#&gt; 5   S001-001     5 0.8849403   0.05532453     clinic         0.7076587</span></span>
-<span><span class="co">#&gt; 6   S001-001     6 0.8935742   0.07334330     clinic         0.6619327</span></span>
+<span><span class="co">#&gt; 1   S001-001     1 0.8507208   0.04623353     clinic         0.8141055</span></span>
+<span><span class="co">#&gt; 2   S001-001     2 0.8537894   0.04615604     clinic         0.8069804</span></span>
+<span><span class="co">#&gt; 3   S001-001     3 0.8571697   0.04604813     clinic         0.7909698</span></span>
+<span><span class="co">#&gt; 4   S001-001     4 0.8685434   0.04782045     clinic         0.7567356</span></span>
+<span><span class="co">#&gt; 5   S001-001     5 0.8849406   0.05532453     clinic         0.7076586</span></span>
+<span><span class="co">#&gt; 6   S001-001     6 0.8935744   0.07334330     clinic         0.6619326</span></span>
 <span><span class="co">#&gt;   visit_mode_remote visit_mode_phone</span></span>
 <span><span class="co">#&gt; 1         0.1032310       0.08266356</span></span>
-<span><span class="co">#&gt; 2         0.1159780       0.07704155</span></span>
-<span><span class="co">#&gt; 3         0.1378519       0.07117832</span></span>
-<span><span class="co">#&gt; 4         0.1771045       0.06615978</span></span>
-<span><span class="co">#&gt; 5         0.2312675       0.06107382</span></span>
-<span><span class="co">#&gt; 6         0.2804961       0.05757117</span></span></code></pre></div>
+<span><span class="co">#&gt; 2         0.1159781       0.07704157</span></span>
+<span><span class="co">#&gt; 3         0.1378519       0.07117834</span></span>
+<span><span class="co">#&gt; 4         0.1771046       0.06615982</span></span>
+<span><span class="co">#&gt; 5         0.2312676       0.06107383</span></span>
+<span><span class="co">#&gt; 6         0.2804962       0.05757117</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="score">4. Score<a class="anchor" aria-label="anchor" href="#score"></a>
@@ -355,11 +355,11 @@ injected sites:</p>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter-joins.html" class="external-link">semi_join</a></span><span class="op">(</span><span class="va">injected</span>, by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"site_id"</span>, <span class="st">"attribute"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">site_id</span>, <span class="va">attribute</span>, <span class="va">level</span>, <span class="va">direction</span>, <span class="va">metric</span>, <span class="va">z</span>, <span class="va">flag</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   site_id    attribute  level direction     metric          z flag</span></span>
-<span><span class="co">#&gt; 1    S004        grade   &lt;NA&gt;     under -0.1499266 -2.1702135   -1</span></span>
-<span><span class="co">#&gt; 2    S020 dose_reduced   &lt;NA&gt;     under -0.4233514 -3.4644580   -2</span></span>
-<span><span class="co">#&gt; 3    S011   visit_mode clinic two-sided -1.5149683 -4.6420717   -2</span></span>
-<span><span class="co">#&gt; 4    S011   visit_mode remote two-sided -0.1550318 -0.8677951    0</span></span>
-<span><span class="co">#&gt; 5    S011   visit_mode  phone two-sided  2.8116192  5.1242800    2</span></span></code></pre></div>
+<span><span class="co">#&gt; 1    S004        grade   &lt;NA&gt;     under -0.1499269 -2.1702132   -1</span></span>
+<span><span class="co">#&gt; 2    S020 dose_reduced   &lt;NA&gt;     under -0.4233514 -3.4644575   -2</span></span>
+<span><span class="co">#&gt; 3    S011   visit_mode clinic two-sided -1.5149683 -4.6420715   -2</span></span>
+<span><span class="co">#&gt; 4    S011   visit_mode remote two-sided -0.1550319 -0.8677956    0</span></span>
+<span><span class="co">#&gt; 5    S011   visit_mode  phone two-sided  2.8116192  5.1242801    2</span></span></code></pre></div>
 <p>All three are flagged on the injected side: <code>S004</code> low on
 <code>grade</code>, <code>S020</code> low on <code>dose_reduced</code>,
 and <code>S011</code> high on <code>phone</code> and low on

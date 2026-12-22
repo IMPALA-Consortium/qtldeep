@@ -110,12 +110,12 @@ Predictions hold the attributes only:
 predict(m_country, trial_country) |>
   head()
 #>   site_id subject_id visit day      cont1   count1
-#> 1    S001   S001-001     1   0 -0.4763962 5.417255
-#> 2    S001   S001-001     2  14 -0.4633095 5.441164
+#> 1    S001   S001-001     1   0 -0.4763962 5.417254
+#> 2    S001   S001-001     2  14 -0.4633095 5.441163
 #> 3    S001   S001-001     3  28 -0.4424736 5.480600
-#> 4    S001   S001-001     4  42 -0.4084125 5.565969
+#> 4    S001   S001-001     4  42 -0.4084126 5.565970
 #> 5    S001   S001-001     5  56 -0.3488480 5.649136
-#> 6    S001   S001-001     6  70 -0.1827867 6.142318
+#> 6    S001   S001-001     6  70 -0.1827866 6.142318
 ```
 
 A covariate is constant within each participant and has no missing
@@ -190,6 +190,7 @@ lstm()
 #>   aux_outcome: NULL
 #>   aux_weight: 0.5
 #>   device: cpu
+#>   bidirectional: FALSE
 ```
 
 [`autoencoder()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
@@ -240,6 +241,7 @@ m$model
 #>   aux_outcome: NULL
 #>   aux_weight: 0.5
 #>   device: cpu
+#>   bidirectional: FALSE
 ```
 
 ## 4. Early stopping on held-out participants
@@ -481,6 +483,7 @@ lstm(epochs = 20L)
 #>   aux_outcome: NULL
 #>   aux_weight: 0.5
 #>   device: cpu
+#>   bidirectional: FALSE
 ```
 
 `weight_decay = 0` and `validation = 0` turn regularization off:
@@ -507,4 +510,5 @@ lstm(weight_decay = 0, validation = 0)
 #>   aux_outcome: NULL
 #>   aux_weight: 0.5
 #>   device: cpu
+#>   bidirectional: FALSE
 ```

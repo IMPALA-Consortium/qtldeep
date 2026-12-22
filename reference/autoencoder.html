@@ -15,7 +15,7 @@ observations against these predictions with hsps()."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">qtldeep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,7 +45,7 @@ observations against these predictions with hsps()."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Fit an autoencoder to trial data</h1>
-      <small class="dont-index">Source: <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/v0.3.0/R/autoencoder.R" class="external-link"><code>R/autoencoder.R</code></a>, <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/v0.3.0/R/feedforward.R" class="external-link"><code>R/feedforward.R</code></a>, <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/v0.3.0/R/lstm.R" class="external-link"><code>R/lstm.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/main/R/autoencoder.R" class="external-link"><code>R/autoencoder.R</code></a>, <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/main/R/feedforward.R" class="external-link"><code>R/feedforward.R</code></a>, <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/main/R/lstm.R" class="external-link"><code>R/lstm.R</code></a></small>
       <div class="d-none name"><code>autoencoder.Rd</code></div>
     </div>
 
@@ -123,7 +123,8 @@ observations against these predictions with <code><a href="hsps.html">hsps()</a>
 <span>  reverse <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  aux_outcome <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  aux_weight <span class="op">=</span> <span class="fl">0.5</span>,</span>
-<span>  device <span class="op">=</span> <span class="st">"cpu"</span></span>
+<span>  device <span class="op">=</span> <span class="st">"cpu"</span>,</span>
+<span>  bidirectional <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -295,7 +296,9 @@ are squared, larger ones grow linearly.</p></dd>
 
 
 <dt id="arg-reverse">reverse<a class="anchor" aria-label="anchor" href="#arg-reverse"></a></dt>
-<dd><p>Reconstruct each sequence in reverse order.</p></dd>
+<dd><p>Order in which the decoder reconstructs the visits: <code>TRUE</code>
+from last to first. Independent of <code>bidirectional</code>, which sets how the
+encoder reads them.</p></dd>
 
 
 <dt id="arg-aux-outcome">aux_outcome<a class="anchor" aria-label="anchor" href="#arg-aux-outcome"></a></dt>
@@ -306,6 +309,14 @@ second head.</p></dd>
 
 <dt id="arg-aux-weight">aux_weight<a class="anchor" aria-label="anchor" href="#arg-aux-weight"></a></dt>
 <dd><p>Weight of the auxiliary loss.</p></dd>
+
+
+<dt id="arg-bidirectional">bidirectional<a class="anchor" aria-label="anchor" href="#arg-bidirectional"></a></dt>
+<dd><p>How the encoder reads the visits: <code>TRUE</code> reads each
+participant's visits forwards and backwards and builds the latent code
+from the final states of both directions. Independent of <code>reverse</code>,
+which sets the order in which the decoder reconstructs the visits; the
+decoder always runs in one direction.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -395,7 +406,9 @@ give a warning as well.</p>
 <p><code>lstm()</code> and <code>feedforward()</code> hold the model and training settings passed
 as <code>model</code>:</p><ul><li><p><code>lstm()</code> (default) reads each participant's visits in time order and
 compresses them into one latent code per participant; the decoder
-reconstructs every visit from it.</p></li>
+reconstructs every visit from it. With <code>bidirectional = TRUE</code> the
+encoder reads the visits in both directions; <code>reverse</code> independently
+sets the order in which the decoder reconstructs them.</p></li>
 <li><p><code>feedforward()</code> learns each visit on its own, with the days since the
 participant's first visit as time input.</p></li>
 </ul><p>By default, both are trained with the Huber loss for continuous, skewed,
@@ -504,13 +517,13 @@ of any model, <code><a href="simulate_trial.html">simulate_trial()</a></code> fo
 <span class="r-in"><span>  <span class="co"># predictions and scores cover the attributes only</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">m_country</span>, <span class="va">trial_country</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   site_id subject_id visit day       cont1   count1</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1    S001   S001-001     1   0 -0.04498200 3.873482</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2    S001   S001-001     2  14 -0.03299125 3.960377</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3    S001   S001-001     3  28 -0.01316718 4.090614</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4    S001   S001-001     4  42  0.01999817 4.290325</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5    S001   S001-002     1   0 -0.01915770 3.919732</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6    S001   S001-002     2  14 -0.00905380 4.003126</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   site_id subject_id visit day        cont1   count1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1    S001   S001-001     1   0 -0.044981988 3.873482</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2    S001   S001-001     2  14 -0.032991245 3.960377</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3    S001   S001-001     3  28 -0.013167166 4.090614</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4    S001   S001-001     4  42  0.019998166 4.290325</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5    S001   S001-002     1   0 -0.019157685 3.919732</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6    S001   S001-002     2  14 -0.009053827 4.003126</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
