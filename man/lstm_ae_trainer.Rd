@@ -19,7 +19,8 @@ lstm_ae_trainer(
   reverse,
   aux_outcome,
   aux_weight,
-  device
+  device,
+  bidirectional = FALSE
 )
 }
 \arguments{
@@ -40,7 +41,8 @@ defaults of the data types.}
 \item{huber_delta}{Huber threshold on the standardized scale (standard
 deviations); default 1.}
 
-\item{reverse}{Reconstruct the sequence in reverse order (composite task).}
+\item{reverse}{Order in which the decoder reconstructs the visits: \code{TRUE}
+from last to first (composite task). Independent of \code{bidirectional}.}
 
 \item{aux_outcome}{Optional numeric vector with one auxiliary outcome per
 participant; enables the dual-headed decoder variant.}
@@ -48,6 +50,10 @@ participant; enables the dual-headed decoder variant.}
 \item{aux_weight}{Weight of the auxiliary prediction loss.}
 
 \item{device}{Torch device, e.g. \code{"cpu"} or \code{"cuda"}.}
+
+\item{bidirectional}{How the encoder reads the visits: \code{TRUE} reads them
+forwards and backwards and computes the latent code from the final
+states of both directions. Independent of \code{reverse}.}
 }
 \value{
 A list as from \code{\link[=ae_trainer]{ae_trainer()}}; \code{participant_loss()} covers the

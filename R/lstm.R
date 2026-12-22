@@ -28,12 +28,19 @@
 #'   data types, see section Attribute settings.
 #' @param huber_delta Huber threshold in standard deviations; smaller errors
 #'   are squared, larger ones grow linearly.
-#' @param reverse Reconstruct each sequence in reverse order.
+#' @param reverse Order in which the decoder reconstructs the visits: `TRUE`
+#'   from last to first. Independent of `bidirectional`, which sets how the
+#'   encoder reads them.
 #' @param aux_outcome Optional numeric outcome per participant, in order of
 #'   sorted participant identifiers, predicted from the latent code by a
 #'   second head.
 #' @param aux_weight Weight of the auxiliary loss.
 #' @param device Torch device, e.g. `"cpu"` or `"cuda"`.
+#' @param bidirectional How the encoder reads the visits: `TRUE` reads each
+#'   participant's visits forwards and backwards and builds the latent code
+#'   from the final states of both directions. Independent of `reverse`,
+#'   which sets the order in which the decoder reconstructs the visits; the
+#'   decoder always runs in one direction.
 #' @export
 lstm <- function(latent_dim = 16L,
                  hidden_dim = 32L,
@@ -52,10 +59,14 @@ lstm <- function(latent_dim = 16L,
                  reverse = TRUE,
                  aux_outcome = NULL,
                  aux_weight = 0.5,
-                 device = "cpu") {
+                 device = "cpu",
+                 bidirectional = FALSE) {
   check_loss_settings(loss, huber_delta)
   check_training_settings(epochs, batch_size, weight_decay, validation,
                           patience, refit, tolerance)
+  if (!isTRUE(bidirectional) && !isFALSE(bidirectional)) {
+    stop("`bidirectional` must be TRUE or FALSE.", call. = FALSE)
+  }
   structure(
     list(latent_dim = latent_dim, hidden_dim = hidden_dim,
          n_layers = n_layers, epochs = epochs, lr = lr, dropout = dropout,
@@ -64,7 +75,8 @@ lstm <- function(latent_dim = 16L,
          tolerance = tolerance, refit = refit,
          loss = loss, huber_delta = huber_delta,
          reverse = reverse, aux_outcome = aux_outcome,
-         aux_weight = aux_weight, device = device),
+         aux_weight = aux_weight, device = device,
+         bidirectional = bidirectional),
     class = c("settings_lstm", "settings_model", "settings")
   )
 }
