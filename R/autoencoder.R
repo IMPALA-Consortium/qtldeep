@@ -126,6 +126,30 @@
 #' used. `plot()` draws the mean out-of-fold loss with a band of one
 #' standard error.
 #'
+#' @section Masking:
+#' Without masking, a model predicts each value from inputs that include
+#' that same value, so a wrong but plausible value is copied and leaves no
+#' residual. `masking` in `lstm()` or `feedforward()` masks values in the
+#' input, like missing values, and trains the model to predict them from
+#' the rest:
+#' * `"attribute"` masks an attribute at all visits of a participant; it is
+#'   predicted from the other attributes, the covariates and time. This
+#'   reveals values that contradict the other attributes, such as values
+#'   swapped between participants. Needs at least two attributes.
+#' * `"value"` (`lstm()` only) masks single values; the participant's other
+#'   visits and the other attributes at the same visit stay unmasked. This
+#'   also reveals values that contradict the participant's history, such as
+#'   permuted or repeated visits.
+#'
+#' In training, a share `mask_rate` of the attributes or values is masked at
+#' random in every batch, and the loss covers the masked values only.
+#' `predict()`, [score()] and early stopping apply the model's masking
+#' automatically: every value is predicted once while masked, in one pass
+#' per attribute for `"attribute"` or in `ceiling(1 / mask_rate)` passes
+#' for `"value"`. Prediction therefore takes as many times longer as there
+#' are passes; with `"attribute"`, runtime grows with the number of
+#' attributes.
+#'
 #' @param data Data frame with one row per participant and visit, see
 #'   section Data.
 #' @inheritParams shared-params
@@ -396,7 +420,11 @@ print.qtldeep_autoencoder <- function(x, ...) {
   cat("qtldeep autoencoder\n")
   cat("  model:", sub("^settings_", "", class(x$model)[1L]),
       if (isTRUE(x$model$bidirectional)) "(bidirectional encoder)",
-      "| runs:", x$n_runs, "| Huber delta:", x$model$huber_delta, "\n")
+      "| runs:", x$n_runs, "| Huber delta:", x$model$huber_delta,
+      if (!(x$model$masking %||% "none") %in% "none") {
+        paste0("| masking: ", x$model$masking, " (rate ",
+               x$model$mask_rate, ")")
+      }, "\n")
   derived <- attr(x$model, "derived")
   training <- vapply(c("epochs", "batch_size"), function(setting) {
     paste0(x$model[[setting]], if (setting %in% derived) " (derived)")

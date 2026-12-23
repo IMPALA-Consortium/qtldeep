@@ -17,10 +17,18 @@
 #' @param anomaly Anomaly pattern to inject: `"under"` (under-reporting of
 #'   counts/binaries), `"over"` (over-reporting), `"drift"` (gradual temporal
 #'   drift of continuous attributes), `"shift"` (abrupt level shift of
-#'   continuous attributes) or `"none"`.
+#'   continuous attributes) or `"none"`. The following patterns make the
+#'   first continuous attribute wrong but plausible, keeping its
+#'   distribution: `"swap"` (values swapped between the participants of a
+#'   site at each visit), `"permute"` (a participant's visits permuted),
+#'   `"resample"` (values drawn from the study distribution) and
+#'   `"repeat_first"` (the first value repeated at all visits).
 #' @param anomaly_fraction Fraction of sites that are anomalous.
 #' @param effect_size Magnitude of the injected anomaly, in standard units.
 #' @param rho Within-subject temporal correlation of continuous attributes.
+#' @param correlation Correlation between the continuous attributes, from 0
+#'   (default, independent) to below 1, through a common component of
+#'   participant effects and visit values.
 #' @param counts Give counts `"cumulative"`ly per subject (default) or
 #'   `"per_visit"`.
 #' @param dropout Probability that a subject leaves the trial at each visit
@@ -41,10 +49,13 @@ simulate_trial <- function(n_sites = 20L,
                            p_cont = 4L,
                            p_count = 1L,
                            p_binary = 1L,
-                           anomaly = c("under", "over", "drift", "shift", "none"),
+                           anomaly = c("under", "over", "drift", "shift",
+                                       "none", "swap", "permute", "resample",
+                                       "repeat_first"),
                            anomaly_fraction = 0.15,
                            effect_size = 2,
                            rho = 0.4,
+                           correlation = 0,
                            counts = c("cumulative", "per_visit"),
                            dropout = 0,
                            seed = NULL) {
@@ -60,6 +71,11 @@ simulate_trial <- function(n_sites = 20L,
   if (!(is.numeric(dropout) && length(dropout) == 1L && !is.na(dropout) &&
         dropout >= 0 && dropout < 1)) {
     stop("`dropout` must be a probability of at least 0 and below 1.",
+         call. = FALSE)
+  }
+  if (!(is.numeric(correlation) && length(correlation) == 1L &&
+        !is.na(correlation) && correlation >= 0 && correlation < 1)) {
+    stop("`correlation` must be a number of at least 0 and below 1.",
          call. = FALSE)
   }
   subjects_per_site <- rep_len(as.integer(subjects_per_site), n_sites)
@@ -80,6 +96,10 @@ simulate_trial <- function(n_sites = 20L,
   for (site in seq_along(site_ids)) {
     s <- site_ids[site]
     site_eff <- stats::rnorm(p_cont, 0, 0.3)
+    if (correlation > 0) {
+      site_eff <- sqrt(correlation) * stats::rnorm(1L, 0, 0.3) +
+        sqrt(1 - correlation) * site_eff
+    }
     site_count_eff <- stats::rnorm(p_count, 0, 0.2)
     is_anom <- s %in% anom_sites
     for (subj in seq_len(subjects_per_site[site])) {
@@ -95,6 +115,20 @@ simulate_trial <- function(n_sites = 20L,
         for (t in 2L:n_visits) {
           latent[t, ] <- rho * latent[t - 1L, ] + sqrt(1 - rho^2) * innov[t, ]
         }
+      }
+      # Drawn only with correlation, so the default keeps earlier simulations.
+      if (correlation > 0) {
+        common <- numeric(n_visits)
+        common[1L] <- stats::rnorm(1L)
+        if (n_visits > 1L) {
+          for (t in 2L:n_visits) {
+            common[t] <- rho * common[t - 1L] +
+              sqrt(1 - rho^2) * stats::rnorm(1L)
+          }
+        }
+        latent <- sqrt(correlation) * common + sqrt(1 - correlation) * latent
+        subj_eff <- sqrt(correlation) * stats::rnorm(1L, 0, 0.5) +
+          sqrt(1 - correlation) * subj_eff
       }
       x_cont <- sweep(sweep(latent, 2L, site_eff, `+`), 2L, subj_eff, `+`)
       lam <- lambda0 * exp(site_count_eff)
@@ -172,6 +206,11 @@ simulate_trial <- function(n_sites = 20L,
     }
   }
   data <- do.call(rbind, rows)
+  plausible <- c("swap", "permute", "resample", "repeat_first")
+  if (anomaly %in% plausible && p_cont > 0L) {
+    data[[cont_names[1L]]] <- plausible_anomaly(data, cont_names[1L],
+                                                anom_sites, anomaly)
+  }
   attr_df <- data.frame(
     name = c(cont_names, count_names, bin_names),
     type = c(rep("continuous", p_cont),
@@ -186,6 +225,33 @@ simulate_trial <- function(n_sites = 20L,
          anomaly = anomaly, anomaly_fraction = anomaly_fraction,
          effect_size = effect_size)
   ))
+}
+
+#' Make an attribute wrong but plausible at anomalous sites
+#'
+#' @param data Simulated data, ordered by participant and visit.
+#' @param column Attribute to alter.
+#' @param sites Anomalous sites.
+#' @param anomaly `"swap"`, `"permute"`, `"resample"` or `"repeat_first"`,
+#'   see [simulate_trial()].
+#' @return The altered values of `column`.
+#' @keywords internal
+plausible_anomaly <- function(data, column, sites, anomaly) {
+  values <- data[[column]]
+  in_site <- data$site_id %in% sites
+  shuffle <- function(v) v[sample.int(length(v))]
+  altered <- switch(
+    anomaly,
+    swap = stats::ave(values[in_site], data$site_id[in_site],
+                      data$visit[in_site], FUN = shuffle),
+    permute = stats::ave(values[in_site], data$subject_id[in_site],
+                         FUN = shuffle),
+    resample = sample(values, sum(in_site), replace = TRUE),
+    repeat_first = stats::ave(values[in_site], data$subject_id[in_site],
+                              FUN = function(v) rep(v[1L], length(v)))
+  )
+  values[in_site] <- altered
+  values
 }
 
 #' @export

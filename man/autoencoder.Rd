@@ -49,7 +49,9 @@ feedforward(
   refit = TRUE,
   loss = NULL,
   huber_delta = 1,
-  device = "cpu"
+  device = "cpu",
+  masking = "none",
+  mask_rate = 0.2
 )
 
 lstm(
@@ -71,7 +73,9 @@ lstm(
   aux_outcome = NULL,
   aux_weight = 0.5,
   device = "cpu",
-  bidirectional = FALSE
+  bidirectional = FALSE,
+  masking = "none",
+  mask_rate = 0.2
 )
 }
 \arguments{
@@ -167,6 +171,14 @@ data types, see section Attribute settings.}
 are squared, larger ones grow linearly.}
 
 \item{device}{Torch device, e.g. \code{"cpu"} or \code{"cuda"}.}
+
+\item{masking}{Mask values in the input so they are predicted from the
+rest: \code{"none"}, \code{"attribute"} (an attribute at all visits of a
+participant) or \code{"value"} (single values; \code{lstm()} only). See section
+Masking.}
+
+\item{mask_rate}{Share of attributes or values masked in each training
+batch; with \code{"value"} also sets the number of prediction passes.}
 
 \item{hidden_dim}{Width of the LSTM hidden state.}
 
@@ -353,6 +365,34 @@ earliest epoch within one standard error of the lowest mean (the
 one-standard-error rule). \code{validation}, \code{tolerance} and \code{refit} are not
 used. \code{plot()} draws the mean out-of-fold loss with a band of one
 standard error.
+}
+
+\section{Masking}{
+
+Without masking, a model predicts each value from inputs that include
+that same value, so a wrong but plausible value is copied and leaves no
+residual. \code{masking} in \code{lstm()} or \code{feedforward()} masks values in the
+input, like missing values, and trains the model to predict them from
+the rest:
+\itemize{
+\item \code{"attribute"} masks an attribute at all visits of a participant; it is
+predicted from the other attributes, the covariates and time. This
+reveals values that contradict the other attributes, such as values
+swapped between participants. Needs at least two attributes.
+\item \code{"value"} (\code{lstm()} only) masks single values; the participant's other
+visits and the other attributes at the same visit stay unmasked. This
+also reveals values that contradict the participant's history, such as
+permuted or repeated visits.
+}
+
+In training, a share \code{mask_rate} of the attributes or values is masked at
+random in every batch, and the loss covers the masked values only.
+\code{predict()}, \code{\link[=score]{score()}} and early stopping apply the model's masking
+automatically: every value is predicted once while masked, in one pass
+per attribute for \code{"attribute"} or in \code{ceiling(1 / mask_rate)} passes
+for \code{"value"}. Prediction therefore takes as many times longer as there
+are passes; with \code{"attribute"}, runtime grows with the number of
+attributes.
 }
 
 \examples{

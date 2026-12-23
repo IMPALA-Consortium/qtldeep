@@ -25,6 +25,8 @@ lstm_ae_fit(
   aux_weight = 0.5,
   device = "cpu",
   bidirectional = FALSE,
+  masking = "none",
+  mask_rate = 0.2,
   seed = NULL,
   verbose = TRUE
 )
@@ -65,6 +67,11 @@ participant; enables the dual-headed decoder variant.}
 \item{bidirectional}{How the encoder reads the visits: \code{TRUE} reads them
 forwards and backwards and computes the latent code from the final
 states of both directions. Independent of \code{reverse}.}
+
+\item{masking}{Masking mode: \code{"none"}, \code{"attribute"} or \code{"value"},
+see \code{\link[=random_mask]{random_mask()}} and \code{\link[=prediction_masks]{prediction_masks()}}.}
+
+\item{mask_rate}{Share of masked units in training.}
 
 \item{seed}{Optional random seed.}
 

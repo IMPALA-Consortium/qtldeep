@@ -11,10 +11,12 @@ simulate_trial(
   p_cont = 4L,
   p_count = 1L,
   p_binary = 1L,
-  anomaly = c("under", "over", "drift", "shift", "none"),
+  anomaly = c("under", "over", "drift", "shift", "none", "swap", "permute", "resample",
+    "repeat_first"),
   anomaly_fraction = 0.15,
   effect_size = 2,
   rho = 0.4,
+  correlation = 0,
   counts = c("cumulative", "per_visit"),
   dropout = 0,
   seed = NULL
@@ -34,13 +36,22 @@ attributes.}
 \item{anomaly}{Anomaly pattern to inject: \code{"under"} (under-reporting of
 counts/binaries), \code{"over"} (over-reporting), \code{"drift"} (gradual temporal
 drift of continuous attributes), \code{"shift"} (abrupt level shift of
-continuous attributes) or \code{"none"}.}
+continuous attributes) or \code{"none"}. The following patterns make the
+first continuous attribute wrong but plausible, keeping its
+distribution: \code{"swap"} (values swapped between the participants of a
+site at each visit), \code{"permute"} (a participant's visits permuted),
+\code{"resample"} (values drawn from the study distribution) and
+\code{"repeat_first"} (the first value repeated at all visits).}
 
 \item{anomaly_fraction}{Fraction of sites that are anomalous.}
 
 \item{effect_size}{Magnitude of the injected anomaly, in standard units.}
 
 \item{rho}{Within-subject temporal correlation of continuous attributes.}
+
+\item{correlation}{Correlation between the continuous attributes, from 0
+(default, independent) to below 1, through a common component of
+participant effects and visit values.}
 
 \item{counts}{Give counts \code{"cumulative"}ly per subject (default) or
 \code{"per_visit"}.}

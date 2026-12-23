@@ -15,16 +15,20 @@ feedforward <- function(latent_dim = 8L,
                         refit = TRUE,
                         loss = NULL,
                         huber_delta = 1,
-                        device = "cpu") {
+                        device = "cpu",
+                        masking = "none",
+                        mask_rate = 0.2) {
   check_loss_settings(loss, huber_delta)
   check_training_settings(epochs, batch_size, weight_decay, validation,
                           patience, refit, tolerance)
+  check_masking_settings(masking, mask_rate, c("none", "attribute"))
   structure(
     list(latent_dim = latent_dim, hidden = hidden, epochs = epochs, lr = lr,
          dropout = dropout, batch_size = batch_size,
          weight_decay = weight_decay, validation = validation,
          patience = patience, tolerance = tolerance, refit = refit, loss = loss,
-         huber_delta = huber_delta, device = device),
+         huber_delta = huber_delta, device = device, masking = masking,
+         mask_rate = mask_rate),
     class = c("settings_feedforward", "settings_model", "settings")
   )
 }

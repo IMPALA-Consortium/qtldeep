@@ -15,7 +15,9 @@ ae_trainer(
   weight_decay,
   loss,
   huber_delta,
-  device
+  device,
+  masking = "none",
+  mask_rate = 0.2
 )
 }
 \arguments{
@@ -38,6 +40,11 @@ defaults of the data types.}
 deviations); default 1.}
 
 \item{device}{Torch device, e.g. \code{"cpu"} or \code{"cuda"}.}
+
+\item{masking}{Masking mode: \code{"none"} or \code{"attribute"}, see
+\code{\link[=random_mask]{random_mask()}} and \code{\link[=prediction_masks]{prediction_masks()}}.}
+
+\item{mask_rate}{Share of masked units in training.}
 }
 \value{
 A list with \code{n_units} (participants), \code{net}, \code{train_epoch(units)}

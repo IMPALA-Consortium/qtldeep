@@ -77,3 +77,50 @@ test_that("dropout ends the visits of some subjects early", {
   expect_error(simulate_trial(dropout = 1), "below 1")
 })
 
+test_that("continuous attributes can be correlated", {
+  sim_independent <- simulate_trial(n_sites = 10L, subjects_per_site = 10L,
+                                    p_cont = 2L, anomaly = "none", seed = 7)
+  sim_correlated <- simulate_trial(n_sites = 10L, subjects_per_site = 10L,
+                                   p_cont = 2L, anomaly = "none",
+                                   correlation = 0.9, seed = 7)
+  independent <- sim_independent$data %>%
+    summarise(r = cor(cont1, cont2)) %>%
+    pull(r)
+  correlated <- sim_correlated$data %>%
+    summarise(r = cor(cont1, cont2)) %>%
+    pull(r)
+  expect_lt(abs(independent), 0.2)
+  expect_gt(correlated, 0.8)
+  expect_error(simulate_trial(correlation = 1), "below 1")
+})
+
+test_that("plausible anomalies alter the first continuous attribute at anomalous sites only", {
+  simulate <- function(anomaly, effect_size = 2) {
+    simulate_trial(n_sites = 6L, subjects_per_site = 4L, n_visits = 4L,
+                   p_cont = 2L, anomaly = anomaly, anomaly_fraction = 0.5,
+                   effect_size = effect_size, seed = 8)
+  }
+  # A shift of 0 draws the same anomalous sites but leaves the data unchanged
+  sim_none <- simulate("shift", effect_size = 0)
+  for (anomaly in c("swap", "permute", "resample", "repeat_first")) {
+    sim <- simulate(anomaly)
+    anomalous_sites <- names(sim$site_labels)[sim$site_labels]
+    changed <- sim$data %>%
+      mutate(changed = cont1 != sim_none$data$cont1) %>%
+      summarise(changed = any(changed), .by = site_id)
+    expect_true(all(changed %>%
+                      filter(site_id %in% anomalous_sites) %>%
+                      pull(changed)), label = anomaly)
+    expect_false(any(changed %>%
+                       filter(!site_id %in% anomalous_sites) %>%
+                       pull(changed)), label = anomaly)
+    expect_equal(sim$data$cont2, sim_none$data$cont2)
+  }
+  sim_repeat <- simulate("repeat_first")
+  repeated <- sim_repeat$data %>%
+    filter(sim_repeat$site_labels[site_id]) %>%
+    summarise(constant = n_distinct(cont1) == 1L, .by = subject_id) %>%
+    pull(constant)
+  expect_true(all(repeated))
+})
+
