@@ -1,7 +1,8 @@
 lstm_ae_net <- torch::nn_module(
   classname = "qtldeep_lstm_ae_net",
   initialize = function(input_dim, p, hidden_dim, latent_dim, n_layers,
-                        dropout, n_covariates = 0L, bidirectional = FALSE) {
+                        dropout, n_covariates = 0L, bidirectional = FALSE,
+                        visit_inputs = FALSE, reverse = FALSE) {
     rnn_dropout <- if (n_layers > 1L) dropout else 0
     self$encoder <- torch::nn_lstm(input_size = input_dim,
                                    hidden_size = hidden_dim,
@@ -12,7 +13,8 @@ lstm_ae_net <- torch::nn_module(
     self$to_latent <- torch::nn_linear(n_directions * hidden_dim, latent_dim)
     self$from_latent <- torch::nn_linear(latent_dim, hidden_dim)
     # Covariates enter the decoder only, at every visit (ADR-0021).
-    self$decoder <- torch::nn_lstm(input_size = hidden_dim + n_covariates,
+    self$decoder <- torch::nn_lstm(input_size = hidden_dim + n_covariates +
+                                     if (visit_inputs) input_dim else 0L,
                                    hidden_size = hidden_dim,
                                    num_layers = n_layers, batch_first = TRUE,
                                    dropout = rnn_dropout)
@@ -22,6 +24,8 @@ lstm_ae_net <- torch::nn_module(
     self$bidirectional <- bidirectional
     self$input_dim <- input_dim
     self$n_covariates <- n_covariates
+    self$visit_inputs <- visit_inputs
+    self$reverse <- reverse
   },
   forward = function(x, target_len = NULL) {
     covariates <- NULL
@@ -53,6 +57,11 @@ lstm_ae_net <- torch::nn_module(
       d <- torch::torch_cat(
         list(d, covariates$`repeat`(c(1L, t_len, 1L))), dim = 3L
       )
+    }
+    # With masking, each step also sees its visit's masked input (ADR-0022).
+    if (self$visit_inputs) {
+      visits <- if (self$reverse) torch::torch_flip(x, dims = 2L) else x
+      d <- torch::torch_cat(list(d, visits), dim = 3L)
     }
     dec <- self$decoder(d)
     dec_out <- dec[[1L]]
@@ -92,6 +101,9 @@ lstm_ae_net <- torch::nn_module(
 #'   participant; enables the dual-headed decoder variant.
 #' @param aux_weight Weight of the auxiliary prediction loss.
 #' @param device Torch device, e.g. `"cpu"` or `"cuda"`.
+#' @param masking Masking mode: `"none"`, `"attribute"` or `"value"`,
+#'   see [random_mask()] and [prediction_masks()].
+#' @param mask_rate Share of masked units in training.
 #' @param seed Optional random seed.
 #' @param verbose Print training progress.
 #'
@@ -118,6 +130,8 @@ lstm_ae_fit <- function(prepared,
                         aux_weight = 0.5,
                         device = "cpu",
                         bidirectional = FALSE,
+                        masking = "none",
+                        mask_rate = 0.2,
                         seed = NULL,
                         verbose = TRUE) {
   check_torch_backend()
@@ -128,7 +142,8 @@ lstm_ae_fit <- function(prepared,
   trainer <- lstm_ae_trainer(prepared, attributes, latent_dim, hidden_dim,
                              n_layers, lr, dropout, batch_size, weight_decay,
                              loss, huber_delta, reverse, aux_outcome,
-                             aux_weight, device, bidirectional)
+                             aux_weight, device, bidirectional, masking,
+                             mask_rate)
   training <- train_with_early_stopping(trainer, holdout, epochs, patience,
                                         tolerance, verbose)
   trainer$finish(training)
@@ -143,16 +158,18 @@ lstm_ae_fit <- function(prepared,
 lstm_ae_trainer <- function(prepared, attributes, latent_dim, hidden_dim,
                             n_layers, lr, dropout, batch_size, weight_decay,
                             loss, huber_delta, reverse, aux_outcome,
-                            aux_weight, device, bidirectional = FALSE) {
+                            aux_weight, device, bidirectional = FALSE,
+                            masking = "none", mask_rate = 0.2) {
   p <- dim(prepared$x)[3L]
   attributes <- attributes %||% names(prepared$types)
+  check_masked_attributes(masking, attributes)
   loss_map <- build_loss_map(loss, attributes, huber_delta, prepared$types)
   column_attribute <- match(unname(prepared$columns), attributes)
   input <- lstm_input(prepared, device)
   n_covariates <- ncol(prepared$covariates)
   net <- lstm_ae_net(input$size(3L) - n_covariates, p, as.integer(hidden_dim),
                      as.integer(latent_dim), as.integer(n_layers), dropout,
-                     n_covariates, bidirectional)
+                     n_covariates, bidirectional, masking != "none", reverse)
   net$to(device = device)
   opt <- training_optimizer(net$parameters, lr, weight_decay)
   xt <- torch::torch_tensor(prepared$x, dtype = torch::torch_float(),
@@ -163,21 +180,44 @@ lstm_ae_trainer <- function(prepared, attributes, latent_dim, hidden_dim,
     torch::torch_tensor(as.numeric(aux_outcome), dtype = torch::torch_float(),
                         device = device)
   }
-  forward <- function(idx) {
+  n_attributes <- length(attributes)
+  n_visits <- dim(prepared$x)[2L]
+  fill <- torch::torch_tensor(prepared$fill, dtype = torch::torch_float(),
+                              device = device)
+  # Values and their mask are flipped together, so the mask still marks
+  # the observed values of the reversed target.
+  orient <- function(t) if (reverse) torch::torch_flip(t, dims = 2L) else t
+  forward <- function(idx, train = FALSE) {
     xb <- xt[idx, , , drop = FALSE]
     mb <- mt[idx, , , drop = FALSE]
-    # Values and their mask are flipped together, so the mask still marks
-    # the observed values of the reversed target.
-    list(out = net(input[idx, , , drop = FALSE]),
-         target = if (reverse) torch::torch_flip(xb, dims = 2L) else xb,
-         mask = if (reverse) torch::torch_flip(mb, dims = 2L) else mb)
+    xin <- input[idx, , , drop = FALSE]
+    if (masking == "none") {
+      out <- net(xin)
+      recon <- out$recon
+      aux <- out$aux
+    } else if (train) {
+      mask <- column_mask(random_mask(masking, mask_rate, length(idx),
+                                      n_attributes, n_visits),
+                          column_attribute, device)
+      out <- net(mask_input(xin, mask, fill))
+      recon <- out$recon
+      aux <- out$aux
+      mb <- mb * mask
+    } else {
+      masks <- prediction_masks(masking, mask_rate, length(idx),
+                                n_attributes, n_visits)
+      recon <- masked_output(function(x) net(x)$recon, xin, masks,
+                             column_attribute, fill, reverse)
+      aux <- if (!is.null(aux_t)) net(xin)$aux
+    }
+    list(recon = recon, aux = aux, target = orient(xb), mask = orient(mb))
   }
-  batch_loss <- function(idx) {
-    f <- forward(idx)
-    l <- masked_loss(f$out$recon, f$target, f$mask, loss_map, huber_delta,
+  batch_loss <- function(idx, train = FALSE) {
+    f <- forward(idx, train)
+    l <- masked_loss(f$recon, f$target, f$mask, loss_map, huber_delta,
                      column_attribute)
     if (!is.null(aux_t)) {
-      l <- l + aux_weight * torch::nnf_mse_loss(f$out$aux, aux_t[idx])
+      l <- l + aux_weight * torch::nnf_mse_loss(f$aux, aux_t[idx])
     }
     l
   }
@@ -194,7 +234,7 @@ lstm_ae_trainer <- function(prepared, attributes, latent_dim, hidden_dim,
       for (b in seq_len(n_batches)) {
         idx <- perm[((b - 1L) * batch_size + 1L):min(b * batch_size, n)]
         opt$zero_grad()
-        l <- batch_loss(idx)
+        l <- batch_loss(idx, train = TRUE)
         l$backward()
         opt$step()
         epoch_loss <- epoch_loss + l$item()
@@ -209,7 +249,7 @@ lstm_ae_trainer <- function(prepared, attributes, latent_dim, hidden_dim,
       net$eval()
       torch::with_no_grad({
         f <- forward(sort(units))
-        participant_loss(f$out$recon, f$target, f$mask, loss_map,
+        participant_loss(f$recon, f$target, f$mask, loss_map,
                          huber_delta, column_attribute)
       })
     },
@@ -222,7 +262,9 @@ lstm_ae_trainer <- function(prepared, attributes, latent_dim, hidden_dim,
              bidirectional = bidirectional, loss_map = loss_map,
              huber_delta = huber_delta, history = training$loss,
              training = training, device = device,
-             max_len = dim(prepared$x)[2L])
+             max_len = dim(prepared$x)[2L], masking = masking,
+             mask_rate = mask_rate, fill = prepared$fill,
+             column_attribute = column_attribute)
       ))
     }
   )
@@ -254,10 +296,21 @@ lstm_input <- function(prepared, device) {
 #' @export
 reconstruct.qtldeep_lstm_ae <- function(object, prepared, ...) {
   object$model$eval()
+  input <- lstm_input(prepared, object$device)
+  masking <- object$masking %||% "none"
   torch::with_no_grad({
-    out <- object$model(lstm_input(prepared, object$device))
+    recon <- if (masking == "none") {
+      object$model(input)$recon
+    } else {
+      masks <- prediction_masks(masking, object$mask_rate, input$size(1L),
+                                length(object$attributes), input$size(2L))
+      fill <- torch::torch_tensor(object$fill, dtype = torch::torch_float(),
+                                  device = object$device)
+      masked_output(function(x) object$model(x)$recon, input, masks,
+                    object$column_attribute, fill, object$reverse)
+    }
   })
-  recon <- out$recon$cpu()
+  recon <- recon$cpu()
   # Undo the reverse-order training target so row t aligns with visit t.
   if (object$reverse) recon <- torch::torch_flip(recon, dims = 2L)
   recon <- as.array(recon)

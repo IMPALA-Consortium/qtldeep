@@ -31,6 +31,7 @@ library(ggplot2)
 trained. Most have defaults that suit any trial; some depend on the size of
 the data and are derived from it when the model is fitted. This vignette
 shows how participant characteristics such as country enter the model,
+how masking makes the model use them,
 which settings are chosen for you, how training decides when to stop,
 with participants held out or with cross-fitting over sites, and how to
 override the settings.
@@ -90,6 +91,54 @@ Both rows average over all participants, half of them from the high
 country, so both are close to the overall mean. They differ only in the
 label: the rest of the three-event difference the model takes from each
 participant's own observed events, which the encoder reads.
+
+### Covariates with masking
+
+A model that reads the events it predicts hardly needs the country. With
+`masking = "attribute"`, an attribute is masked at all visits of a
+participant, like a missing value, and the model is trained to predict it
+from the other attributes, the covariates and time. `predict()` and
+`score()` then predict every attribute while it is masked, so a
+participant's own events no longer explain their expected events:
+
+```{r covariates-masked}
+m_masked <- autoencoder(trial_country, time = "day",
+                        attributes = c("cont1", "count1"),
+                        covariates = "country",
+                        types = c(count1 = "count"),
+                        model = lstm(masking = "attribute"), seed = 1,
+                        verbose = FALSE)
+m_masked
+```
+
+Per country, the expected events still match the observed ones:
+
+```{r covariates-masked-by-country}
+predict(m_masked, trial_country) |>
+  select(subject_id, visit, predicted = count1) |>
+  left_join(trial_country, by = c("subject_id", "visit")) |>
+  group_by(country) |>
+  summarise(observed = mean(count1), predicted = mean(predicted))
+```
+
+But now they come from the country. Relabelling the same participants
+moves their expected events by about the three events per visit built into
+the data:
+
+```{r covariates-masked-effect}
+expected_events_masked <- function(label) {
+  predict(m_masked, mutate(trial_country, country = label)) |>
+    summarise(country = label, expected_events = mean(count1))
+}
+bind_rows(expected_events_masked("high"), expected_events_masked("low"))
+```
+
+A site that reports fewer events than its country leads us to expect now
+leaves residuals, instead of being reproduced from its own events.
+Masking also reveals values that are wrong but plausible, such as values
+swapped between participants, see section Masking of `?autoencoder`.
+Prediction takes one pass per attribute, or `ceiling(1 / mask_rate)`
+passes with `masking = "value"`.
 
 Predictions hold the attributes only:
 

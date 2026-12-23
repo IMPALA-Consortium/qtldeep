@@ -652,3 +652,189 @@ test_that("bidirectional encoders work with stacked layers and reject other valu
   expect_equal(nrow(predict(m, data)), nrow(data))
   expect_error(lstm(bidirectional = "yes"), "must be TRUE or FALSE")
 })
+
+# Root mean squared error of cont1 at anomalous sites divided by that at
+# normal sites
+anomalous_error_ratio <- function(m, sim) {
+  predicted <- predict(m, sim$data) %>%
+    select(subject_id, visit, predicted = cont1)
+  errors <- sim$data %>%
+    left_join(predicted, by = c("subject_id", "visit")) %>%
+    mutate(anomalous = sim$site_labels[site_id]) %>%
+    summarise(rmse = sqrt(mean((cont1 - predicted)^2)), .by = anomalous)
+  anomalous_rmse <- errors %>% filter(anomalous) %>% pull(rmse)
+  normal_rmse <- errors %>% filter(!anomalous) %>% pull(rmse)
+  anomalous_rmse / normal_rmse
+}
+
+test_that("attribute masking reveals values swapped between participants, which an unmasked model copies (#35)", {
+  # Strategy: two strongly correlated attributes; at a quarter of the sites
+  # cont1 is swapped between the participants at each visit, so its values
+  # stay plausible but no longer fit cont2. An unmasked model copies cont1
+  # and its errors at these sites grow little. Models trained to predict
+  # cont1 with cont1 masked, feed-forward and LSTM, must give these sites
+  # errors more than twice as large as at normal sites.
+  skip_if_not_installed("torch")
+  skip_if(!torch::torch_is_installed(), "torch backend not installed")
+
+  # cont1 swapped between participants at 4 of 16 sites
+  sim <- simulate_trial(n_sites = 16L, subjects_per_site = 6L,
+                        n_visits = 5L, p_cont = 2L, p_count = 0L,
+                        p_binary = 0L, correlation = 0.98, anomaly = "swap",
+                        anomaly_fraction = 0.25, seed = 1)
+  # Unmasked feed-forward model
+  m_none <- autoencoder(sim$data, time = "day",
+                        attributes = c("cont1", "cont2"),
+                        model = feedforward(epochs = 30L), seed = 1,
+                        verbose = FALSE)
+  # Feed-forward model with attribute masking
+  m_feedforward <- autoencoder(sim$data, time = "day",
+                               attributes = c("cont1", "cont2"),
+                               model = feedforward(epochs = 30L,
+                                                   masking = "attribute"),
+                               seed = 1, verbose = FALSE)
+  # LSTM with attribute masking
+  m_lstm <- autoencoder(sim$data, time = "day",
+                        attributes = c("cont1", "cont2"),
+                        model = lstm(epochs = 50L, latent_dim = 8L,
+                                     hidden_dim = 16L,
+                                     masking = "attribute"),
+                        seed = 1, verbose = FALSE)
+
+  # The unmasked model's errors at swapped sites grow little
+  expect_lt(anomalous_error_ratio(m_none, sim), 1.8)
+  # With masking, errors at swapped sites are more than twice as large
+  expect_gt(anomalous_error_ratio(m_feedforward, sim), 2)
+  expect_gt(anomalous_error_ratio(m_lstm, sim), 2)
+  # print() shows the masking
+  expect_output(print(m_lstm), "masking: attribute \\(rate 0.2\\)")
+})
+
+test_that("with attribute masking, expected events follow the country instead of the participant's own events (#31, #35)", {
+  # Strategy: participants in one country report three more events per
+  # visit. Relabel the same participants once as from the high and once as
+  # from the low country and compare their mean expected events. An
+  # unmasked model reads each participant's own events, so the label moves
+  # the expectation by less than one event; a model trained with masked
+  # attributes predicts the events without seeing them and must move it by
+  # more than 1.5 of the three events.
+  skip_if_not_installed("torch")
+  skip_if(!torch::torch_is_installed(), "torch backend not installed")
+
+  # Simulated study with country as covariate
+  trial <- make_country_trial()
+  # The same participants, all labelled with the high country
+  all_high <- trial %>%
+    mutate(country = "high")
+  # and all labelled with the low country
+  all_low <- trial %>%
+    mutate(country = "low")
+  # Unmasked LSTM with country as covariate
+  m_none <- autoencoder(trial, time = "day",
+                        attributes = c("cont1", "count1"),
+                        covariates = "country", types = c(count1 = "count"),
+                        model = lstm(epochs = 50L, latent_dim = 8L,
+                                     hidden_dim = 16L),
+                        seed = 1, verbose = FALSE)
+  # LSTM with attribute masking
+  m_masked <- autoencoder(trial, time = "day",
+                          attributes = c("cont1", "count1"),
+                          covariates = "country",
+                          types = c(count1 = "count"),
+                          model = lstm(epochs = 50L, latent_dim = 8L,
+                                       hidden_dim = 16L,
+                                       masking = "attribute"),
+                          seed = 1, verbose = FALSE)
+
+  # Effect of the label on the expected events of the unmasked model
+  none_high <- predict(m_none, all_high) %>%
+    pull(count1) %>%
+    mean()
+  none_low <- predict(m_none, all_low) %>%
+    pull(count1) %>%
+    mean()
+  # The label moves the expectation by less than one event
+  expect_lt(none_high - none_low, 1)
+  # Effect of the label on the expected events of the masked model
+  masked_high <- predict(m_masked, all_high) %>%
+    pull(count1) %>%
+    mean()
+  masked_low <- predict(m_masked, all_low) %>%
+    pull(count1) %>%
+    mean()
+  # The label moves the expectation by more than 1.5 of the three events
+  expect_gt(masked_high - masked_low, 1.5)
+})
+
+test_that("value masking reveals visits permuted within participants, which an unmasked model copies (#35)", {
+  # Strategy: two strongly correlated attributes; at a quarter of the sites
+  # the visits of cont1 are permuted within each participant, so cont1 no
+  # longer fits cont2 at the same visit. An unmasked LSTM copies cont1; an
+  # LSTM trained to predict single masked values must give these sites
+  # errors about twice as large as at normal sites.
+  skip_if_not_installed("torch")
+  skip_if(!torch::torch_is_installed(), "torch backend not installed")
+
+  # Visits of cont1 permuted within participants at 4 of 16 sites
+  sim <- simulate_trial(n_sites = 16L, subjects_per_site = 6L,
+                        n_visits = 5L, p_cont = 2L, p_count = 0L,
+                        p_binary = 0L, correlation = 0.98,
+                        anomaly = "permute", anomaly_fraction = 0.25,
+                        seed = 1)
+  # Unmasked LSTM
+  m_none <- autoencoder(sim$data, time = "day",
+                        attributes = c("cont1", "cont2"),
+                        model = lstm(epochs = 50L, latent_dim = 8L,
+                                     hidden_dim = 16L),
+                        seed = 1, verbose = FALSE)
+  # LSTM with value masking
+  m_value <- autoencoder(sim$data, time = "day",
+                         attributes = c("cont1", "cont2"),
+                         model = lstm(epochs = 50L, latent_dim = 8L,
+                                      hidden_dim = 16L, masking = "value"),
+                         seed = 1, verbose = FALSE)
+
+  # The unmasked model's errors at permuted sites do not grow
+  expect_lt(anomalous_error_ratio(m_none, sim), 1.2)
+  # With value masking they are about twice as large
+  expect_gt(anomalous_error_ratio(m_value, sim), 1.8)
+})
+
+test_that("masked models work with ensembles and cross-fitting, and an unused mask rate changes nothing", {
+  skip_if_not_installed("torch")
+  skip_if(!torch::torch_is_installed(), "torch backend not installed")
+  data <- make_scoring_data()$data
+  m_default <- autoencoder(data, time = "day", attributes = c("lab", "ae"),
+                           model = lstm(epochs = 2L, latent_dim = 2L,
+                                        hidden_dim = 4L),
+                           seed = 1, verbose = FALSE)
+  m_unused_rate <- autoencoder(data, time = "day",
+                               attributes = c("lab", "ae"),
+                               model = lstm(epochs = 2L, latent_dim = 2L,
+                                            hidden_dim = 4L, mask_rate = 0.5),
+                               seed = 1, verbose = FALSE)
+  expect_equal(predict(m_unused_rate, data), predict(m_default, data))
+  n_participants <- n_distinct(data$subject_id)
+  m_masked <- autoencoder(data, time = "day", attributes = c("lab", "ae"),
+                          model = lstm(epochs = 2L, latent_dim = 2L,
+                                       hidden_dim = 4L, masking = "value",
+                                       aux_outcome = rep(1, n_participants)),
+                          n_runs = 2L, seed = 1, verbose = FALSE)
+  expect_equal(nrow(predict(m_masked, data)), nrow(data))
+  m_cross <- autoencoder(data, time = "day", attributes = c("lab", "ae"),
+                         model = lstm(epochs = 2L, latent_dim = 2L,
+                                      hidden_dim = 4L, masking = "attribute"),
+                         cross_fit = TRUE, seed = 1, verbose = FALSE)
+  expect_equal(nrow(predict(m_cross, data)), nrow(data))
+  m_feedforward <- autoencoder(data, time = "day",
+                               attributes = c("lab", "ae"),
+                               model = feedforward(epochs = 2L,
+                                                   masking = "attribute"),
+                               cross_fit = TRUE, seed = 1, verbose = FALSE)
+  expect_equal(nrow(predict(m_feedforward, data)), nrow(data))
+  expect_error(autoencoder(data, time = "day", attributes = "lab",
+                           model = feedforward(epochs = 1L,
+                                               masking = "attribute"),
+                           verbose = FALSE),
+               "at least two attributes")
+})

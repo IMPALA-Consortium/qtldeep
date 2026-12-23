@@ -225,6 +225,9 @@ ae_net <- torch::nn_module(
 #' @param huber_delta Huber threshold on the standardized scale (standard
 #'   deviations); default 1.
 #' @param device Torch device, e.g. `"cpu"` or `"cuda"`.
+#' @param masking Masking mode: `"none"` or `"attribute"`, see
+#'   [random_mask()] and [prediction_masks()].
+#' @param mask_rate Share of masked units in training.
 #' @param seed Optional random seed.
 #' @param verbose Print training progress.
 #'
@@ -247,6 +250,8 @@ ae_fit <- function(prepared,
                    loss = NULL,
                    huber_delta = 1,
                    device = "cpu",
+                   masking = "none",
+                   mask_rate = 0.2,
                    seed = NULL,
                    verbose = TRUE) {
   check_torch_backend()
@@ -256,7 +261,7 @@ ae_fit <- function(prepared,
   }
   trainer <- ae_trainer(prepared, attributes, latent_dim, hidden, lr,
                         dropout, batch_size, weight_decay, loss, huber_delta,
-                        device)
+                        device, masking, mask_rate)
   training <- train_with_early_stopping(trainer, holdout, epochs, patience,
                                         tolerance, verbose)
   trainer$finish(training)
@@ -275,10 +280,12 @@ ae_fit <- function(prepared,
 #'   `finish(training)` (the fitted `qtldeep_ae`).
 #' @keywords internal
 ae_trainer <- function(prepared, attributes, latent_dim, hidden, lr, dropout,
-                       batch_size, weight_decay, loss, huber_delta, device) {
+                       batch_size, weight_decay, loss, huber_delta, device,
+                       masking = "none", mask_rate = 0.2) {
   x <- prepared$rows
   p <- ncol(x)
   attributes <- attributes %||% names(prepared$types)
+  check_masked_attributes(masking, attributes)
   loss_map <- build_loss_map(loss, attributes, huber_delta, prepared$types)
   column_attribute <- match(unname(prepared$columns), attributes)
   input <- ae_input(prepared, device)
@@ -292,10 +299,19 @@ ae_trainer <- function(prepared, attributes, latent_dim, hidden, lr, dropout,
                             device = device)
   participant <- rep(seq_along(prepared$lengths), prepared$lengths)
   rows_of <- function(units) which(participant %in% units)
+  n_attributes <- length(attributes)
+  fill <- torch::torch_tensor(prepared$fill, dtype = torch::torch_float(),
+                              device = device)
+  predict_rows <- function(rows) {
+    rows_input <- input[rows, , drop = FALSE]
+    if (masking == "none") return(net(rows_input))
+    masks <- prediction_masks(masking, mask_rate, length(rows), n_attributes)
+    masked_output(net, rows_input, masks, column_attribute, fill)
+  }
   evaluate <- function(rows, per_participant) {
     net$eval()
     torch::with_no_grad({
-      yhat <- net(input[rows, , drop = FALSE])
+      yhat <- predict_rows(rows)
       if (per_participant) {
         participant_loss(yhat, xt[rows, , drop = FALSE],
                          mt[rows, , drop = FALSE], loss_map, huber_delta,
@@ -322,10 +338,18 @@ ae_trainer <- function(prepared, attributes, latent_dim, hidden, lr, dropout,
       for (b in seq_len(n_batches)) {
         idx <- perm[((b - 1L) * batch_size + 1L):min(b * batch_size, n)]
         opt$zero_grad()
-        yhat <- net(input[idx, , drop = FALSE])
-        l <- masked_loss(yhat, xt[idx, , drop = FALSE],
-                         mt[idx, , drop = FALSE], loss_map, huber_delta,
-                         column_attribute)
+        batch_input <- input[idx, , drop = FALSE]
+        loss_mask <- mt[idx, , drop = FALSE]
+        if (masking != "none") {
+          mask <- column_mask(random_mask(masking, mask_rate, length(idx),
+                                          n_attributes),
+                              column_attribute, device)
+          batch_input <- mask_input(batch_input, mask, fill)
+          loss_mask <- loss_mask * mask
+        }
+        yhat <- net(batch_input)
+        l <- masked_loss(yhat, xt[idx, , drop = FALSE], loss_mask, loss_map,
+                         huber_delta, column_attribute)
         l$backward()
         opt$step()
         epoch_loss <- epoch_loss + l$item()
@@ -340,7 +364,9 @@ ae_trainer <- function(prepared, attributes, latent_dim, hidden, lr, dropout,
              columns = names(prepared$columns),
              latent_dim = latent_dim, hidden = hidden, loss_map = loss_map,
              huber_delta = huber_delta, history = training$loss,
-             training = training, device = device)
+             training = training, device = device, masking = masking,
+             mask_rate = mask_rate, fill = prepared$fill,
+             column_attribute = column_attribute)
       ))
     }
   )
@@ -379,8 +405,19 @@ reconstruct <- function(object, prepared, ...) {
 #' @export
 reconstruct.qtldeep_ae <- function(object, prepared, ...) {
   object$model$eval()
+  input <- ae_input(prepared, object$device)
+  masking <- object$masking %||% "none"
   torch::with_no_grad({
-    yhat <- object$model(ae_input(prepared, object$device))
+    yhat <- if (masking == "none") {
+      object$model(input)
+    } else {
+      masks <- prediction_masks(masking, object$mask_rate, input$size(1L),
+                                length(object$attributes))
+      fill <- torch::torch_tensor(object$fill, dtype = torch::torch_float(),
+                                  device = object$device)
+      masked_output(object$model, input, masks, object$column_attribute,
+                    fill)
+    }
   })
   out <- as.matrix(yhat$cpu())
   colnames(out) <- object$columns

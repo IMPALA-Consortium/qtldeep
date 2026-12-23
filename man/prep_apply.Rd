@@ -20,6 +20,7 @@ A list with
 \item \code{rows}: standardized values, one row per visit of \code{data} and one
 column per encoded column;
 \item \code{rows_mask}: 1 where a value of \code{rows} was observed;
+\item \code{fill}: fill value of every encoded column;
 \item \code{rows_time}: days since the first visit per row, divided by the
 training time scale;
 \item \code{ids}: site and participant per sequence;

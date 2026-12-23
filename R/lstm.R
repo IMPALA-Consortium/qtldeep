@@ -41,6 +41,12 @@
 #'   from the final states of both directions. Independent of `reverse`,
 #'   which sets the order in which the decoder reconstructs the visits; the
 #'   decoder always runs in one direction.
+#' @param masking Mask values in the input so they are predicted from the
+#'   rest: `"none"`, `"attribute"` (an attribute at all visits of a
+#'   participant) or `"value"` (single values; `lstm()` only). See section
+#'   Masking.
+#' @param mask_rate Share of attributes or values masked in each training
+#'   batch; with `"value"` also sets the number of prediction passes.
 #' @export
 lstm <- function(latent_dim = 16L,
                  hidden_dim = 32L,
@@ -60,10 +66,13 @@ lstm <- function(latent_dim = 16L,
                  aux_outcome = NULL,
                  aux_weight = 0.5,
                  device = "cpu",
-                 bidirectional = FALSE) {
+                 bidirectional = FALSE,
+                 masking = "none",
+                 mask_rate = 0.2) {
   check_loss_settings(loss, huber_delta)
   check_training_settings(epochs, batch_size, weight_decay, validation,
                           patience, refit, tolerance)
+  check_masking_settings(masking, mask_rate, c("none", "attribute", "value"))
   if (!isTRUE(bidirectional) && !isFALSE(bidirectional)) {
     stop("`bidirectional` must be TRUE or FALSE.", call. = FALSE)
   }
@@ -76,7 +85,8 @@ lstm <- function(latent_dim = 16L,
          loss = loss, huber_delta = huber_delta,
          reverse = reverse, aux_outcome = aux_outcome,
          aux_weight = aux_weight, device = device,
-         bidirectional = bidirectional),
+         bidirectional = bidirectional, masking = masking,
+         mask_rate = mask_rate),
     class = c("settings_lstm", "settings_model", "settings")
   )
 }

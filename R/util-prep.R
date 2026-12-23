@@ -139,6 +139,7 @@ prep_fit <- function(data, keys, time, attributes, types = NULL,
 #'   * `rows`: standardized values, one row per visit of `data` and one
 #'     column per encoded column;
 #'   * `rows_mask`: 1 where a value of `rows` was observed;
+#'   * `fill`: fill value of every encoded column;
 #'   * `rows_time`: days since the first visit per row, divided by the
 #'     training time scale;
 #'   * `ids`: site and participant per sequence;
@@ -191,6 +192,7 @@ prep_apply <- function(prep, data) {
     types = prep$types,
     loss = prep$loss,
     columns = prep$columns,
+    fill = prep$fill,
     rows = x,
     rows_mask = 1 * observed,
     rows_time = time[, 1L, drop = FALSE],
