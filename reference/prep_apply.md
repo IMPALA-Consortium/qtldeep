@@ -36,6 +36,8 @@ A list with
 
 - `rows_mask`: 1 where a value of `rows` was observed;
 
+- `fill`: fill value of every encoded column;
+
 - `rows_time`: days since the first visit per row, divided by the
   training time scale;
 

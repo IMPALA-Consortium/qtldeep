@@ -18,10 +18,12 @@ simulate_trial(
   p_cont = 4L,
   p_count = 1L,
   p_binary = 1L,
-  anomaly = c("under", "over", "drift", "shift", "none"),
+  anomaly = c("under", "over", "drift", "shift", "none", "swap", "permute", "resample",
+    "repeat_first"),
   anomaly_fraction = 0.15,
   effect_size = 2,
   rho = 0.4,
+  correlation = 0,
   counts = c("cumulative", "per_visit"),
   dropout = 0,
   seed = NULL
@@ -52,7 +54,12 @@ simulate_trial(
   Anomaly pattern to inject: `"under"` (under-reporting of
   counts/binaries), `"over"` (over-reporting), `"drift"` (gradual
   temporal drift of continuous attributes), `"shift"` (abrupt level
-  shift of continuous attributes) or `"none"`.
+  shift of continuous attributes) or `"none"`. The following patterns
+  make the first continuous attribute wrong but plausible, keeping its
+  distribution: `"swap"` (values swapped between the participants of a
+  site at each visit), `"permute"` (a participant's visits permuted),
+  `"resample"` (values drawn from the study distribution) and
+  `"repeat_first"` (the first value repeated at all visits).
 
 - anomaly_fraction:
 
@@ -65,6 +72,12 @@ simulate_trial(
 - rho:
 
   Within-subject temporal correlation of continuous attributes.
+
+- correlation:
+
+  Correlation between the continuous attributes, from 0 (default,
+  independent) to below 1, through a common component of participant
+  effects and visit values.
 
 - counts:
 

@@ -15,7 +15,7 @@ observations against these predictions with hsps()."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">qtldeep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -26,7 +26,8 @@ observations against these predictions with hsps()."></head><body>
       <ul class="navbar-nav me-auto"><li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/ae-reporting-benchmark.html">Detecting AE under- and over-reporting: method comparison</a></li>
+    <li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
     <li><a class="dropdown-item" href="../articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
     <li><a class="dropdown-item" href="../articles/funnel-scoring.html">Funnel scoring with any prediction model</a></li>
     <li><a class="dropdown-item" href="../articles/model-training.html">Training a model: settings, early stopping and cross-fitting</a></li>
@@ -45,7 +46,7 @@ observations against these predictions with hsps()."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Fit an autoencoder to trial data</h1>
-      <small class="dont-index">Source: <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/v0.4.0/R/autoencoder.R" class="external-link"><code>R/autoencoder.R</code></a>, <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/v0.4.0/R/feedforward.R" class="external-link"><code>R/feedforward.R</code></a>, <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/v0.4.0/R/lstm.R" class="external-link"><code>R/lstm.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/main/R/autoencoder.R" class="external-link"><code>R/autoencoder.R</code></a>, <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/main/R/feedforward.R" class="external-link"><code>R/feedforward.R</code></a>, <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/main/R/lstm.R" class="external-link"><code>R/lstm.R</code></a></small>
       <div class="d-none name"><code>autoencoder.Rd</code></div>
     </div>
 
@@ -102,7 +103,9 @@ observations against these predictions with <code><a href="hsps.html">hsps()</a>
 <span>  refit <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  loss <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  huber_delta <span class="op">=</span> <span class="fl">1</span>,</span>
-<span>  device <span class="op">=</span> <span class="st">"cpu"</span></span>
+<span>  device <span class="op">=</span> <span class="st">"cpu"</span>,</span>
+<span>  masking <span class="op">=</span> <span class="st">"none"</span>,</span>
+<span>  mask_rate <span class="op">=</span> <span class="fl">0.2</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">lstm</span><span class="op">(</span></span>
@@ -124,7 +127,9 @@ observations against these predictions with <code><a href="hsps.html">hsps()</a>
 <span>  aux_outcome <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  aux_weight <span class="op">=</span> <span class="fl">0.5</span>,</span>
 <span>  device <span class="op">=</span> <span class="st">"cpu"</span>,</span>
-<span>  bidirectional <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  bidirectional <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  masking <span class="op">=</span> <span class="st">"none"</span>,</span>
+<span>  mask_rate <span class="op">=</span> <span class="fl">0.2</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -285,6 +290,18 @@ are squared, larger ones grow linearly.</p></dd>
 
 <dt id="arg-device">device<a class="anchor" aria-label="anchor" href="#arg-device"></a></dt>
 <dd><p>Torch device, e.g. <code>"cpu"</code> or <code>"cuda"</code>.</p></dd>
+
+
+<dt id="arg-masking">masking<a class="anchor" aria-label="anchor" href="#arg-masking"></a></dt>
+<dd><p>Mask values in the input so they are predicted from the
+rest: <code>"none"</code>, <code>"attribute"</code> (an attribute at all visits of a
+participant) or <code>"value"</code> (single values; <code>lstm()</code> only). See section
+Masking.</p></dd>
+
+
+<dt id="arg-mask-rate">mask_rate<a class="anchor" aria-label="anchor" href="#arg-mask-rate"></a></dt>
+<dd><p>Share of attributes or values masked in each training
+batch; with <code>"value"</code> also sets the number of prediction passes.</p></dd>
 
 
 <dt id="arg-hidden-dim">hidden_dim<a class="anchor" aria-label="anchor" href="#arg-hidden-dim"></a></dt>
@@ -463,6 +480,31 @@ earliest epoch within one standard error of the lowest mean (the
 one-standard-error rule). <code>validation</code>, <code>tolerance</code> and <code>refit</code> are not
 used. <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> draws the mean out-of-fold loss with a band of one
 standard error.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="masking">Masking<a class="anchor" aria-label="anchor" href="#masking"></a></h2>
+
+
+<p>Without masking, a model predicts each value from inputs that include
+that same value, so a wrong but plausible value is copied and leaves no
+residual. <code>masking</code> in <code>lstm()</code> or <code>feedforward()</code> masks values in the
+input, like missing values, and trains the model to predict them from
+the rest:</p><ul><li><p><code>"attribute"</code> masks an attribute at all visits of a participant; it is
+predicted from the other attributes, the covariates and time. This
+reveals values that contradict the other attributes, such as values
+swapped between participants. Needs at least two attributes.</p></li>
+<li><p><code>"value"</code> (<code>lstm()</code> only) masks single values; the participant's other
+visits and the other attributes at the same visit stay unmasked. This
+also reveals values that contradict the participant's history, such as
+permuted or repeated visits.</p></li>
+</ul><p>In training, a share <code>mask_rate</code> of the attributes or values is masked at
+random in every batch, and the loss covers the masked values only.
+<code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>, <code><a href="score.html">score()</a></code> and early stopping apply the model's masking
+automatically: every value is predicted once while masked, in one pass
+per attribute for <code>"attribute"</code> or in <code>ceiling(1 / mask_rate)</code> passes
+for <code>"value"</code>. Prediction therefore takes as many times longer as there
+are passes; with <code>"attribute"</code>, runtime grows with the number of
+attributes.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

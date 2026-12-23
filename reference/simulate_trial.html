@@ -19,7 +19,7 @@ gradual drift or abrupt shifts, enabling benchmark evaluations."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">qtldeep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -30,7 +30,8 @@ gradual drift or abrupt shifts, enabling benchmark evaluations."></head><body>
       <ul class="navbar-nav me-auto"><li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/ae-reporting-benchmark.html">Detecting AE under- and over-reporting: method comparison</a></li>
+    <li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
     <li><a class="dropdown-item" href="../articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
     <li><a class="dropdown-item" href="../articles/funnel-scoring.html">Funnel scoring with any prediction model</a></li>
     <li><a class="dropdown-item" href="../articles/model-training.html">Training a model: settings, early stopping and cross-fitting</a></li>
@@ -49,7 +50,7 @@ gradual drift or abrupt shifts, enabling benchmark evaluations."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Simulate a hierarchical clinical trial with injectable anomalies</h1>
-      <small class="dont-index">Source: <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/v0.4.0/R/simulate_trial.R" class="external-link"><code>R/simulate_trial.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/main/R/simulate_trial.R" class="external-link"><code>R/simulate_trial.R</code></a></small>
       <div class="d-none name"><code>simulate_trial.Rd</code></div>
     </div>
 
@@ -72,10 +73,12 @@ gradual drift or abrupt shifts, enabling benchmark evaluations.</p>
 <span>  p_cont <span class="op">=</span> <span class="fl">4L</span>,</span>
 <span>  p_count <span class="op">=</span> <span class="fl">1L</span>,</span>
 <span>  p_binary <span class="op">=</span> <span class="fl">1L</span>,</span>
-<span>  anomaly <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"under"</span>, <span class="st">"over"</span>, <span class="st">"drift"</span>, <span class="st">"shift"</span>, <span class="st">"none"</span><span class="op">)</span>,</span>
+<span>  anomaly <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"under"</span>, <span class="st">"over"</span>, <span class="st">"drift"</span>, <span class="st">"shift"</span>, <span class="st">"none"</span>, <span class="st">"swap"</span>, <span class="st">"permute"</span>, <span class="st">"resample"</span>,</span>
+<span>    <span class="st">"repeat_first"</span><span class="op">)</span>,</span>
 <span>  anomaly_fraction <span class="op">=</span> <span class="fl">0.15</span>,</span>
 <span>  effect_size <span class="op">=</span> <span class="fl">2</span>,</span>
 <span>  rho <span class="op">=</span> <span class="fl">0.4</span>,</span>
+<span>  correlation <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  counts <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cumulative"</span>, <span class="st">"per_visit"</span><span class="op">)</span>,</span>
 <span>  dropout <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  seed <span class="op">=</span> <span class="cn">NULL</span></span>
@@ -108,7 +111,12 @@ attributes.</p></dd>
 <dd><p>Anomaly pattern to inject: <code>"under"</code> (under-reporting of
 counts/binaries), <code>"over"</code> (over-reporting), <code>"drift"</code> (gradual temporal
 drift of continuous attributes), <code>"shift"</code> (abrupt level shift of
-continuous attributes) or <code>"none"</code>.</p></dd>
+continuous attributes) or <code>"none"</code>. The following patterns make the
+first continuous attribute wrong but plausible, keeping its
+distribution: <code>"swap"</code> (values swapped between the participants of a
+site at each visit), <code>"permute"</code> (a participant's visits permuted),
+<code>"resample"</code> (values drawn from the study distribution) and
+<code>"repeat_first"</code> (the first value repeated at all visits).</p></dd>
 
 
 <dt id="arg-anomaly-fraction">anomaly_fraction<a class="anchor" aria-label="anchor" href="#arg-anomaly-fraction"></a></dt>
@@ -121,6 +129,12 @@ continuous attributes) or <code>"none"</code>.</p></dd>
 
 <dt id="arg-rho">rho<a class="anchor" aria-label="anchor" href="#arg-rho"></a></dt>
 <dd><p>Within-subject temporal correlation of continuous attributes.</p></dd>
+
+
+<dt id="arg-correlation">correlation<a class="anchor" aria-label="anchor" href="#arg-correlation"></a></dt>
+<dd><p>Correlation between the continuous attributes, from 0
+(default, independent) to below 1, through a common component of
+participant effects and visit values.</p></dd>
 
 
 <dt id="arg-counts">counts<a class="anchor" aria-label="anchor" href="#arg-counts"></a></dt>

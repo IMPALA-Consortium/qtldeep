@@ -55,7 +55,9 @@ feedforward(
   refit = TRUE,
   loss = NULL,
   huber_delta = 1,
-  device = "cpu"
+  device = "cpu",
+  masking = "none",
+  mask_rate = 0.2
 )
 
 lstm(
@@ -77,7 +79,9 @@ lstm(
   aux_outcome = NULL,
   aux_weight = 0.5,
   device = "cpu",
-  bidirectional = FALSE
+  bidirectional = FALSE,
+  masking = "none",
+  mask_rate = 0.2
 )
 ```
 
@@ -237,6 +241,17 @@ lstm(
 - device:
 
   Torch device, e.g. `"cpu"` or `"cuda"`.
+
+- masking:
+
+  Mask values in the input so they are predicted from the rest:
+  `"none"`, `"attribute"` (an attribute at all visits of a participant)
+  or `"value"` (single values; `lstm()` only). See section Masking.
+
+- mask_rate:
+
+  Share of attributes or values masked in each training batch; with
+  `"value"` also sets the number of prediction passes.
 
 - hidden_dim:
 
@@ -432,6 +447,34 @@ earliest epoch within one standard error of the lowest mean (the
 one-standard-error rule). `validation`, `tolerance` and `refit` are not
 used. [`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the
 mean out-of-fold loss with a band of one standard error.
+
+## Masking
+
+Without masking, a model predicts each value from inputs that include
+that same value, so a wrong but plausible value is copied and leaves no
+residual. `masking` in `lstm()` or `feedforward()` masks values in the
+input, like missing values, and trains the model to predict them from
+the rest:
+
+- `"attribute"` masks an attribute at all visits of a participant; it is
+  predicted from the other attributes, the covariates and time. This
+  reveals values that contradict the other attributes, such as values
+  swapped between participants. Needs at least two attributes.
+
+- `"value"` (`lstm()` only) masks single values; the participant's other
+  visits and the other attributes at the same visit stay unmasked. This
+  also reveals values that contradict the participant's history, such as
+  permuted or repeated visits.
+
+In training, a share `mask_rate` of the attributes or values is masked
+at random in every batch, and the loss covers the masked values only.
+[`predict()`](https://rdrr.io/r/stats/predict.html),
+[`score()`](https://impala-consortium.github.io/qtldeep/reference/score.md)
+and early stopping apply the model's masking automatically: every value
+is predicted once while masked, in one pass per attribute for
+`"attribute"` or in `ceiling(1 / mask_rate)` passes for `"value"`.
+Prediction therefore takes as many times longer as there are passes;
+with `"attribute"`, runtime grows with the number of attributes.
 
 ## See also
 

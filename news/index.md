@@ -1,5 +1,20 @@
 # Changelog
 
+## qtldeep 0.5.0
+
+### Models
+
+- `lstm(masking = )` and `feedforward(masking = )` mask values in the
+  input and train the model to predict them from the rest, so wrong but
+  plausible values are no longer copied to the predictions:
+  `"attribute"` masks an attribute at all visits of a participant,
+  `"value"`
+  ([`lstm()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
+  only) single values.
+  [`predict()`](https://rdrr.io/r/stats/predict.html) and
+  [`score()`](https://impala-consortium.github.io/qtldeep/reference/score.md)
+  predict every value while it is masked. Off by default.
+
 ## qtldeep 0.4.0
 
 ### Models

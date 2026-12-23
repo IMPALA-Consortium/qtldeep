@@ -21,7 +21,9 @@ ae_trainer(
   weight_decay,
   loss,
   huber_delta,
-  device
+  device,
+  masking = "none",
+  mask_rate = 0.2
 )
 ```
 
@@ -64,6 +66,17 @@ ae_trainer(
 - device:
 
   Torch device, e.g. `"cpu"` or `"cuda"`.
+
+- masking:
+
+  Masking mode: `"none"` or `"attribute"`, see
+  [`random_mask()`](https://impala-consortium.github.io/qtldeep/reference/random_mask.md)
+  and
+  [`prediction_masks()`](https://impala-consortium.github.io/qtldeep/reference/prediction_masks.md).
+
+- mask_rate:
+
+  Share of masked units in training.
 
 ## Value
 

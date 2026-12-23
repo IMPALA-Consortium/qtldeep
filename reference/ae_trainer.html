@@ -11,7 +11,7 @@ same loop, see train_with_early_stopping() and cross_fit()."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">qtldeep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -22,7 +22,8 @@ same loop, see train_with_early_stopping() and cross_fit()."></head><body>
       <ul class="navbar-nav me-auto"><li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/ae-reporting-benchmark.html">Detecting AE under- and over-reporting: method comparison</a></li>
+    <li><a class="dropdown-item" href="../articles/categorical-attributes.html">Binary, nominal and ordinal attributes</a></li>
     <li><a class="dropdown-item" href="../articles/ecdf-scoring.html">Empirical quantile (ECDF) scoring</a></li>
     <li><a class="dropdown-item" href="../articles/funnel-scoring.html">Funnel scoring with any prediction model</a></li>
     <li><a class="dropdown-item" href="../articles/model-training.html">Training a model: settings, early stopping and cross-fitting</a></li>
@@ -41,7 +42,7 @@ same loop, see train_with_early_stopping() and cross_fit()."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Trainer of a feed-forward autoencoder</h1>
-      <small class="dont-index">Source: <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/v0.4.0/R/util-ae_fit.R" class="external-link"><code>R/util-ae_fit.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/IMPALA-Consortium/qtldeep/blob/main/R/util-ae_fit.R" class="external-link"><code>R/util-ae_fit.R</code></a></small>
       <div class="d-none name"><code>ae_trainer.Rd</code></div>
     </div>
 
@@ -64,7 +65,9 @@ same loop, see <code><a href="train_with_early_stopping.html">train_with_early_s
 <span>  <span class="va">weight_decay</span>,</span>
 <span>  <span class="va">loss</span>,</span>
 <span>  <span class="va">huber_delta</span>,</span>
-<span>  <span class="va">device</span></span>
+<span>  <span class="va">device</span>,</span>
+<span>  masking <span class="op">=</span> <span class="st">"none"</span>,</span>
+<span>  mask_rate <span class="op">=</span> <span class="fl">0.2</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -106,6 +109,15 @@ deviations); default 1.</p></dd>
 
 <dt id="arg-device">device<a class="anchor" aria-label="anchor" href="#arg-device"></a></dt>
 <dd><p>Torch device, e.g. <code>"cpu"</code> or <code>"cuda"</code>.</p></dd>
+
+
+<dt id="arg-masking">masking<a class="anchor" aria-label="anchor" href="#arg-masking"></a></dt>
+<dd><p>Masking mode: <code>"none"</code> or <code>"attribute"</code>, see
+<code><a href="random_mask.html">random_mask()</a></code> and <code><a href="prediction_masks.html">prediction_masks()</a></code>.</p></dd>
+
+
+<dt id="arg-mask-rate">mask_rate<a class="anchor" aria-label="anchor" href="#arg-mask-rate"></a></dt>
+<dd><p>Share of masked units in training.</p></dd>
 
 </dl></div>
     <div class="section level2">

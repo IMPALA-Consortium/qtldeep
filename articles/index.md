@@ -2,6 +2,8 @@
 
 ### All vignettes
 
+- [Detecting AE under- and over-reporting: method
+  comparison](https://impala-consortium.github.io/qtldeep/articles/ae-reporting-benchmark.md):
 - [Binary, nominal and ordinal
   attributes](https://impala-consortium.github.io/qtldeep/articles/categorical-attributes.md):
 - [Empirical quantile (ECDF)

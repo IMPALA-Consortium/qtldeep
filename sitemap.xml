@@ -3,6 +3,7 @@
 <url><loc>https://impala-consortium.github.io/qtldeep/AGENTS.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/CLAUDE.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/LICENSE-text.html</loc></url>
+<url><loc>https://impala-consortium.github.io/qtldeep/articles/ae-reporting-benchmark.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/articles/categorical-attributes.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/articles/ecdf-scoring.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/articles/funnel-scoring.html</loc></url>
@@ -42,6 +43,8 @@
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/check_inspect_ids.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/check_levels.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/check_loss_settings.html</loc></url>
+<url><loc>https://impala-consortium.github.io/qtldeep/reference/check_masked_attributes.html</loc></url>
+<url><loc>https://impala-consortium.github.io/qtldeep/reference/check_masking_settings.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/check_named_settings.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/check_not_nominal.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/check_prep_data.html</loc></url>
@@ -52,6 +55,7 @@
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/check_training_settings.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/classification_metrics.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/column_level.html</loc></url>
+<url><loc>https://impala-consortium.github.io/qtldeep/reference/column_mask.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/compute_auc.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/covariate_scaling.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/covariate_summary.html</loc></url>
@@ -92,19 +96,23 @@
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/lstm_ae_fit.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/lstm_ae_trainer.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/lstm_input.html</loc></url>
+<url><loc>https://impala-consortium.github.io/qtldeep/reference/mask_input.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/masked_loss.html</loc></url>
+<url><loc>https://impala-consortium.github.io/qtldeep/reference/masked_output.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/merge_predictions.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/near_best.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/non_negative_settings.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/one_se_best.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/one_se_epoch.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/participant_loss.html</loc></url>
+<url><loc>https://impala-consortium.github.io/qtldeep/reference/plausible_anomaly.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/plot.hsps_ecdf.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/plot.hsps_funnel.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/plot_alluvial.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/plot_cumcounts.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/plot_funnel.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/plot_spaghetti.html</loc></url>
+<url><loc>https://impala-consortium.github.io/qtldeep/reference/prediction_masks.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/prep_apply.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/prep_days.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/prep_fit.html</loc></url>
@@ -116,6 +124,7 @@
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/qtl_trial.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/qtldeep-classes.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/qtldeep-package.html</loc></url>
+<url><loc>https://impala-consortium.github.io/qtldeep/reference/random_mask.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/recalibrate_rolling.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/recommend_g2.html</loc></url>
 <url><loc>https://impala-consortium.github.io/qtldeep/reference/reconstruct.html</loc></url>

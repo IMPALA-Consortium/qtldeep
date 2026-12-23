@@ -21,7 +21,9 @@ lstm_ae_trainer(
   aux_outcome,
   aux_weight,
   device,
-  bidirectional = FALSE
+  bidirectional = FALSE,
+  masking = "none",
+  mask_rate = 0.2
 )
 ```
 
@@ -83,6 +85,17 @@ lstm_ae_trainer(
   How the encoder reads the visits: `TRUE` reads them forwards and
   backwards and computes the latent code from the final states of both
   directions. Independent of `reverse`.
+
+- masking:
+
+  Masking mode: `"none"`, `"attribute"` or `"value"`, see
+  [`random_mask()`](https://impala-consortium.github.io/qtldeep/reference/random_mask.md)
+  and
+  [`prediction_masks()`](https://impala-consortium.github.io/qtldeep/reference/prediction_masks.md).
+
+- mask_rate:
+
+  Share of masked units in training.
 
 ## Value
 

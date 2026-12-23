@@ -25,6 +25,8 @@ ae_fit(
   loss = NULL,
   huber_delta = 1,
   device = "cpu",
+  masking = "none",
+  mask_rate = 0.2,
   seed = NULL,
   verbose = TRUE
 )
@@ -91,6 +93,17 @@ ae_fit(
 - device:
 
   Torch device, e.g. `"cpu"` or `"cuda"`.
+
+- masking:
+
+  Masking mode: `"none"` or `"attribute"`, see
+  [`random_mask()`](https://impala-consortium.github.io/qtldeep/reference/random_mask.md)
+  and
+  [`prediction_masks()`](https://impala-consortium.github.io/qtldeep/reference/prediction_masks.md).
+
+- mask_rate:
+
+  Share of masked units in training.
 
 - seed:
 

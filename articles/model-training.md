@@ -22,10 +22,10 @@ and
 hold the settings that control how a model is trained. Most have
 defaults that suit any trial; some depend on the size of the data and
 are derived from it when the model is fitted. This vignette shows how
-participant characteristics such as country enter the model, which
-settings are chosen for you, how training decides when to stop, with
-participants held out or with cross-fitting over sites, and how to
-override the settings.
+participant characteristics such as country enter the model, how masking
+makes the model use them, which settings are chosen for you, how
+training decides when to stop, with participants held out or with
+cross-fitting over sites, and how to override the settings.
 
 ## 1. Covariates
 
@@ -102,6 +102,77 @@ Both rows average over all participants, half of them from the high
 country, so both are close to the overall mean. They differ only in the
 label: the rest of the three-event difference the model takes from each
 participant’s own observed events, which the encoder reads.
+
+### Covariates with masking
+
+A model that reads the events it predicts hardly needs the country. With
+`masking = "attribute"`, an attribute is masked at all visits of a
+participant, like a missing value, and the model is trained to predict
+it from the other attributes, the covariates and time.
+[`predict()`](https://rdrr.io/r/stats/predict.html) and
+[`score()`](https://impala-consortium.github.io/qtldeep/reference/score.md)
+then predict every attribute while it is masked, so a participant’s own
+events no longer explain their expected events:
+
+``` r
+
+m_masked <- autoencoder(trial_country, time = "day",
+                        attributes = c("cont1", "count1"),
+                        covariates = "country",
+                        types = c(count1 = "count"),
+                        model = lstm(masking = "attribute"), seed = 1,
+                        verbose = FALSE)
+m_masked
+#> qtldeep autoencoder
+#>   model: lstm | runs: 1 | Huber delta: 1 | masking: attribute (rate 0.2) 
+#>   training: epochs 231 (derived) | batch size 8 (derived) 
+#>   regularization: weight decay 1e-04 | held out 20 participants | best epoch 89 of max 231 | refit 
+#>    attribute       type transform    loss residuals
+#>        cont1 continuous      none   huber        sd
+#>       count1      count      none poisson   poisson
+#>   covariates: country (binary) 
+#>   data: Reference to `trial_country` (600 rows, 7 columns)
+```
+
+Per country, the expected events still match the observed ones:
+
+``` r
+
+predict(m_masked, trial_country) |>
+  select(subject_id, visit, predicted = count1) |>
+  left_join(trial_country, by = c("subject_id", "visit")) |>
+  group_by(country) |>
+  summarise(observed = mean(count1), predicted = mean(predicted))
+#> # A tibble: 2 × 3
+#>   country observed predicted
+#>   <chr>      <dbl>     <dbl>
+#> 1 high        4.82      4.75
+#> 2 low         1.56      1.67
+```
+
+But now they come from the country. Relabelling the same participants
+moves their expected events by about the three events per visit built
+into the data:
+
+``` r
+
+expected_events_masked <- function(label) {
+  predict(m_masked, mutate(trial_country, country = label)) |>
+    summarise(country = label, expected_events = mean(count1))
+}
+bind_rows(expected_events_masked("high"), expected_events_masked("low"))
+#>   country expected_events
+#> 1    high        4.686454
+#> 2     low        1.706712
+```
+
+A site that reports fewer events than its country leads us to expect now
+leaves residuals, instead of being reproduced from its own events.
+Masking also reveals values that are wrong but plausible, such as values
+swapped between participants, see section Masking of
+[`?autoencoder`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md).
+Prediction takes one pass per attribute, or `ceiling(1 / mask_rate)`
+passes with `masking = "value"`.
 
 Predictions hold the attributes only:
 
@@ -191,6 +262,8 @@ lstm()
 #>   aux_weight: 0.5
 #>   device: cpu
 #>   bidirectional: FALSE
+#>   masking: none
+#>   mask_rate: 0.2
 ```
 
 [`autoencoder()`](https://impala-consortium.github.io/qtldeep/reference/autoencoder.md)
@@ -242,6 +315,8 @@ m$model
 #>   aux_weight: 0.5
 #>   device: cpu
 #>   bidirectional: FALSE
+#>   masking: none
+#>   mask_rate: 0.2
 ```
 
 ## 4. Early stopping on held-out participants
@@ -484,6 +559,8 @@ lstm(epochs = 20L)
 #>   aux_weight: 0.5
 #>   device: cpu
 #>   bidirectional: FALSE
+#>   masking: none
+#>   mask_rate: 0.2
 ```
 
 `weight_decay = 0` and `validation = 0` turn regularization off:
@@ -511,4 +588,6 @@ lstm(weight_decay = 0, validation = 0)
 #>   aux_weight: 0.5
 #>   device: cpu
 #>   bidirectional: FALSE
+#>   masking: none
+#>   mask_rate: 0.2
 ```
